@@ -24,7 +24,14 @@ const ClubPhotoHero = ({
   feeds,
   category,
 }: ClubPhotoHeroProps) => {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  // 열림 여부와 보고 있는 사진 번호를 따로 둔다. 번호로 열림을 판단하면 닫을 때 슬라이더가
+  // 마지막으로 번호를 알려 주는 순간 다시 열려 버린다
+  const [isViewerOpen, setIsViewerOpen] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const openViewer = (index: number) => {
+    setPhotoIndex(index);
+    setIsViewerOpen(true);
+  };
   // 원본까지 깨진 사진은 모자이크에서 뺀다
   const [brokenPhotos, setBrokenPhotos] = useState<Set<string>>(
     () => new Set(),
@@ -65,7 +72,7 @@ const ClubPhotoHero = ({
     <Styled.Tile
       key={`${url}-${index}`}
       type='button'
-      onClick={() => setOpenIndex(index)}
+      onClick={() => openViewer(index)}
       aria-label={`${clubName} 사진 ${index + 1} 크게 보기`}
     >
       <Styled.TileImage
@@ -92,19 +99,19 @@ const ClubPhotoHero = ({
             )}
           </Styled.Side>
         )}
-        <Styled.PhotoCount type='button' onClick={() => setOpenIndex(0)}>
+        <Styled.PhotoCount type='button' onClick={() => openViewer(0)}>
           사진 {photos.length}장 모두 보기
         </Styled.PhotoCount>
       </Styled.Mosaic>
 
       <PhotoModal
-        isOpen={openIndex !== null}
-        onClose={() => setOpenIndex(null)}
+        isOpen={isViewerOpen}
+        onClose={() => setIsViewerOpen(false)}
         clubName={clubName}
         photos={{
-          currentIndex: openIndex ?? 0,
+          currentIndex: photoIndex,
           urls: photos,
-          onChangeIndex: setOpenIndex,
+          onChangeIndex: setPhotoIndex,
         }}
       />
     </>
