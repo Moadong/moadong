@@ -194,6 +194,32 @@
   .explore .list2 { display: grid; gap: 10px; }
   .desk .explore { grid-column: 1 / -1; padding: 18px; }
   .desk .explore .list2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  /* 활동사진: 추천 동아리 사진을 격자로 오래 둘러보고, 누르면 전체 화면으로 넘겨 본다 */
+  .s-gal { padding-top: 24px; padding-bottom: 28px; border-bottom: 8px solid var(--g100); }
+  .s-gal h2 i { font-style: normal; margin-right: 4px; }
+  .s-gal .grid3 { margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; border-radius: 12px; overflow: hidden; }
+  .md .s-gal .grid3 button { aspect-ratio: 1; padding: 0; background: var(--g200); overflow: hidden; }
+  .s-gal .grid3 img { width: 100%; height: 100%; object-fit: cover; }
+  .desk .s-gal { padding-top: 36px; padding-bottom: 40px; border-bottom: 1px solid var(--g300); }
+  .desk .s-gal .grid3 { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .viewer { position: absolute; inset: 0; z-index: 16; background: #000; color: #fff; display: none; flex-direction: column; }
+  .viewer.on { display: flex; }
+  .viewer .vtop { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; }
+  .viewer .vtop .lg { width: 36px; height: 36px; }
+  .viewer .vname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .viewer .vname b { min-width: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .viewer .vtop small { flex: none; font-size: 13px; color: #BDBDBD; }
+  .md .viewer .vclose { flex: none; width: 40px; height: 40px; border-radius: 50%; color: #fff; font-size: 18px; }
+  .viewer .vimg { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
+  .viewer .vimg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .md .viewer .vnav { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 26px; line-height: 1; }
+  .viewer .vnav.prev { left: 10px; } .viewer .vnav.next { right: 10px; }
+  .viewer .vnav:disabled { opacity: .25; }
+  .viewer .vbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 22px; }
+  .md .viewer .vbar a, .md .viewer .vbar button { height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 15px; font-weight: 600; color: #fff; text-decoration: none; }
+  .md .viewer .vbar .ghost { background: rgba(255,255,255,.16); }
+  .md .viewer .vbar .pri { background: var(--p900); }
+  .desk .viewer .vbar { width: 520px; margin: 0 auto; padding-bottom: 28px; }
   .bar .day { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted-foreground, #555); }
   .bar .day button { width: 28px; padding: 0; }
   .card .intro { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--g800); }
@@ -301,6 +327,7 @@
           <div class="md phone">
             <div class="scr" id="mscr"></div>
             <div class="tab"><div class="on"><i></i>홈</div><div><i></i>구독</div><div><i></i>홍보</div><div><i></i>메뉴</div></div>
+            <div class="viewer" id="mviewer" role="dialog" aria-label="활동사진 크게 보기"></div>
             <div class="hint" id="hint"><span>리디자인 시안이에요. 동BTI 결과·추천 이유·카드의 활동 세 줄은 예시 문구이고 검색은 동작하지 않아요. 카드를 누르면 새 상세페이지 시안이 열려요.</span><button id="hintClose">닫기</button></div>
             <div class="dim" id="mdim"></div>
             <div class="sheet" id="sheet" role="dialog" aria-labelledby="sheetTitle">
@@ -317,6 +344,7 @@
         <div class="fit" data-w="1280" data-h="800">
           <div class="md desk">
             <div class="scr" id="dscr"></div>
+            <div class="viewer" id="dviewer" role="dialog" aria-label="활동사진 크게 보기"></div>
             <div class="dim" id="ddim"></div>
             <div class="modal" id="modal" role="dialog" aria-labelledby="modalTitle">
               <h3 id="modalTitle"></h3>
@@ -425,6 +453,19 @@ function explorePicks(t, picked) {
   const first = pool[0];
   return [first, pool.find((c) => c.category !== first.category)];
 }
+// 동아리별 활동사진 URL(운영 API의 feeds). 이미지는 CDN에서 그대로 불러온다
+const FEEDS = /*FEEDS*/{"PKNUO":["https://cdn.moadong.com/6873bca79033815c4391192b/feed/K4rnK8RoKJ.webp","https://cdn.moadong.com/6873bca79033815c4391192b/feed/L9XACo39QM.webp","https://cdn.moadong.com/6873bca79033815c4391192b/feed/tkW58acw4u.webp","https://cdn.moadong.com/6873bca79033815c4391192b/feed/sGXDKRenT8.webp"],"매니아":["https://cdn.moadong.com/67ee2aacb35e3c267e3c2480/feed/unv74wEldX.webp","https://cdn.moadong.com/67ee2aacb35e3c267e3c2480/feed/rndcGKWQPG.webp","https://cdn.moadong.com/67ee2aacb35e3c267e3c2480/feed/GEJu4hwMSk.webp","https://cdn.moadong.com/67ee2aacb35e3c267e3c2480/feed/Ii00UNj8SC.webp","https://cdn.moadong.com/67ee2aacb35e3c267e3c2480/feed/AO5OhyZg2K.webp"],"보블리스":["https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/4f2EHjjxUC.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/4tZXq4Nv6A.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/7KQUxIbjor.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/C6KSIvDOgL.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/CSwA0gihz3.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/DscxepcUFO.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/EvidZ8Ywsv.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/FQg1SyeBm8.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/Ge9hMsgwku.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/2D3UCXqyss.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bea/feed/XFkvGo2s37.webp"],"쇳물결":["https://cdn.moadong.com/6873be039033815c43911934/feed/CI1UDEcKqW.webp","https://cdn.moadong.com/6873be039033815c43911934/feed/BffJxkGQWe.webp","https://cdn.moadong.com/6873be039033815c43911934/feed/jLFTlswYsu.webp","https://cdn.moadong.com/6873be039033815c43911934/feed/7O7uHpVyTZ.webp"],"전통예술연구회 터":[],"테크니칼":[],"CCC":[],"IVF":["https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/DxVrfO1xtQ.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/XVTbUb22Gw.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/dMawMjuVyU.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/hs0oLVomCN.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/IBXNdk5thY.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/AqSwQb4ZGu.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/hVCZMJ8XzC.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/YbIHHTZcMB.jpeg","https://cdn.moadong.com/67ee2ca3b35e3c267e3c248d/feed/hCM1tRRtFW.jpeg"],"JDM":[],"SFC":["https://cdn.moadong.com/6873c1349033815c4391196d/feed/Dz35DVD5Mt.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/ozckbwAwcp.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/wuhSggkdBr.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/Bp42CbEIjF.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/WN9JFd5Ddn.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/32bPqWmvyz.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/0Cp2tm0miu.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/0YLQs8cXrn.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/h2YSVNruaE.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/Pym4J3eE0y.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/acQ6VTy4Ie.webp","https://cdn.moadong.com/6873c1349033815c4391196d/feed/FJoMqMlvdo.webp"],"불교학생회":[],"모비딕":[],"바구니":["https://cdn.moadong.com/6873c0a29033815c43911961/feed/HGoVM531XN.webp","https://cdn.moadong.com/6873c0a29033815c43911961/feed/ziWI4ljZpT.webp","https://cdn.moadong.com/6873c0a29033815c43911961/feed/fUyWIgjmoU.webp","https://cdn.moadong.com/6873c0a29033815c43911961/feed/hAmzd8Rwdy.webp"],"산악부":["https://cdn.moadong.com/6873c0bb9033815c43911964/feed/qOr54TrgWQ.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/M8u14jbJI9.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/M6ScWQfcnL.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/xcW4VExn5v.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/k6qcWs3rnq.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/oTS54uzzae.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/vwMssoZHLc.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/kMUzvbFgN1.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/BA8n9L23uz.webp","https://cdn.moadong.com/6873c0bb9033815c43911964/feed/2JBhlEw2AV.webp"],"스타피쉬-농구":["https://cdn.moadong.com/67e54ae51cfd27718dd40bd9/feed/51QbY4vROE.webp"],"스타피쉬-축구":["https://cdn.moadong.com/693534338a28034f845edfcc/feed/tCm9yOFltw.webp","https://cdn.moadong.com/693534338a28034f845edfcc/feed/Bv1NkPZZDv.webp","https://cdn.moadong.com/693534338a28034f845edfcc/feed/7LawQgO1ES.webp","https://cdn.moadong.com/693534338a28034f845edfcc/feed/dhnADTSi3J.webp","https://cdn.moadong.com/693534338a28034f845edfcc/feed/KtYNsCByb8.webp","https://cdn.moadong.com/693534338a28034f845edfcc/feed/j8ePneyJ0S.webp","https://cdn.moadong.com/693534338a28034f845edfcc/feed/7G3zJRlBwL.webp","https://cdn.moadong.com/693534338a28034f845edfcc/feed/EtLt6fM2cX.webp"],"후라":["https://cdn.moadong.com/6873c0609033815c43911958/feed/ea8cFiov1b.webp","https://cdn.moadong.com/6873c0609033815c43911958/feed/zVldBUtUct.webp","https://cdn.moadong.com/6873c0609033815c43911958/feed/9eVobRR3XA.webp","https://cdn.moadong.com/6873c0609033815c43911958/feed/hJOBLAliY5.webp","https://cdn.moadong.com/6873c0609033815c43911958/feed/apM5Ohcwbv.webp"],"아카데미":["https://cdn.moadong.com/67e54ae51cfd27718dd40beb/feed/4ko2YqZ1fv.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40beb/feed/Ip6cZ25Geh.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40beb/feed/O6utKfZAsv.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40beb/feed/KGJV17CiYr.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40beb/feed/AydKeP6G6i.webp"],"UCDC":["https://cdn.moadong.com/6873bd299033815c4391192e/feed/EohDzOn8p2.webp","https://cdn.moadong.com/6873bd299033815c4391192e/feed/UCt8PCiKg7.webp","https://cdn.moadong.com/6873bd299033815c4391192e/feed/J1Ywm7IsmM.webp","https://cdn.moadong.com/6873bd299033815c4391192e/feed/0XKhv6vFeK.webp","https://cdn.moadong.com/6873bd299033815c4391192e/feed/RUIRIMN4QU.webp","https://cdn.moadong.com/6873bd299033815c4391192e/feed/Wp5EUBAuSL.webp","https://cdn.moadong.com/6873bd299033815c4391192e/feed/XAbLeOTMJr.webp","https://cdn.moadong.com/6873bd299033815c4391192e/feed/0mx1uuhUQF.webp"],"네오쇼크":["https://cdn.moadong.com/67e54ae51cfd27718dd40bde/feed/e91Z9Jwh7q.webp"],"모비딕스":[],"백경극예술연구회":["https://cdn.moadong.com/67e54ae51cfd27718dd40bd8/feed/IBCSAN5y6f.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bd8/feed/tfOyh4V3sd.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bd8/feed/CEq6cN9dug.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bd8/feed/6Tptx6YPUw.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bd8/feed/4dhLYAzg9p.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bd8/feed/1OJvFEUJyA.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bd8/feed/4OjdDHpEHs.webp"],"백경클래식기타연구회":["https://cdn.moadong.com/6873beac9033815c4391193d/feed/gmVhjMyDKC.webp","https://cdn.moadong.com/6873beac9033815c4391193d/feed/OMi5A4Optm.webp","https://cdn.moadong.com/6873beac9033815c4391193d/feed/X1I77bEQSx.webp"],"송웨이브":["https://cdn.moadong.com/67ebf9f75c8623081055881c/feed/cz10tqqiIG.jpg","https://cdn.moadong.com/67ebf9f75c8623081055881c/feed/gZlMxoI8Us.jpg","https://cdn.moadong.com/67ebf9f75c8623081055881c/feed/PP7K169LQn.jpg","https://cdn.moadong.com/67ebf9f75c8623081055881c/feed/u1MhJhFXvZ.jpg","https://cdn.moadong.com/67ebf9f75c8623081055881c/feed/dbJOnbCWyx.jpg","https://cdn.moadong.com/67ebf9f75c8623081055881c/feed/2L3BkpwIIN.jpg","https://cdn.moadong.com/67ebf9f75c8623081055881c/feed/5o3nmyRF4g.jpg"],"씨사운드":[],"울림":["https://cdn.moadong.com/6873bdcf9033815c43911931/feed/co0i8dFahg.webp","https://cdn.moadong.com/6873bdcf9033815c43911931/feed/bCT0fO9Maq.webp","https://cdn.moadong.com/6873bdcf9033815c43911931/feed/QDqEobENfU.webp","https://cdn.moadong.com/6873bdcf9033815c43911931/feed/esu0sJ82WO.webp","https://cdn.moadong.com/6873bdcf9033815c43911931/feed/usybMi6n7M.webp"],"한누리":[],"300":[],"PAS":[],"나불 아뜨리에":["https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/v6sZf0qzLL.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/KUB30iqwqK.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/a0nRtYz4fo.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/yro4xG39bc.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/1axduPt1FJ.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/I79m5k1Gow.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/iVblPfPDpu.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be0/feed/ce1Niqit4W.webp"],"백경 유스호스텔":[],"수석회":[],"요트제작연구회":["https://cdn.moadong.com/67ee2d16b35e3c267e3c2491/feed/KakaoTalk_20250407_105848243.webp","https://cdn.moadong.com/67ee2d16b35e3c267e3c2491/feed/KakaoTalk_20250407_105848243_02.webp","https://cdn.moadong.com/67ee2d16b35e3c267e3c2491/feed/KakaoTalk_20250407_105738537.webp","https://cdn.moadong.com/67ee2d16b35e3c267e3c2491/feed/KakaoTalk_20250407_105848243_01.webp"],"입자":["https://cdn.moadong.com/67e54ae51cfd27718dd40be7/feed/S8SgFtaKFA.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be7/feed/2F39UqVFKF.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be7/feed/ZwyxpFrcLS.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be7/feed/4zHcoq27nn.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be7/feed/LJ5rKXrIw5.webp"],"짚신 유스호스텔":[],"차사랑":["https://cdn.moadong.com/67e54ae51cfd27718dd40be6/feed/mZ1V47k7hR.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be6/feed/yDnJ94kaTl.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be6/feed/JGccvU9i8s.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be6/feed/PVhOqnrlA9.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be6/feed/qb93IDI9FE.webp"],"포시즌":[],"거터":[],"돼지":["https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/TkevIYc3qN.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/7S7SoaSrV5.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/w9uLox6FZh.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/AfwNHIVamc.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/foztzPgkOa.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/5V3nnisYDt.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/k4ea25m4Gi.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/jSADbavdKn.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/ZcO3UaOT1t.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/iyK6lZdyRo.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bda/feed/I0tifQ9YjQ.webp"],"디그":["https://cdn.moadong.com/67e54ae51cfd27718dd40bdc/feed/ZPETIHTlBX.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdc/feed/mZO5th0bey.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdc/feed/YhgC0qkb1H.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdc/feed/nqfFWm9v4z.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdc/feed/q4X6NRZsm0.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdc/feed/9TH8rgNGLQ.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdc/feed/t0832pJzLK.webp"],"리얼겟":[],"버드":[],"부경다이버":["https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/ZT9Ipol8wR.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/ZDiLr08OZn.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/CBcvN8VmwV.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/Ngss6np1eW.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/sXSc62mZFm.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/bjYHWYh8f2.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/YKCqkpD1py.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/gVNcggRU4a.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/ATfSY9boRe.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/Pi8dmUwC38.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/NdeV9qRVMn.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be9/feed/PM5I5FUajl.webp"],"스매싱":["https://cdn.moadong.com/67e54ae51cfd27718dd40be2/feed/Co9y0lgGs4.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be2/feed/KXY7HGjL3v.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be2/feed/hmrnfNJjUr.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be2/feed/2024-2 MT - Opal1031.webp"],"어택":[],"웨일즈":[],"조나단":[],"조정부":[],"프라우드":[],"한판":[],"홍백":[],"RCY":[],"남천로타랙트":[],"동반":[],"미담장학회":["https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/97WPhT2x0Z.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/8ckwPWIikl.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/ARtaF3xREW.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/IwZHA8naWX.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/0153bfIpgf.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/sjTTFw0xor.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/QTqbHSpyzq.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/ATMfiAoSpl.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bdd/feed/NpYArECPAV.webp"],"민심사랑":[],"소리빛깔":[],"절영회":[],"청심회":["https://cdn.moadong.com/6873bfca9033815c4391194c/feed/dGR52GnbDu.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/0n8B2o6MH1.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/PVRWV9Ns9S.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/kKSHwHg3dH.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/EleWgA0fZJ.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/tdWfrkKzXf.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/ahd2bVsn2f.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/s3iNrdXbIB.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/BCt9e1IN23.webp","https://cdn.moadong.com/6873bfca9033815c4391194c/feed/p06NBay1tw.webp"],"피어드림":[],"CERT-IS":[],"O.S.T":["https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/QuXjJYbfi4.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/Kv1LMCg0G2.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/d1LGmu6Acl.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/D5sVp95Zsi.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/Sm2S6ZehLa.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/lKXOB7pyQL.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/VTbDL3vZ0M.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/d6s3jINLsq.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/cW29Kv6oeD.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/0WkvkJecKB.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/XuJpQOueob.webp","https://cdn.moadong.com/6873c76259cb4c2edff26465/feed/kEYmBdIZ7R.webp"],"SIC":[],"TIME":["https://cdn.moadong.com/67e54ae51cfd27718dd40be8/feed/1741570733929 - know U.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be8/feed/1741570750264 - know U.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be8/feed/1741570798128 - know U.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be8/feed/dEEMuCR9Sw.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be8/feed/2NqTvvgSDR.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be8/feed/xH99DUPC4r.webp"],"WAP":["https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/ht1CUZ1fVx.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/Avgu4brQGw.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/UbkOkeyWVp.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/lcLRFTxcyS.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/5pDvUWaa87.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/Iqjntw0UVf.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/hQzHO0w6dW.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/5FONrMWzBG.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/0MuHhch2bM.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40bec/feed/dTc4wE0HyU.webp"],"그린드림":[],"일본문화연구회":["https://cdn.moadong.com/67e54ae51cfd27718dd40be4/feed/kPguGQMJWW.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be4/feed/Lm3vMG6F8k.webp","https://cdn.moadong.com/67e54ae51cfd27718dd40be4/feed/VvyQMkmIio.webp"],"집현전":[],"플레이아데스":["https://cdn.moadong.com/67eca57897ee1c1af5093b65/feed/dPQTx4QDG9.webp"]}/*/FEEDS*/;
+// 격자와 전체 화면이 같이 쓰는 목록 하나: [{ url, c }]. 동아리를 돌아가며 한 장씩, 동아리 순서는 날마다 바뀐다
+let gallery = [];
+let vIndex = -1, vDesktop = false;
+function buildGallery(t, picked) {
+  const rand = seeded(`${dayKey()}|${t.id}|photo`);
+  const queues = picked.filter((c) => (FEEDS[c.name] || []).length)
+    .map((c) => [rand(), c]).sort((x, y) => x[0] - y[0]).map(([, c]) => ({ c, urls: [...FEEDS[c.name]] }));
+  const out = [];
+  while (queues.some((q) => q.urls.length)) for (const q of queues) if (q.urls.length) out.push({ url: q.urls.shift(), c: q.c });
+  return out;
+}
 const typeOf = (c) => TASTE.types.find((x) => x.id === TASTE.clubs[c.name].types[0]);
 let actMode = 'sum';
 let cat = 'all';
@@ -475,6 +516,10 @@ function parts(desktop) {
   // MBTI가 있으면 맞는 순, 같으면 모집 중 먼저. 없으면 모집 중 먼저
   const ranked = [...picked].sort((a, b) => (mbti === 'none' ? 0 : mbtiFit(b, mbti) - mbtiFit(a, mbti)) || (isOpen(b) - isOpen(a)));
   const extra = t ? explorePicks(t, picked) : [];
+  gallery = t ? buildGallery(t, picked) : [];
+  const galSec = gallery.length ? `<section class="sec s-gal"><h2><i aria-hidden="true">${t.emoji}</i>${t.name} 활동사진<small>${gallery.length}장</small></h2>
+      <p class="sub">사진을 누르면 크게 넘겨 볼 수 있어요</p>
+      <div class="grid3">${gallery.map((g, i) => `<button data-photo="${i}" aria-label="${esc(g.c.name)} 활동사진 ${i + 1}"><img src="${g.url}" alt="" loading="lazy" decoding="async" onerror="this.parentElement.hidden=true"></button>`).join('')}</div></section>` : '';
   const shown = new Set([...picked, ...extra].map((c) => c.name));
   const all = (cat === 'all' ? DATA : DATA.filter((c) => c.category === cat)).filter((c) => !shown.has(c.name));
   const open = all.filter(isOpen), closed = all.filter((c) => !isOpen(c));
@@ -499,6 +544,7 @@ function parts(desktop) {
       ${picking ? pickChips : '<button class="start" data-pick="1">테스트 하러 가기</button>'}</div>`;
   return {
     taste: tasteSec,
+    gal: cat === 'all' ? galSec : '',
     hero: title,
     cats,
     open: `<section class="sec s-open" aria-label="지원할 수 있는 곳">
@@ -515,34 +561,75 @@ function parts(desktop) {
 function render() {
   let y = mscr.scrollTop; let p = parts(false);
   mscr.innerHTML = `<div class="hd"><img class="logo" src="${A.logo}" alt="모아동"><div class="search">밴드, 농구, 봉사로 찾아보세요${GLASS}</div></div>
-    ${p.banner}${p.cats}${p.taste}${p.hero}${p.open}${p.closed}`;
+    ${p.banner}${p.cats}${p.taste}${p.gal}${p.hero}${p.open}${p.closed}`;
   mscr.scrollTop = y;
   y = dscr.scrollTop; p = parts(true);
   dscr.innerHTML = `<div class="hd"><img class="word" src="${A.word}" alt="모아동"><a>서비스 소개</a><a>홍보•이벤트</a><a>총동아리연합회</a><div class="search">밴드, 농구, 봉사로 찾아보세요${GLASS}</div></div>
-    <div class="wrap">${p.banner}${p.cats}${p.taste}${p.hero}${p.open}${p.closed}</div>`;
+    <div class="wrap">${p.banner}${p.cats}${p.taste}${p.gal}${p.hero}${p.open}${p.closed}</div>`;
   dscr.scrollTop = y;
+  drawViewer();
 }
+// 전체 화면: 사진과 위쪽 동아리 이름은 같은 gallery 항목에서 나온다. 모집 중이면 지원 안내로, 마감이면 알림 받기
+function drawViewer() {
+  if (vIndex >= gallery.length) vIndex = -1;
+  for (const id of ['mviewer', 'dviewer']) document.getElementById(id).classList.remove('on');
+  if (vIndex < 0) return;
+  const el = document.getElementById(vDesktop ? 'dviewer' : 'mviewer');
+  const { url, c } = gallery[vIndex];
+  const href = `${DETAIL}${IDS[c.name]}`;
+  el.innerHTML = `<div class="vtop"><div class="lg" style="background-image:url(&quot;${logoOf(c)}&quot;)"></div>
+      <div class="vname"><b>${esc(c.name)}</b><span class="badge" style="${BADGE[c.recruitmentStatus] || BADGE.CLOSED}">${STATE[c.recruitmentStatus] || '모집마감'}</span></div>
+      <small>${vIndex + 1} / ${gallery.length}</small><button class="vclose" data-vclose="1" aria-label="닫기">✕</button></div>
+    <div class="vimg"><img src="${url}" alt="${esc(c.name)} 활동사진">
+      <button class="vnav prev" data-vstep="-1" aria-label="이전 사진" ${vIndex === 0 ? 'disabled' : ''}>‹</button>
+      <button class="vnav next" data-vstep="1" aria-label="다음 사진" ${vIndex === gallery.length - 1 ? 'disabled' : ''}>›</button></div>
+    <div class="vbar"><a class="ghost" href="${href}" target="_blank" rel="noopener">자세히 보기</a>${isOpen(c)
+      ? `<a class="pri" href="${href}/apply" target="_blank" rel="noopener">지원하기</a>`
+      : `<button class="pri" data-sub="${esc(c.name)}">${subs.has(c.name) ? '알림 받는 중' : '모집 알림 받기'}</button>`}</div>`;
+  el.classList.add('on');
+}
+const stepViewer = (d) => { const n = Math.min(gallery.length - 1, Math.max(0, vIndex + d)); if (n !== vIndex) { vIndex = n; drawViewer(); } };
 let pending = null;
 const $ = (id) => document.getElementById(id);
 const closeAll = () => { for (const id of ['sheet', 'mdim', 'modal', 'ddim']) $(id).classList.remove('on'); };
 function onClick(scroller, desktop) {
   return (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.mbti) { setMbti(t.dataset.mbti); }
+    if (t.dataset.photo) { vIndex = +t.dataset.photo; vDesktop = desktop; drawViewer(); document.querySelector(desktop ? '#dviewer .vclose' : '#mviewer .vclose').focus(); }
+    else if (t.dataset.mbti) { setMbti(t.dataset.mbti); }
     else if (t.dataset.mbtiOpen) { mbtiOpen = !mbtiOpen; render(); }
     else if (t.dataset.taste) { setTaste(t.dataset.taste, !!t.dataset.pick); }
     else if (t.dataset.pick) { picking = true; render(); }
     else if (t.dataset.cat) { cat = t.dataset.cat; render(); }
     else if (t.dataset.go) { scroller.scrollTo({ top: scroller.querySelector('.' + t.dataset.go).offsetTop - (desktop ? 92 : 56) }); }
-    else if (t.dataset.sub) {
-      const n = t.dataset.sub;
-      if (subs.has(n)) { subs.delete(n); render(); return; }
-      const title = `${n}의 모집이 열리면 알려 드릴게요`;
-      if (desktop) { $('modalTitle').textContent = title; $('modal').classList.add('on'); $('ddim').classList.add('on'); }
-      else { pending = n; $('sheetTitle').textContent = title; $('sheet').classList.add('on'); $('mdim').classList.add('on'); }
-    }
+    else if (t.dataset.sub) { toggleSub(t.dataset.sub, desktop); }
   };
 }
+function toggleSub(n, desktop) {
+  if (subs.has(n)) { subs.delete(n); render(); return; }
+  const title = `${n}의 모집이 열리면 알려 드릴게요`;
+  if (desktop) { $('modalTitle').textContent = title; $('modal').classList.add('on'); $('ddim').classList.add('on'); }
+  else { pending = n; $('sheetTitle').textContent = title; $('sheet').classList.add('on'); $('mdim').classList.add('on'); }
+}
+for (const [id, desktop] of [['mviewer', false], ['dviewer', true]]) {
+  const el = $(id);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.vclose) { vIndex = -1; drawViewer(); }
+    else if (b.dataset.vstep) stepViewer(+b.dataset.vstep);
+    else if (b.dataset.sub) toggleSub(b.dataset.sub, desktop);
+  });
+  // 옆으로 밀어 넘기기
+  let sx = null;
+  el.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener('touchend', (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) stepViewer(dx < 0 ? 1 : -1); });
+}
+addEventListener('keydown', (e) => {
+  if (vIndex < 0) return;
+  if (e.key === 'ArrowRight') stepViewer(1);
+  else if (e.key === 'ArrowLeft') stepViewer(-1);
+  else if (e.key === 'Escape') { vIndex = -1; drawViewer(); }
+});
 mscr.addEventListener('click', onClick(mscr, false));
 dscr.addEventListener('click', onClick(dscr, true));
 for (const id of ['sheetClose', 'mdim', 'modalClose', 'ddim']) $(id).onclick = closeAll;
