@@ -164,6 +164,49 @@
   .desk .card .lg.badge { width: 44px; height: 44px; left: 12px; bottom: 12px; }
   .desk .card .acts.below .it span { font-size: 14px; }
 
+  /* 카드·행 전체가 상세로 가는 링크: 이름 링크가 카드를 덮고, 종은 그 위에 둔다 */
+  .card, .row { position: relative; }
+  .md a.stretch { color: inherit; text-decoration: none; }
+  .md a.stretch::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+  .md a.stretch:focus-visible { outline: none; }
+  .md a.stretch:focus-visible::after { outline: 2px solid var(--p900); outline-offset: -2px; }
+  .md .bell { position: relative; z-index: 2; }
+  .card:active, .row:active { background: var(--g50); }
+
+  /* 동BTI 결과: 취향 구간과, 결과가 없을 때 같은 자리에 두는 테스트 안내 */
+  .s-taste { padding-top: 20px; padding-bottom: 24px; border-bottom: 8px solid var(--g100); }
+  .s-taste .hdr { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .md .s-taste .again { flex: none; font-size: 13px; color: var(--g800); text-decoration: underline; text-underline-offset: 3px; }
+  .s-taste .list { margin-top: 12px; display: grid; gap: 12px; }
+  .card .why { margin-top: 10px; display: flex; gap: 6px; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--g950); }
+  .invite .pick i, .s-taste h2 i { font-style: normal; margin-right: 4px; }
+  /* MBTI 등록: 취향 구간 제목 아래. 카드에는 MBTI를 드러내지 않는다 */
+  .mbti { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--g800); }
+  .md .mbti .link { font-size: 13px; color: var(--g950); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .mbti .grid { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+  .md .mbti .grid button { height: 34px; border-radius: 8px; border: 1px solid var(--g400); background: #fff; font-size: 13px; font-weight: 600; }
+  .md .mbti .grid button[aria-pressed="true"] { background: var(--g950); color: #fff; border-color: transparent; }
+  .md .mbti .grid .skip { grid-column: 1 / -1; border: 0; background: var(--g100); color: var(--g800); font-weight: 500; }
+  /* 둘러보기: 내 유형 밖 동아리 2곳, 날마다 바뀐다 */
+  .explore { padding: 14px; margin: 0 -2px; border-radius: 18px; background: var(--g100); display: grid; gap: 10px; }
+  .explore h3 { font-size: 15px; font-weight: 700; }
+  .explore h3 small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--g800); }
+  .explore .list2 { display: grid; gap: 10px; }
+  .desk .explore { grid-column: 1 / -1; padding: 18px; }
+  .desk .explore .list2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .bar .day { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted-foreground, #555); }
+  .bar .day button { width: 28px; padding: 0; }
+  .card .intro { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--g800); }
+  .card .who .bell { margin: -6px -8px -6px 0; }
+  .invite { margin: 20px 20px 0; padding: 18px; border-radius: 16px; background: #FFF4EF; display: grid; gap: 4px; }
+  .invite b { font-size: 17px; font-weight: 700; }
+  .invite span { font-size: 13px; line-height: 1.45; color: var(--g800); }
+  .md .invite .start { margin-top: 10px; justify-self: start; height: 40px; padding: 0 16px; border-radius: 10px; background: var(--p900); color: #fff; font-size: 14px; font-weight: 600; }
+  .invite .pick { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .invite .pick small { width: 100%; font-size: 12px; color: var(--g800); }
+  .md .invite .pick button { height: 32px; padding: 0 12px; border-radius: 16px; background: #fff; border: 1px solid var(--g400); font-size: 13px; font-weight: 600; }
+  .bar select { font: inherit; font-size: 12px; font-weight: 600; height: 28px; padding: 0 8px; border-radius: 14px; border: 1px solid var(--border, #ddd); background: transparent; color: var(--foreground, #111); }
+
   /* ── 데스크톱(1280): 같은 부품을 넓게 놓는다 ── */
   .desk .hd { height: 92px; padding: 0 70px; gap: 45px; }
   .desk .hd .word { height: 32px; flex: none; }
@@ -212,6 +255,12 @@
   .desk .grp { grid-column: 1 / -1; margin-top: 24px; font-size: 14px; }
   .desk .row { padding: 14px 0; }
   .desk .row .lg { width: 44px; height: 44px; }
+  .desk .s-taste { padding-top: 32px; padding-bottom: 36px; border-bottom: 1px solid var(--g300); }
+  .desk .s-taste .list { margin-top: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .desk .card .why { font-size: 16px; }
+  .desk .invite { margin: 32px 0 0; padding: 24px 28px; }
+  .desk .invite b { font-size: 20px; }
+  .desk .invite span { font-size: 14px; }
   .modal { position: absolute; left: 50%; top: 50%; z-index: 20; width: 460px; background: #fff; border-radius: 20px; padding: 28px; display: none; transform: translate(-50%, -50%); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
   .modal.on { display: grid; grid-template-columns: 1fr 112px; gap: 4px 20px; }
   .modal .qr { grid-row: 1 / 3; grid-column: 2; width: 112px; height: 112px; border: 1px dashed var(--g500); border-radius: 12px; display: grid; place-items: center; font-size: 12px; color: var(--g800); text-align: center; line-height: 1.4; }
@@ -234,12 +283,16 @@
 </head>
 <body data-view="m">
 <div class="stage">
-  <div class="bar" role="group" aria-label="화면 크기">
+  <div class="bar" role="group" aria-label="시안 설정">
     <button data-view="m" aria-pressed="true">모바일 390</button>
     <button data-view="d" aria-pressed="false">데스크톱 1280</button>
     <span class="sep">활동 글</span>
     <button data-act="sum" aria-pressed="true">세 줄 요약(예시)</button>
     <button data-act="raw" aria-pressed="false">원문에서 추출</button>
+    <span class="sep">동BTI 결과</span>
+    <select id="taste" aria-label="동BTI 결과"></select>
+    <select id="mbti" aria-label="MBTI"></select>
+    <span class="day"><button data-day="-1" aria-label="하루 전">◀</button><span id="dayLabel">오늘</span><button data-day="1" aria-label="하루 뒤">▶</button></span>
   </div>
   <div class="rowx">
     <div class="view on" data-view="m">
@@ -248,7 +301,7 @@
           <div class="md phone">
             <div class="scr" id="mscr"></div>
             <div class="tab"><div class="on"><i></i>홈</div><div><i></i>구독</div><div><i></i>홍보</div><div><i></i>메뉴</div></div>
-            <div class="hint" id="hint"><span>리디자인 시안이에요. 카드의 활동 세 줄은 예시 문구이고, 지원하기와 검색은 동작하지 않아요.</span><button id="hintClose">닫기</button></div>
+            <div class="hint" id="hint"><span>리디자인 시안이에요. 동BTI 결과·추천 이유·카드의 활동 세 줄은 예시 문구이고 검색은 동작하지 않아요. 카드를 누르면 새 상세페이지 시안이 열려요.</span><button id="hintClose">닫기</button></div>
             <div class="dim" id="mdim"></div>
             <div class="sheet" id="sheet" role="dialog" aria-labelledby="sheetTitle">
               <h3 id="sheetTitle"></h3>
@@ -334,43 +387,118 @@ const SUMMARY = {
   후라: ['매주 정기 연습', '재부리그·KUSF 클럽챔피언십', '친선전·단체 야구 관람'],
   아카데미: ['찬반 토론', '조별 자유 토의', '스피치·발표 연습'],
 };
+// 동BTI 유형과 동아리별 추천 이유. 테스트도 API도 아직 없어 손으로 쓴 예시다
+const TASTE = /*TASTE*/{"types":[{"id":"stage","emoji":"🎤","name":"무대파","desc":"밴드·춤·연극·노래"},{"id":"sports","emoji":"⚽","name":"운동파","desc":"구기·대회·정기 운동"},{"id":"outdoor","emoji":"🏔","name":"바깥파","desc":"산·바다·여행"},{"id":"study","emoji":"📚","name":"공부파","desc":"학술·토론·스터디"},{"id":"hobby","emoji":"📸","name":"취미파","desc":"사진·그림·다도·보드게임"},{"id":"share","emoji":"🤝","name":"나눔파","desc":"봉사·멘토링·신앙 공동체"}],"clubs":{"PKNUO":{"types":["stage"],"reason":"매년 11월 말 정기 연주회를 열어요"},"매니아":{"types":["stage"],"reason":"1년 준비기 동안 악기를 배워 무대로"},"보블리스":{"types":["stage"],"reason":"합창과 뮤지컬을 한 무대에 올려요"},"쇳물결":{"types":["stage"],"reason":"힙합부는 컴필레이션 앨범도 만들어요"},"전통예술연구회 터":{"types":["stage"],"reason":"방학마다 합숙 전수로 국악기를 배워요"},"테크니칼":{"types":["stage"],"reason":"매년 정기공연 2회와 교내외 무대"},"CCC":{"types":["share","sports"],"reason":{"share":"선후배 1:1 멘토링 성경공부를 해요","sports":"형제·자매 축구와 농구 모임이 있어요"}},"IVF":{"types":["share"],"reason":"시험기간 스터디 모임도 함께해요"},"JDM":{"types":["share"],"reason":"방학엔 해외 비전트립을 떠나요"},"SFC":{"types":["share"],"reason":"매일 아침 모닥불 기도회"},"불교학생회":{"types":["share"],"reason":"연등 행렬과 템플스테이를 해요"},"모비딕":{"types":["sports"],"reason":"KUSF 클럽 챔피언십에 출전해요"},"바구니":{"types":["sports"],"reason":"1년에 대회 6번 이상 나가요"},"산악부":{"types":["outdoor"],"reason":"1960년대부터 이어온 전통 산악부"},"스타피쉬-농구":{"types":["sports"],"reason":"매년 용호기 대회를 직접 열어요"},"스타피쉬-축구":{"types":["sports"],"reason":"BUFA·KUFA 대학 축구대회에 나가요"},"후라":{"types":["sports"],"reason":"재부리그와 KUSF 대회에 나가요"},"아카데미":{"types":["study"],"reason":"찬반 토론과 스피치를 연습해요"},"UCDC":{"types":["stage"],"reason":"4개 대학 연합 무대에 서요"},"네오쇼크":{"types":["stage"],"reason":"매 학기 정기 공연과 광안리 버스킹"},"모비딕스":{"types":["stage"],"reason":"1975년부터 이어온 락밴드예요"},"백경극예술연구회":{"types":["stage"],"reason":"부산 극회연합 공연에도 올라요"},"백경클래식기타연구회":{"types":["stage"],"reason":"외부 강사 레슨과 가을 연주회"},"송웨이브":{"types":["stage"],"reason":"어쿠스틱 밴드로 노래하고 연주해요"},"씨사운드":{"types":["stage"],"reason":"핑크캠퍼스·광안리 버스킹 무대"},"울림":{"types":["stage"],"reason":"주간울림·방울림으로 자유 합주해요"},"한누리":{"types":["stage"],"reason":"1학기 신입생 소발표회에 모두 서요"},"300":{"types":["hobby"],"reason":"학기말 당구대회가 열려요"},"PAS":{"types":["hobby"],"reason":"간단한 디제잉 레슨을 받아요"},"나불 아뜨리에":{"types":["hobby"],"reason":"학기마다 유화 전시회를 열어요"},"백경 유스호스텔":{"types":["outdoor"],"reason":"매달 나들이와 방학 여행을 가요"},"수석회":{"types":["hobby"],"reason":"영남지구 바둑대회에 나가요"},"요트제작연구회":{"types":["outdoor"],"reason":"요트투어와 패들보드를 체험해요"},"입자":{"types":["hobby"],"reason":"정기 전시회에 내 사진을 걸어요"},"짚신 유스호스텔":{"types":["outdoor"],"reason":"정기여행으로 경주에 다녀와요"},"차사랑":{"types":["hobby"],"reason":"여러 차를 시음하며 다도를 배워요"},"포시즌":{"types":["outdoor"],"reason":"방학엔 서핑과 스노우보드를 타요"},"거터":{"types":["sports"],"reason":"신입끼리 겨루는 자체 랭킹전"},"돼지":{"types":["sports","outdoor"],"reason":{"sports":"재부수영대회 4년 연속 종합 우승","outdoor":"여름엔 서핑, 겨울엔 스키장에 가요"}},"디그":{"types":["sports"],"reason":"타 학교·부산 동호회와 연습경기"},"리얼겟":{"types":["sports","outdoor"],"reason":{"sports":"마라톤 대회에 단체로 나가요","outdoor":"매주 달리며 부산 명소를 탐방해요"}},"버드":{"types":["sports"],"reason":"창립전·랭킹전·OB전 등 자체 대회"},"부경다이버":{"types":["outdoor"],"reason":"PADI 자격증 따고 제주 원정까지"},"스매싱":{"types":["sports"],"reason":"탁구 정기훈련, 운동화는 필수예요"},"어택":{"types":["sports"],"reason":"공용 라켓과 볼 머신이 있어요"},"웨일즈":{"types":["sports"],"reason":"여자 풋살, 코치님 수업이 있어요"},"조나단":{"types":["outdoor"],"reason":"동아리 기체로 직접 하늘을 날아요"},"조정부":{"types":["outdoor"],"reason":"물 위에서 조정 보트를 저어요"},"프라우드":{"types":["sports"],"reason":"블랙벨트 관장님이 직접 코칭해요"},"한판":{"types":["sports"],"reason":"이글스 도장 관장님께 유도를 배워요"},"홍백":{"types":["sports"],"reason":"부산 최대 규모 재부대회에 나가요"},"RCY":{"types":["share"],"reason":"제빵·유기견·플로깅 봉사를 해요"},"남천로타랙트":{"types":["share"],"reason":"아동센터 교육봉사와 1:1 멘토링"},"동반":{"types":["share"],"reason":"캠퍼스 길냥이 급식소를 운영해요"},"미담장학회":{"types":["share"],"reason":"중고생 대상 진로 강연을 해요"},"민심사랑":{"types":["share"],"reason":"발달장애복지관에서 봉사해요"},"소리빛깔":{"types":["share"],"reason":"생활수어와 노래수어를 배워요"},"절영회":{"types":["share"],"reason":"한 번에 봉사시간 약 8시간 받아요"},"청심회":{"types":["share"],"reason":"광안리 불꽃축제 봉사에 참여해요"},"피어드림":{"types":["share"],"reason":"중고생에게 전공·진로를 코칭해요"},"CERT-IS":{"types":["study"],"reason":"해킹 입문 교육 후 CTF 대회 참가"},"O.S.T":{"types":["study"],"reason":"직접 꾸린 팀으로 실전 공모전 도전"},"SIC":{"types":["study"],"reason":"리서치·리포트로 금융 시장을 분석해요"},"TIME":{"types":["study"],"reason":"고등학교 Go Together 멘토링"},"WAP":{"types":["study"],"reason":"한 학기 프로젝트를 만들어 전시해요"},"그린드림":{"types":["study"],"reason":"플로깅과 환경공단 견학을 가요"},"일본문화연구회":{"types":["hobby","study"],"reason":{"hobby":"마작·TCG·보드게임 소모임이 있어요","study":"JLPT 소모임에서 같이 공부해요"}},"집현전":{"types":["study"],"reason":"어학 성적 우수자에게 상품을 줘요"},"플레이아데스":{"types":["study","hobby"],"reason":{"study":"망원경·천체 사진 학술회를 열어요","hobby":"맑은 날엔 번개 관측을 떠나요"}}}}/*/TASTE*/;
+const IDS = /*IDS*/{"PKNUO":"6873bca79033815c4391192b","매니아":"67ee2aacb35e3c267e3c2480","보블리스":"67e54ae51cfd27718dd40bea","쇳물결":"6873be039033815c43911934","전통예술연구회 터":"67ee1998b35e3c267e3c2474","테크니칼":"67ee1e07b35e3c267e3c2478","CCC":"6873c0e19033815c43911967","IVF":"67ee2ca3b35e3c267e3c248d","JDM":"6873c1969033815c43911971","SFC":"6873c1349033815c4391196d","불교학생회":"69353572d10e2a23a2a2ade8","모비딕":"6873c0109033815c43911955","바구니":"6873c0a29033815c43911961","산악부":"6873c0bb9033815c43911964","스타피쉬-농구":"67e54ae51cfd27718dd40bd9","스타피쉬-축구":"693534338a28034f845edfcc","후라":"6873c0609033815c43911958","아카데미":"67e54ae51cfd27718dd40beb","UCDC":"6873bd299033815c4391192e","네오쇼크":"67e54ae51cfd27718dd40bde","모비딕스":"67e54ae51cfd27718dd40be1","백경극예술연구회":"67e54ae51cfd27718dd40bd8","백경클래식기타연구회":"6873beac9033815c4391193d","송웨이브":"67ebf9f75c8623081055881c","씨사운드":"6873be689033815c4391193a","울림":"6873bdcf9033815c43911931","한누리":"6873be489033815c43911937","300":"6873c84959cb4c2edff26472","PAS":"6873c80159cb4c2edff2646f","나불 아뜨리에":"67e54ae51cfd27718dd40be0","백경 유스호스텔":"6873c7e459cb4c2edff2646d","수석회":"6873c7a859cb4c2edff26469","요트제작연구회":"67ee2d16b35e3c267e3c2491","입자":"67e54ae51cfd27718dd40be7","짚신 유스호스텔":"6873c7bb59cb4c2edff2646b","차사랑":"67e54ae51cfd27718dd40be6","포시즌":"6873c77c59cb4c2edff26467","거터":"67ee2c3cb35e3c267e3c2489","돼지":"67e54ae51cfd27718dd40bda","디그":"67e54ae51cfd27718dd40bdc","리얼겟":"6873c21c9033815c4391197a","버드":"6873bffe9033815c43911952","부경다이버":"67e54ae51cfd27718dd40be9","스매싱":"67e54ae51cfd27718dd40be2","어택":"6873c0719033815c4391195b","웨일즈":"67e54ae51cfd27718dd40bdb","조나단":"6873c1b49033815c43911974","조정부":"6873c2449033815c4391197d","프라우드":"697aea9ab3d5821f0f4628e3","한판":"6873c1f99033815c43911977","홍백":"6873c0919033815c4391195e","RCY":"67ee2b97b35e3c267e3c2485","남천로타랙트":"6873bf1a9033815c43911940","동반":"6873bf3a9033815c43911943","미담장학회":"67e54ae51cfd27718dd40bdd","민심사랑":"6873bf7e9033815c43911946","소리빛깔":"67e54ae51cfd27718dd40bdf","절영회":"6873bfaf9033815c43911949","청심회":"6873bfca9033815c4391194c","피어드림":"6873bfe89033815c4391194f","CERT-IS":"6873c72c59cb4c2edff26461","O.S.T":"6873c76259cb4c2edff26465","SIC":"6873c74d59cb4c2edff26463","TIME":"67e54ae51cfd27718dd40be8","WAP":"67e54ae51cfd27718dd40bec","그린드림":"67e54ae51cfd27718dd40be5","일본문화연구회":"67e54ae51cfd27718dd40be4","집현전":"67e54ae51cfd27718dd40be3","플레이아데스":"67eca57897ee1c1af5093b65"}/*/IDS*/;
+const DETAIL = 'https://moadong-git-design-club-detail-place-layout-moadongs-projects.vercel.app/clubDetail/';
+const link = (c) => `<a class="stretch" href="${DETAIL}${IDS[c.name]}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
+let taste = 'none';
+let picking = false;
+let mbti = 'none';
+let mbtiOpen = false;
+let dayOffset = 0;
+// 분위기 표시: MBTI 글자 하나가 동아리 축 하나에 맞는다. 근거가 없으면 null
+const VIBE = /*VIBE*/{"PKNUO":{"crowd":null,"schedule":"fixed","focus":"goal","mode":"do"},"매니아":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"보블리스":{"crowd":null,"schedule":"fixed","focus":"goal","mode":"do"},"쇳물결":{"crowd":null,"schedule":"free","focus":"goal","mode":"do"},"전통예술연구회 터":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"테크니칼":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"CCC":{"crowd":null,"schedule":null,"focus":"social","mode":null},"IVF":{"crowd":null,"schedule":null,"focus":"social","mode":null},"JDM":{"crowd":"big","schedule":"fixed","focus":"social","mode":null},"SFC":{"crowd":null,"schedule":"fixed","focus":"social","mode":null},"불교학생회":{"crowd":null,"schedule":null,"focus":"social","mode":null},"모비딕":{"crowd":null,"schedule":"fixed","focus":"goal","mode":"do"},"바구니":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"산악부":{"crowd":null,"schedule":"fixed","focus":null,"mode":"do"},"스타피쉬-농구":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"스타피쉬-축구":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"후라":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"아카데미":{"crowd":null,"schedule":null,"focus":null,"mode":"think"},"UCDC":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"네오쇼크":{"crowd":null,"schedule":"free","focus":"goal","mode":"do"},"모비딕스":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"백경극예술연구회":{"crowd":null,"schedule":"fixed","focus":"goal","mode":"do"},"백경클래식기타연구회":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"송웨이브":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"씨사운드":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"울림":{"crowd":null,"schedule":"free","focus":null,"mode":"do"},"한누리":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"300":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"PAS":{"crowd":null,"schedule":null,"focus":"social","mode":null},"나불 아뜨리에":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"백경 유스호스텔":{"crowd":null,"schedule":null,"focus":"social","mode":null},"수석회":{"crowd":null,"schedule":"fixed","focus":"goal","mode":null},"요트제작연구회":{"crowd":null,"schedule":"free","focus":null,"mode":"do"},"입자":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"짚신 유스호스텔":{"crowd":null,"schedule":null,"focus":"social","mode":null},"차사랑":{"crowd":null,"schedule":"free","focus":"social","mode":null},"포시즌":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"거터":{"crowd":null,"schedule":"free","focus":"goal","mode":"do"},"돼지":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"디그":{"crowd":null,"schedule":"fixed","focus":null,"mode":"do"},"리얼겟":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"버드":{"crowd":null,"schedule":"fixed","focus":null,"mode":"do"},"부경다이버":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"스매싱":{"crowd":null,"schedule":"fixed","focus":null,"mode":"do"},"어택":{"crowd":null,"schedule":"fixed","focus":null,"mode":"do"},"웨일즈":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"조나단":{"crowd":"big","schedule":"fixed","focus":null,"mode":"do"},"조정부":{"crowd":null,"schedule":null,"focus":null,"mode":null},"프라우드":{"crowd":null,"schedule":null,"focus":null,"mode":"do"},"한판":{"crowd":null,"schedule":"free","focus":null,"mode":"do"},"홍백":{"crowd":null,"schedule":"fixed","focus":null,"mode":"do"},"RCY":{"crowd":null,"schedule":"free","focus":"social","mode":"do"},"남천로타랙트":{"crowd":null,"schedule":null,"focus":"social","mode":"do"},"동반":{"crowd":null,"schedule":null,"focus":"social","mode":"do"},"미담장학회":{"crowd":null,"schedule":null,"focus":"social","mode":"do"},"민심사랑":{"crowd":null,"schedule":"free","focus":"social","mode":"do"},"소리빛깔":{"crowd":null,"schedule":"free","focus":"social","mode":"do"},"절영회":{"crowd":null,"schedule":null,"focus":"social","mode":"do"},"청심회":{"crowd":"small","schedule":null,"focus":"social","mode":"do"},"피어드림":{"crowd":null,"schedule":"free","focus":"social","mode":"do"},"CERT-IS":{"crowd":null,"schedule":null,"focus":"goal","mode":"think"},"O.S.T":{"crowd":null,"schedule":"fixed","focus":"goal","mode":"think"},"SIC":{"crowd":null,"schedule":null,"focus":null,"mode":"think"},"TIME":{"crowd":null,"schedule":null,"focus":null,"mode":"think"},"WAP":{"crowd":null,"schedule":null,"focus":"goal","mode":"do"},"그린드림":{"crowd":null,"schedule":null,"focus":null,"mode":null},"일본문화연구회":{"crowd":"big","schedule":null,"focus":"social","mode":null},"집현전":{"crowd":null,"schedule":null,"focus":null,"mode":"think"},"플레이아데스":{"crowd":null,"schedule":"free","focus":null,"mode":null}}/*/VIBE*/;
+const AXES = [['crowd', 'E', 'I', 'big', 'small'], ['mode', 'S', 'N', 'do', 'think'], ['focus', 'T', 'F', 'goal', 'social'], ['schedule', 'J', 'P', 'fixed', 'free']];
+const MBTIS = ['ISTJ', 'ISFJ', 'INFJ', 'INTJ', 'ISTP', 'ISFP', 'INFP', 'INTP', 'ESTP', 'ESFP', 'ENFP', 'ENTP', 'ESTJ', 'ESFJ', 'ENFJ', 'ENTJ'];
+// 맞으면 +1, 어긋나면 -1, 모르면 0. 소개 글이 짧은 동아리가 감점받지 않게 한다
+function mbtiFit(c, code) {
+  const v = VIBE[c.name] || {};
+  return AXES.reduce((sum, [key, a, , va, vb], i) => {
+    if (!v[key]) return sum;
+    const want = code[i] === a ? va : vb;
+    return sum + (v[key] === want ? 1 : -1);
+  }, 0);
+}
+// 날짜와 유형으로 정해지는 난수: 같은 날 같은 유형이면 같은 결과
+function seeded(str) {
+  let h = 2166136261;
+  for (const ch of str) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+  return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+}
+const dayKey = () => { const d = new Date(); d.setDate(d.getDate() + dayOffset); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+// 내 유형 밖에서 분과가 다른 2곳
+function explorePicks(t, picked) {
+  const inType = new Set(picked.map((c) => c.name));
+  const rand = seeded(`${dayKey()}|${t.id}`);
+  const pool = DATA.filter((c) => !inType.has(c.name)).map((c) => [rand(), c]).sort((x, y) => x[0] - y[0]).map(([, c]) => c);
+  const first = pool[0];
+  return [first, pool.find((c) => c.category !== first.category)];
+}
+const typeOf = (c) => TASTE.types.find((x) => x.id === TASTE.clubs[c.name].types[0]);
 let actMode = 'sum';
 let cat = 'all';
 const subs = new Set();
 const mscr = document.getElementById('mscr'), dscr = document.getElementById('dscr');
 
-function card(c) {
+function cardTop(c) {
   const [back, tag] = TINT[c.category] || ['#F5F5F5', '#F2F2F2'];
-  const sum = actMode === 'sum' && SUMMARY[c.name];
-  const lines = sum || activityLines(c.activity);
   const photo = A.photos[c.name];
   const logo = `style="background-image:url(&quot;${logoOf(c)}&quot;)"`;
   const top = photo
     ? `<div class="top"><img src="${photo}" alt="${esc(c.name)} 활동 사진"><span class="chip" style="background:${tag}">${esc(c.category)}</span><div class="lg badge" ${logo}></div></div>`
     : `<div class="top nophoto" style="background:${back}"><span class="chip">${esc(c.category)}</span><div class="lg big" ${logo}></div></div>`;
-  return `<article class="card" style="--dot:${DOT[c.category] || '#C5C5C5'}">${top}<div class="body">
-    <div class="who"><div class="nm"><b>${esc(c.name)}</b><span class="badge" style="${BADGE[c.recruitmentStatus] || BADGE.CLOSED}">${STATE[c.recruitmentStatus] || ''}</span></div>
-      <button class="go">지원하기</button></div>
+  return top;
+}
+const bell = (c) => {
+  const on = subs.has(c.name);
+  return `<button class="bell" data-sub="${esc(c.name)}" aria-pressed="${on}" aria-label="${esc(c.name)} 모집 알림 ${on ? '끄기' : '받기'}">${BELL}</button>`;
+};
+function card(c) {
+  const sum = actMode === 'sum' && SUMMARY[c.name];
+  const lines = sum || activityLines(c.activity);
+  return `<article class="card" style="--dot:${DOT[c.category] || '#C5C5C5'}">${cardTop(c)}<div class="body">
+    <div class="who"><div class="nm"><b>${link(c)}</b><span class="badge" style="${BADGE[c.recruitmentStatus] || BADGE.CLOSED}">${STATE[c.recruitmentStatus] || ''}</span></div></div>
     <div class="acts below">${pick(lines.length ? lines : [c.introduction], sum ? 3 : 2, 27)}</div>
+  </div></article>`;
+}
+// 취향 구간 카드: 추천 이유 한 줄 + 한 줄 소개. 마감인 곳은 종으로 다음 모집 알림을 받는다
+function tasteCard(c, t) {
+  const info = TASTE.clubs[c.name];
+  const reason = typeof info.reason === 'string' ? info.reason : info.reason[t.id];
+  return `<article class="card">${cardTop(c)}<div class="body">
+    <div class="who"><div class="nm"><b>${link(c)}</b><span class="badge" style="${BADGE[c.recruitmentStatus] || BADGE.CLOSED}">${STATE[c.recruitmentStatus] || '모집마감'}</span></div>${isOpen(c) ? '' : bell(c)}</div>
+    <p class="why"><span aria-hidden="true">${t.emoji}</span><span>${esc(reason)}</span></p>
+    <p class="intro">${esc(c.introduction)}</p>
   </div></article>`;
 }
 function row(c) {
   const intro = (c.introduction || '').trim().length > 2 ? c.introduction : (activityLines(c.activity)[0] || '');
-  const on = subs.has(c.name);
   return `<div class="row"><div class="lg" style="background-image:url(&quot;${logoOf(c)}&quot;)"></div>
-    <div class="tx"><b>${esc(c.name)}</b><span>${esc(intro)}</span><span>${esc(lastRecruit(c))}</span></div>
-    <button class="bell" data-sub="${esc(c.name)}" aria-pressed="${on}" aria-label="${esc(c.name)} 모집 알림 ${on ? '끄기' : '받기'}">${BELL}</button></div>`;
+    <div class="tx"><b>${link(c)}</b><span>${esc(intro)}</span><span>${esc(lastRecruit(c))}</span></div>
+    ${bell(c)}</div>`;
 }
 function parts(desktop) {
-  const all = cat === 'all' ? DATA : DATA.filter((c) => c.category === cat);
+  // 취향 구간은 분과를 고르지 않았을 때만 둔다. 그 구간에 나온 동아리는 아래 목록에서 빠진다
+  const t = cat === 'all' && taste !== 'none' ? TASTE.types.find((x) => x.id === taste) : null;
+  const picked = t ? DATA.filter((c) => TASTE.clubs[c.name].types.includes(t.id)) : [];
+  // MBTI가 있으면 맞는 순, 같으면 모집 중 먼저. 없으면 모집 중 먼저
+  const ranked = [...picked].sort((a, b) => (mbti === 'none' ? 0 : mbtiFit(b, mbti) - mbtiFit(a, mbti)) || (isOpen(b) - isOpen(a)));
+  const extra = t ? explorePicks(t, picked) : [];
+  const shown = new Set([...picked, ...extra].map((c) => c.name));
+  const all = (cat === 'all' ? DATA : DATA.filter((c) => c.category === cat)).filter((c) => !shown.has(c.name));
   const open = all.filter(isOpen), closed = all.filter((c) => !isOpen(c));
   const label = cat === 'all' ? '부경대 중앙동아리' : `${cat} 동아리`;
   const br = '<br>';
   const cats = `<nav class="cats" aria-label="분과">${CATS.map(([id, nm]) =>
     `<button class="cat" data-cat="${id}" aria-pressed="${cat === id}"><img src="${A.icons[id][cat === id ? 1 : 0]}" alt=""><span class="nm">${nm}</span></button>`).join('')}</nav>`;
   // 배너가 이미 큰 문장을 말하므로, 그 아래에는 구간 제목 한 줄만 둔다
-  const title = `<div class="ttl"><h1>${cat === 'all' ? '' : `${cat} `}지금 모집 중<small>${open.length}곳</small></h1><span>${label} ${all.length}곳</span></div>`;
+  const title = `<div class="ttl"><h1>${cat === 'all' ? '' : `${cat} `}지금 모집 중<small>${open.length}곳</small></h1><span>${t ? '추천 말고도' : label} ${all.length}곳</span></div>`;
+  const pickChips = `<div class="pick"><small>시안이라 결과를 직접 골라요</small>${TASTE.types.map((x) => `<button data-taste="${x.id}"><i aria-hidden="true">${x.emoji}</i>${x.name}</button>`).join('')}</div>`;
+  const mbtiBox = `<div class="mbti">${mbti === 'none'
+      ? '<span>MBTI를 등록하면 나랑 맞는 순서로 보여 드려요</span>'
+      : `<span>${mbti}에게 맞는 순서예요</span>`}<button class="link" data-mbti-open="1">${mbti === 'none' ? '등록하기' : '바꾸기'}</button>
+    ${mbtiOpen ? `<div class="grid">${MBTIS.map((m) => `<button data-mbti="${m}" aria-pressed="${m === mbti}">${m}</button>`).join('')}<button class="skip" data-mbti="none">MBTI 없이 볼게요</button></div>` : ''}</div>`;
+  const exploreBox = extra.length ? `<div class="explore"><h3>이런 동아리도 있어요<small>날마다 바뀌어요</small></h3>
+      <div class="list2">${extra.map((c) => tasteCard(c, typeOf(c))).join('')}</div></div>` : '';
+  const tasteSec = cat !== 'all' ? '' : t
+    ? `<section class="sec s-taste"><div class="hdr"><h2><i aria-hidden="true">${t.emoji}</i>${t.name}에게 맞는 동아리<small>${picked.length}곳</small></h2><button class="again" data-taste="none" data-pick="1">테스트 다시 하기</button></div>
+      ${mbtiBox}
+      <div class="list">${ranked.slice(0, 3).map((c) => tasteCard(c, t)).join('')}${exploreBox}${ranked.slice(3).map((c) => tasteCard(c, t)).join('')}</div></section>`
+    : `<div class="invite"><b>나랑 맞는 동아리 찾기</b><span>동BTI 1분 테스트를 하면 내 취향에 맞는 동아리를 맨 위에 모아 보여 드려요.</span>
+      ${picking ? pickChips : '<button class="start" data-pick="1">테스트 하러 가기</button>'}</div>`;
   return {
+    taste: tasteSec,
     hero: title,
     cats,
     open: `<section class="sec s-open" aria-label="지원할 수 있는 곳">
@@ -387,11 +515,11 @@ function parts(desktop) {
 function render() {
   let y = mscr.scrollTop; let p = parts(false);
   mscr.innerHTML = `<div class="hd"><img class="logo" src="${A.logo}" alt="모아동"><div class="search">밴드, 농구, 봉사로 찾아보세요${GLASS}</div></div>
-    ${p.banner}${p.cats}${p.hero}${p.open}${p.closed}`;
+    ${p.banner}${p.cats}${p.taste}${p.hero}${p.open}${p.closed}`;
   mscr.scrollTop = y;
   y = dscr.scrollTop; p = parts(true);
   dscr.innerHTML = `<div class="hd"><img class="word" src="${A.word}" alt="모아동"><a>서비스 소개</a><a>홍보•이벤트</a><a>총동아리연합회</a><div class="search">밴드, 농구, 봉사로 찾아보세요${GLASS}</div></div>
-    <div class="wrap">${p.banner}${p.cats}${p.hero}${p.open}${p.closed}</div>`;
+    <div class="wrap">${p.banner}${p.cats}${p.taste}${p.hero}${p.open}${p.closed}</div>`;
   dscr.scrollTop = y;
 }
 let pending = null;
@@ -400,7 +528,11 @@ const closeAll = () => { for (const id of ['sheet', 'mdim', 'modal', 'ddim']) $(
 function onClick(scroller, desktop) {
   return (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.cat) { cat = t.dataset.cat; render(); }
+    if (t.dataset.mbti) { setMbti(t.dataset.mbti); }
+    else if (t.dataset.mbtiOpen) { mbtiOpen = !mbtiOpen; render(); }
+    else if (t.dataset.taste) { setTaste(t.dataset.taste, !!t.dataset.pick); }
+    else if (t.dataset.pick) { picking = true; render(); }
+    else if (t.dataset.cat) { cat = t.dataset.cat; render(); }
     else if (t.dataset.go) { scroller.scrollTo({ top: scroller.querySelector('.' + t.dataset.go).offsetTop - (desktop ? 92 : 56) }); }
     else if (t.dataset.sub) {
       const n = t.dataset.sub;
@@ -416,6 +548,24 @@ dscr.addEventListener('click', onClick(dscr, true));
 for (const id of ['sheetClose', 'mdim', 'modalClose', 'ddim']) $(id).onclick = closeAll;
 $('hintClose').onclick = () => { $('hint').hidden = true; };
 $('sheetOk').onclick = () => { if (pending) subs.add(pending); closeAll(); render(); };
+
+function setTaste(id, reopen = false) {
+  taste = id; picking = reopen; $('taste').value = id;
+  if (id !== 'none') cat = 'all';
+  render();
+  // 결과가 바뀌면 그 구간이 보이게 올린다
+  for (const s of [mscr, dscr]) { const el = s.querySelector('.s-taste, .invite'); if (el) s.scrollTo({ top: Math.max(0, el.offsetTop - 120) }); }
+}
+$('taste').innerHTML = `<option value="none">테스트 안 함</option>${TASTE.types.map((x) => `<option value="${x.id}">${x.emoji} ${x.name}</option>`).join('')}`;
+$('taste').onchange = (e) => setTaste(e.target.value);
+function setMbti(code) { mbti = code; mbtiOpen = false; $('mbti').value = code; render(); }
+$('mbti').innerHTML = `<option value="none">MBTI 없음</option>${MBTIS.map((m) => `<option value="${m}">${m}</option>`).join('')}`;
+$('mbti').onchange = (e) => setMbti(e.target.value);
+for (const b of document.querySelectorAll('.bar [data-day]')) b.onclick = () => {
+  dayOffset += +b.dataset.day;
+  $('dayLabel').textContent = dayOffset === 0 ? '오늘' : `${dayOffset > 0 ? '+' : ''}${dayOffset}일`;
+  render();
+};
 
 render();
 
