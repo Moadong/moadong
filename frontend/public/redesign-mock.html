@@ -99,10 +99,11 @@
   .card .who { display: flex; align-items: center; gap: 10px; }
   .lg { flex: none; border-radius: 10px; background: var(--g250) center/cover; }
   .card .lg { width: 40px; height: 40px; }
-  .card .nm { flex: 1; min-width: 0; }
-  .card .nm b { display: block; font-size: 16px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--green); }
-  .state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .card .nm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .card .nm b { min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 모집 상태는 PR의 ClubStateBox와 같은 배지: 연한 면 + 진한 글자, 50×25(데스크톱 66×28) */
+  .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 50px; height: 25px; border-radius: 8px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+  .desk .badge { width: 66px; height: 28px; font-size: 14px; }
   .md .go { flex: none; height: 36px; padding: 0 14px; border-radius: 10px; background: var(--g950); color: #fff; font-size: 13px; font-weight: 600; }
   .card .acts.below { margin-top: 10px; display: grid; gap: 2px; }
   .card .acts.below div { font-size: 13px; line-height: 1.45; color: var(--g800); }
@@ -308,6 +309,9 @@ const lastRecruit = (c) => { const m = /^(\d{4})\.(\d{2})/.exec(c.recruitmentEnd
 const isOpen = (c) => c.recruitmentStatus !== 'CLOSED';
 const logoOf = (c) => A.logos[c.name] || A.icons[c.category]?.[0] || '';
 const STATE = { ALWAYS: '상시모집', OPEN: '모집중', UPCOMING: '모집예정' };
+// PR #2460의 STATUS_COLORS와 같은 값
+const BLUE = 'background:#E5F6FF;color:#0B6CB8';
+const BADGE = { ALWAYS: 'background:#EBFAF1;color:#0B6E52', OPEN: BLUE, UPCOMING: BLUE, CLOSED: 'background:#F2F2F2;color:#4B4B4B' };
 
 // 세 줄 요약 예시. 동아리가 쓴 글이 아니라, 활동 설명 원문을 이 시안을 만들며 줄인 것이다
 const SUMMARY = {
@@ -345,7 +349,7 @@ function card(c) {
     ? `<div class="top"><img src="${photo}" alt="${esc(c.name)} 활동 사진"><span class="chip" style="background:${tag}">${esc(c.category)}</span><div class="lg badge" ${logo}></div></div>`
     : `<div class="top nophoto" style="background:${back}"><span class="chip">${esc(c.category)}</span><div class="lg big" ${logo}></div></div>`;
   return `<article class="card" style="--dot:${DOT[c.category] || '#C5C5C5'}">${top}<div class="body">
-    <div class="who"><div class="nm"><b>${esc(c.name)}</b><span class="state">${STATE[c.recruitmentStatus] || ''}</span></div>
+    <div class="who"><div class="nm"><b>${esc(c.name)}</b><span class="badge" style="${BADGE[c.recruitmentStatus] || BADGE.CLOSED}">${STATE[c.recruitmentStatus] || ''}</span></div>
       <button class="go">지원하기</button></div>
     <div class="acts below">${pick(lines.length ? lines : [c.introduction], sum ? 3 : 2, 27)}</div>
   </div></article>`;
