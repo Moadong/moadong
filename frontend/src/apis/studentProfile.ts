@@ -49,11 +49,12 @@ export const uploadProfileImage = async (file: File): Promise<string> => {
 
   const { presignedUrl, finalUrl, requiredHeaders } = urlData;
 
-  await fetch(presignedUrl, {
+  const uploadResponse = await fetch(presignedUrl, {
     method: 'PUT',
     headers: requiredHeaders,
     body: file,
   });
+  await handleResponse(uploadResponse, 'S3 이미지 업로드에 실패했습니다.');
 
   const completeResponse = await studentFetch(`${PROFILE_IMAGE_URL}/complete`, {
     method: 'POST',

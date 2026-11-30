@@ -10,6 +10,7 @@ import OutlinePillButton from '@/components/common/OutlinePillButton/OutlinePill
 import Spinner from '@/components/common/Spinner/Spinner';
 import Toast from '@/components/common/Toast/Toast';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
+import { MAX_FILE_SIZE } from '@/constants/uploadLimit';
 import {
   useDeleteProfileImage,
   useStudentProfile,
@@ -47,10 +48,18 @@ const ProfileSetupPage = () => {
   const { mutateAsync: deleteImage, isPending: isDeleting } =
     useDeleteProfileImage();
 
+  const isImageMutating = isUploading || isDeleting;
+
   const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    if (file.size > MAX_FILE_SIZE) {
+      setErrorToast(
+        '파일 크기가 너무 커요. 10MB 이하 이미지만 업로드할 수 있어요.',
+      );
+      return;
+    }
     const previewUrl = URL.createObjectURL(file);
     setLocalImageUrl(previewUrl);
     try {
@@ -185,7 +194,7 @@ const ProfileSetupPage = () => {
                 type='button'
                 aria-label='프로필 사진 수정'
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading || isDeleting}
+                disabled={isImageMutating}
               >
                 <Styled.ProfileImageBox>
                   <img
@@ -283,16 +292,14 @@ const ProfileSetupPage = () => {
                       <OutlinePillButton
                         $tone='primary'
                         onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading || isDeleting}
+                        disabled={isImageMutating}
                       >
                         이미지 수정
                       </OutlinePillButton>
                       <OutlinePillButton
                         $tone='gray'
                         onClick={handleDeleteImage}
-                        disabled={
-                          isUploading || isDeleting || !profile?.profileImageUrl
-                        }
+                        disabled={isImageMutating || !profile?.profileImageUrl}
                       >
                         초기화
                       </OutlinePillButton>
