@@ -165,6 +165,46 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
     expect(screen.getByRole('button', { name: '초기화' })).toBeDisabled();
   });
 
+  it('허용하지 않는 파일 형식을 선택하면 에러 토스트가 뜨고 uploadImage가 호출되지 않는다', async () => {
+    const mockUpload = jest.fn();
+    mockedUseUploadProfileImage.mockReturnValue({
+      mutateAsync: mockUpload,
+      isPending: false,
+    });
+    renderPage();
+    const fileInput = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const pdfFile = new File(['data'], 'doc.pdf', { type: 'application/pdf' });
+    await userEvent.upload(fileInput, pdfFile, { applyAccept: false });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '지원하지 않는 파일 형식이에요.',
+    );
+    expect(mockUpload).not.toHaveBeenCalled();
+  });
+
+  it('MAX_FILE_SIZE를 초과하는 파일을 선택하면 에러 토스트가 뜨고 uploadImage가 호출되지 않는다', async () => {
+    const mockUpload = jest.fn();
+    mockedUseUploadProfileImage.mockReturnValue({
+      mutateAsync: mockUpload,
+      isPending: false,
+    });
+    renderPage();
+    const fileInput = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const bigFile = new File(
+      [new ArrayBuffer(10 * 1024 * 1024 + 1)],
+      'big.jpg',
+      { type: 'image/jpeg' },
+    );
+    await userEvent.upload(fileInput, bigFile);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '파일 크기가 너무 커요.',
+    );
+    expect(mockUpload).not.toHaveBeenCalled();
+  });
+
   it('삭제 실패 시 에러 토스트가 표시된다', async () => {
     mockedUseStudentProfile.mockReturnValue({
       data: {

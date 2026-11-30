@@ -61,11 +61,7 @@ const ProfileSetupPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-    if (
-      !ALLOWED_IMAGE_TYPES.includes(
-        file.type as (typeof ALLOWED_IMAGE_TYPES)[number],
-      )
-    ) {
+    if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
       setErrorToast(
         '지원하지 않는 파일 형식이에요. JPG, PNG, GIF, BMP, WebP만 가능해요.',
       );
@@ -203,7 +199,7 @@ const ProfileSetupPage = () => {
             <Styled.ProfileSection>
               <input
                 type='file'
-                accept='image/*'
+                accept={ALLOWED_IMAGE_TYPES.join(',')}
                 ref={fileInputRef}
                 onChange={handleImageChange}
                 style={{ display: 'none' }}
@@ -288,7 +284,7 @@ const ProfileSetupPage = () => {
                     <Styled.DesktopProfileButtons>
                       <input
                         type='file'
-                        accept='image/*'
+                        accept={ALLOWED_IMAGE_TYPES.join(',')}
                         ref={fileInputRef}
                         onChange={handleImageChange}
                         style={{ display: 'none' }}
