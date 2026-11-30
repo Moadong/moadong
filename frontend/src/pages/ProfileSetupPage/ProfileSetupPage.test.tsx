@@ -11,6 +11,7 @@ import {
   useUploadProfileImage,
 } from '@/hooks/Queries/useStudentProfile';
 import useDevice from '@/hooks/useDevice';
+import { MAX_FILE_SIZE } from '@/constants/uploadLimit';
 import { theme } from '@/styles/theme';
 import ProfileSetupPage from './ProfileSetupPage';
 
@@ -194,7 +195,7 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
       'input[type="file"]',
     ) as HTMLInputElement;
     const bigFile = new File(
-      [new ArrayBuffer(10 * 1024 * 1024 + 1)],
+      [new ArrayBuffer(MAX_FILE_SIZE + 1)],
       'big.jpg',
       { type: 'image/jpeg' },
     );
