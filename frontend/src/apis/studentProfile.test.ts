@@ -66,7 +66,6 @@ describe('uploadProfileImage', () => {
     await expect(uploadProfileImage(makeFile())).rejects.toThrow(
       'S3 이미지 업로드에 실패했습니다.',
     );
-    // /complete는 호출되지 않아야 한다
     expect(fetchMock.mock.calls).toHaveLength(2); // upload-url + S3 PUT
   });
 });
