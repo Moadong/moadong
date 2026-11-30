@@ -10,7 +10,7 @@ import OutlinePillButton from '@/components/common/OutlinePillButton/OutlinePill
 import Spinner from '@/components/common/Spinner/Spinner';
 import Toast from '@/components/common/Toast/Toast';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
-import { MAX_FILE_SIZE } from '@/constants/uploadLimit';
+import { ALLOWED_IMAGE_TYPES, MAX_FILE_SIZE } from '@/constants/uploadLimit';
 import {
   useDeleteProfileImage,
   useStudentProfile,
@@ -40,6 +40,13 @@ const ProfileSetupPage = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const replaceLocalImageUrl = (next: string | null) => {
+    setLocalImageUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return next;
+    });
+  };
+
   const { data: profile, isLoading, isError, refetch } = useStudentProfile();
   const { mutateAsync: updateProfile, isPending: isSaving } =
     useUpdateStudentProfile();
@@ -54,6 +61,16 @@ const ProfileSetupPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    if (
+      !ALLOWED_IMAGE_TYPES.includes(
+        file.type as (typeof ALLOWED_IMAGE_TYPES)[number],
+      )
+    ) {
+      setErrorToast(
+        '지원하지 않는 파일 형식이에요. JPG, PNG, GIF, BMP, WebP만 가능해요.',
+      );
+      return;
+    }
     if (file.size > MAX_FILE_SIZE) {
       setErrorToast(
         '파일 크기가 너무 커요. 10MB 이하 이미지만 업로드할 수 있어요.',
@@ -61,12 +78,11 @@ const ProfileSetupPage = () => {
       return;
     }
     const previewUrl = URL.createObjectURL(file);
-    setLocalImageUrl(previewUrl);
+    replaceLocalImageUrl(previewUrl);
     try {
       await uploadImage(file);
     } catch {
-      setLocalImageUrl(null);
-      URL.revokeObjectURL(previewUrl);
+      replaceLocalImageUrl(null);
       setErrorToast('이미지 업로드에 실패했어요. 다시 시도해 주세요.');
     }
   };
@@ -74,13 +90,15 @@ const ProfileSetupPage = () => {
   const handleDeleteImage = async () => {
     try {
       await deleteImage();
-      setLocalImageUrl(null);
+      replaceLocalImageUrl(null);
     } catch {
       setErrorToast('이미지 삭제에 실패했어요. 다시 시도해 주세요.');
     }
   };
 
   const nickname = localNickname ?? profile?.nickname ?? '';
+  const displayedImageUrl =
+    localImageUrl ?? profile?.profileImageUrl ?? defaultProfileImage;
 
   const handleRegenerate = () => {
     setLocalNickname(generateNickname());
@@ -197,14 +215,7 @@ const ProfileSetupPage = () => {
                 disabled={isImageMutating}
               >
                 <Styled.ProfileImageBox>
-                  <img
-                    src={
-                      localImageUrl ??
-                      profile?.profileImageUrl ??
-                      defaultProfileImage
-                    }
-                    alt=''
-                  />
+                  <img src={displayedImageUrl} alt='' />
                 </Styled.ProfileImageBox>
                 <Styled.ProfileImageEditIcon>
                   <LogoEditIcon aria-hidden='true' />
@@ -272,14 +283,7 @@ const ProfileSetupPage = () => {
                   프로필 사진
                 </Styled.DesktopSectionTitle>
                 <Styled.DesktopProfileRow>
-                  <Styled.DesktopProfileImage
-                    src={
-                      localImageUrl ??
-                      profile?.profileImageUrl ??
-                      defaultProfileImage
-                    }
-                    alt=''
-                  />
+                  <Styled.DesktopProfileImage src={displayedImageUrl} alt='' />
                   <Styled.DesktopProfileRight>
                     <Styled.DesktopProfileButtons>
                       <input
