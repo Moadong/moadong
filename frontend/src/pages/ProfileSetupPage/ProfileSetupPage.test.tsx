@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
+import { MAX_FILE_SIZE } from '@/constants/uploadLimit';
 import {
   useDeleteProfileImage,
   useStudentProfile,
@@ -11,7 +12,6 @@ import {
   useUploadProfileImage,
 } from '@/hooks/Queries/useStudentProfile';
 import useDevice from '@/hooks/useDevice';
-import { MAX_FILE_SIZE } from '@/constants/uploadLimit';
 import { theme } from '@/styles/theme';
 import ProfileSetupPage from './ProfileSetupPage';
 
@@ -194,11 +194,9 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
     const fileInput = document.querySelector(
       'input[type="file"]',
     ) as HTMLInputElement;
-    const bigFile = new File(
-      [new ArrayBuffer(MAX_FILE_SIZE + 1)],
-      'big.jpg',
-      { type: 'image/jpeg' },
-    );
+    const bigFile = new File([new ArrayBuffer(MAX_FILE_SIZE + 1)], 'big.jpg', {
+      type: 'image/jpeg',
+    });
     await userEvent.upload(fileInput, bigFile);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '파일 크기가 너무 커요.',
