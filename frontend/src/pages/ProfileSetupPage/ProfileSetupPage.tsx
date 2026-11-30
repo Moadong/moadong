@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ChangeEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import LogoEditIcon from '@/assets/images/icons/logo_edit_icon.svg?react';
 import RefreshIcon from '@/assets/images/icons/refresh_icon.svg?react';
@@ -10,9 +10,12 @@ import OutlinePillButton from '@/components/common/OutlinePillButton/OutlinePill
 import Spinner from '@/components/common/Spinner/Spinner';
 import Toast from '@/components/common/Toast/Toast';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
+import { ALLOWED_IMAGE_TYPES, MAX_FILE_SIZE } from '@/constants/uploadLimit';
 import {
+  useDeleteProfileImage,
   useStudentProfile,
   useUpdateStudentProfile,
+  useUploadProfileImage,
 } from '@/hooks/Queries/useStudentProfile';
 import useDevice from '@/hooks/useDevice';
 import { colors } from '@/styles/theme/colors';
@@ -33,12 +36,65 @@ const ProfileSetupPage = () => {
     Array.from({ length: 3 }, generateNickname),
   );
   const [errorToast, setErrorToast] = useState('');
+  const [localImageUrl, setLocalImageUrl] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const replaceLocalImageUrl = (next: string | null) => {
+    setLocalImageUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return next;
+    });
+  };
 
   const { data: profile, isLoading, isError, refetch } = useStudentProfile();
   const { mutateAsync: updateProfile, isPending: isSaving } =
     useUpdateStudentProfile();
+  const { mutateAsync: uploadImage, isPending: isUploading } =
+    useUploadProfileImage();
+  const { mutateAsync: deleteImage, isPending: isDeleting } =
+    useDeleteProfileImage();
+
+  const isImageMutating = isUploading || isDeleting;
+
+  const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+      setErrorToast(
+        '지원하지 않는 파일 형식이에요. JPG, PNG, GIF, BMP, WebP만 가능해요.',
+      );
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setErrorToast(
+        '파일 크기가 너무 커요. 10MB 이하 이미지만 업로드할 수 있어요.',
+      );
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    replaceLocalImageUrl(previewUrl);
+    try {
+      await uploadImage(file);
+    } catch {
+      replaceLocalImageUrl(null);
+      setErrorToast('이미지 업로드에 실패했어요. 다시 시도해 주세요.');
+    }
+  };
+
+  const handleDeleteImage = async () => {
+    try {
+      await deleteImage();
+      replaceLocalImageUrl(null);
+    } catch {
+      setErrorToast('이미지 삭제에 실패했어요. 다시 시도해 주세요.');
+    }
+  };
 
   const nickname = localNickname ?? profile?.nickname ?? '';
+  const displayedImageUrl =
+    localImageUrl ?? profile?.profileImageUrl ?? defaultProfileImage;
 
   const handleRegenerate = () => {
     setLocalNickname(generateNickname());
@@ -141,16 +197,21 @@ const ProfileSetupPage = () => {
             </Styled.DescriptionSection>
 
             <Styled.ProfileSection>
+              <input
+                type='file'
+                accept={ALLOWED_IMAGE_TYPES.join(',')}
+                ref={fileInputRef}
+                onChange={handleImageChange}
+                style={{ display: 'none' }}
+              />
               <Styled.ProfileImageButton
                 type='button'
                 aria-label='프로필 사진 수정'
-                disabled
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isImageMutating}
               >
                 <Styled.ProfileImageBox>
-                  <img
-                    src={profile?.profileImageUrl ?? defaultProfileImage}
-                    alt=''
-                  />
+                  <img src={displayedImageUrl} alt='' />
                 </Styled.ProfileImageBox>
                 <Styled.ProfileImageEditIcon>
                   <LogoEditIcon aria-hidden='true' />
@@ -218,16 +279,28 @@ const ProfileSetupPage = () => {
                   프로필 사진
                 </Styled.DesktopSectionTitle>
                 <Styled.DesktopProfileRow>
-                  <Styled.DesktopProfileImage
-                    src={profile?.profileImageUrl ?? defaultProfileImage}
-                    alt=''
-                  />
+                  <Styled.DesktopProfileImage src={displayedImageUrl} alt='' />
                   <Styled.DesktopProfileRight>
                     <Styled.DesktopProfileButtons>
-                      <OutlinePillButton $tone='primary' disabled>
+                      <input
+                        type='file'
+                        accept={ALLOWED_IMAGE_TYPES.join(',')}
+                        ref={fileInputRef}
+                        onChange={handleImageChange}
+                        style={{ display: 'none' }}
+                      />
+                      <OutlinePillButton
+                        $tone='primary'
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isImageMutating}
+                      >
                         이미지 수정
                       </OutlinePillButton>
-                      <OutlinePillButton $tone='gray' disabled>
+                      <OutlinePillButton
+                        $tone='gray'
+                        onClick={handleDeleteImage}
+                        disabled={isImageMutating || !profile?.profileImageUrl}
+                      >
                         초기화
                       </OutlinePillButton>
                     </Styled.DesktopProfileButtons>
