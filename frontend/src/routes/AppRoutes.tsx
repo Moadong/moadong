@@ -11,6 +11,7 @@ import StudentOAuthCallbackPage from '@/pages/CallbackPage/StudentOAuthCallbackP
 import ClubDetailPage from '@/pages/ClubDetailPage/ClubDetailPage';
 import LegacyClubDetailPage from '@/pages/ClubDetailPage/LegacyClubDetailPage';
 import ClubMapPage from '@/pages/ClubMapPage/ClubMapPage';
+import ClubTypePage from '@/pages/ClubTypePage/ClubTypePage';
 import ClubUnionPage from '@/pages/ClubUnionPage/ClubUnionPage';
 import ErrorTestPage from '@/pages/ErrorTestPage/ErrorTestPage';
 import FeedbackCompletePage from '@/pages/FeedbackPage/FeedbackCompletePage';
@@ -238,6 +239,14 @@ const AppRoutes = () =>
       element: (
         <ContentErrorBoundary>
           <PeaceResultPage />
+        </ContentErrorBoundary>
+      ),
+    },
+    {
+      path: '/club-type',
+      element: (
+        <ContentErrorBoundary>
+          <ClubTypePage />
         </ContentErrorBoundary>
       ),
     },
