@@ -83,26 +83,29 @@ const ClubTypeQuiz = ({
       </Styled.Board>
 
       <Styled.Sheet>
-        <Styled.SheetHeader>
-          <span>답안 표기란</span>
-          <Styled.SheetNote>하나만 골라 칠해 주세요</Styled.SheetNote>
-        </Styled.SheetHeader>
-        <Styled.Options>
-          {question.options.map((option, i) => (
-            <li key={option.label}>
-              <Styled.Option
-                type='button'
-                aria-pressed={marked === i}
-                onClick={() => handleMark(i)}
-              >
-                <Styled.Bubble $marked={marked === i} aria-hidden>
-                  {i + 1}
-                </Styled.Bubble>
-                {option.label}
-              </Styled.Option>
-            </li>
-          ))}
-        </Styled.Options>
+        <Styled.TimingMarks aria-hidden />
+        <Styled.SheetFrame>
+          <Styled.SheetHeader>
+            <span>답안 표기란</span>
+            <Styled.SheetNote>하나만 골라 칠해 주세요</Styled.SheetNote>
+          </Styled.SheetHeader>
+          <Styled.Options>
+            {question.options.map((option, i) => (
+              <li key={option.label}>
+                <Styled.Option
+                  type='button'
+                  aria-pressed={marked === i}
+                  onClick={() => handleMark(i)}
+                >
+                  <Styled.Bubble $marked={marked === i} aria-hidden>
+                    {i + 1}
+                  </Styled.Bubble>
+                  {option.label}
+                </Styled.Option>
+              </li>
+            ))}
+          </Styled.Options>
+        </Styled.SheetFrame>
       </Styled.Sheet>
 
       {onBack && (

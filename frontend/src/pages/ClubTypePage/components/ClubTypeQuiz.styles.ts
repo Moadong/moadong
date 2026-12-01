@@ -115,10 +115,25 @@ export const Ledge = styled.div`
 `;
 
 export const Sheet = styled.section`
-  border: 2px solid ${CHALKBOARD.omrInk};
-  border-radius: 6px;
+  padding: 10px 10px 12px;
+  border-radius: 4px;
   background: ${CHALKBOARD.omrPaper};
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+`;
+
+/** 카드 위쪽 가장자리의 검은 타이밍 마크. 판독기가 줄을 맞추는 표시라 OMR 카드임을 바로 알아보게 한다 */
+export const TimingMarks = styled.div`
+  height: 9px;
+  margin: 0 4px 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    ${CHALKBOARD.omrMark} 0 5px,
+    transparent 5px 14px
+  );
+`;
+
+export const SheetFrame = styled.div`
+  border: 1.5px solid ${CHALKBOARD.omrLine};
 `;
 
 export const SheetHeader = styled.div`
@@ -126,9 +141,9 @@ export const SheetHeader = styled.div`
   align-items: baseline;
   justify-content: space-between;
   padding: 8px 14px;
-  border-bottom: 2px solid ${CHALKBOARD.omrInk};
-  background: ${CHALKBOARD.omrInkSoft};
-  color: ${CHALKBOARD.omrInk};
+  border-bottom: 1.5px solid ${CHALKBOARD.omrLine};
+  background: ${CHALKBOARD.omrLineSoft};
+  color: ${CHALKBOARD.omrLine};
   ${setTypography(typography.button.button1)};
 `;
 
@@ -142,7 +157,7 @@ export const Options = styled.ol`
   list-style: none;
 
   li + li {
-    border-top: 1px dashed ${CHALKBOARD.omrInk};
+    border-top: 1px solid ${CHALKBOARD.omrLine};
   }
 `;
 
@@ -173,9 +188,9 @@ export const Bubble = styled.span<{ $marked: boolean }>`
   place-items: center;
   width: 20px;
   height: 30px;
-  border: 1.5px solid ${CHALKBOARD.omrInk};
+  border: 1.5px solid ${CHALKBOARD.omrBubble};
   border-radius: 10px;
-  color: ${CHALKBOARD.omrInk};
+  color: ${CHALKBOARD.omrBubble};
   font-size: 12px;
   font-weight: 700;
 
