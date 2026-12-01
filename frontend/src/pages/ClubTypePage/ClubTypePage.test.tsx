@@ -61,13 +61,13 @@ describe('ClubTypePage 문항 넘기기', () => {
     await user.click(screen.getByRole('button', { name: '이전 문항' }));
 
     expect(option(/취미 얘기로/)).toHaveAttribute('aria-pressed', 'true');
-    expect(option(/개인기/)).toHaveAttribute('aria-pressed', 'false');
+    expect(option(/조용히 앉아서/)).toHaveAttribute('aria-pressed', 'false');
 
-    await user.click(option(/개인기/));
+    await user.click(option(/조용히 앉아서/));
     await screen.findByText('조별과제 단톡방이 조용해요');
     await user.click(screen.getByRole('button', { name: '이전 문항' }));
 
-    expect(option(/개인기/)).toHaveAttribute('aria-pressed', 'true');
+    expect(option(/조용히 앉아서/)).toHaveAttribute('aria-pressed', 'true');
     expect(option(/취미 얘기로/)).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -92,7 +92,7 @@ describe('ClubTypePage 문항 넘기기', () => {
     await user.click(option(/취미 얘기로/));
     await screen.findByText('조별과제 단톡방이 조용해요');
     await user.click(screen.getByRole('button', { name: '이전 문항' }));
-    await user.click(option(/개인기/));
+    await user.click(option(/조용히 앉아서/));
 
     // 나머지 9문항은 모두 첫 번째 보기
     for (let q = 2; q <= 10; q++) {
@@ -123,7 +123,7 @@ describe('ClubTypePage 결과', () => {
   it('부캐 보기를 누르면 부캐 캐릭터의 상세가 열린다', async () => {
     const user = userEvent.setup();
     // 운동이 주캐가 되는 답
-    renderPage('/club-type?a=3031012023');
+    renderPage('/club-type?a=3001012123');
 
     expect(
       screen.getByRole('heading', { name: /리트리버형/ }),
@@ -172,15 +172,15 @@ describe('ClubTypePage 이벤트', () => {
     await waitFor(() =>
       expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_COMPLETED, {
         quiz: 'club_type',
-        type: '학술',
-        sub: '공연',
+        type: '공연',
+        sub: '학술',
       }),
     );
   });
 
   it('부캐 보기를 누르면 주캐·부캐와 함께 부캐 열기를 보낸다', async () => {
     const user = userEvent.setup();
-    renderPage('/club-type?a=3031012023');
+    renderPage('/club-type?a=3001012123');
 
     await user.click(screen.getByRole('button', { name: /부캐 보기/ }));
 
@@ -193,7 +193,7 @@ describe('ClubTypePage 이벤트', () => {
 
   it('다시 하기는 시작 화면을 건너뛰므로 다시 하기와 시작을 함께 보낸다', async () => {
     const user = userEvent.setup();
-    renderPage('/club-type?a=3031012023');
+    renderPage('/club-type?a=3001012123');
 
     await user.click(screen.getByRole('button', { name: '다시 하기' }));
 
@@ -232,7 +232,7 @@ describe('ClubTypePage 이벤트', () => {
       expect.objectContaining({
         question_number: 1,
         option_number: 1,
-        option_types: ['공연'],
+        option_types: ['학술'],
         is_changed: true,
       }),
     );

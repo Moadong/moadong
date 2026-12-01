@@ -20,19 +20,19 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
   {
     text: 'OT 첫날, 처음 보는 동기들 사이에서 나는?',
     options: [
-      { label: '"제 특기는요~" 바로 개인기', points: { 공연: 2 } },
+      { label: '조용히 앉아서 분위기부터 파악', points: { 학술: 2 } },
       { label: '취미 얘기로 공통점 찾기', points: { 취미교양: 2 } },
-      { label: '긴장한 옆자리부터 챙겨주기', points: { 봉사: 2 } },
-      { label: '"체육대회 나갈 사람?" 먼저 묻기', points: { 운동: 2 } },
+      { label: '간식 챙겨 와서 나눠 주기', points: { 봉사: 2 } },
+      { label: '운동 얘기로 먼저 말 트기', points: { 운동: 2 } },
     ],
   },
   {
     text: '조별과제 단톡방이 조용해요',
     options: [
       { label: '자료조사 링크 슬쩍 10개 투척', points: { 학술: 2 } },
-      { label: '일정표 만들어서 공지까지', points: { 봉사: 1, 학술: 1 } },
-      { label: '"발표는 내가 할게!" 손 번쩍', points: { 공연: 2 } },
-      { label: 'PPT 디자인은 내가 예쁘게 꾸밀게', points: { 취미교양: 2 } },
+      { label: '결국 밤새 혼자 다 해 버리기', points: { 봉사: 1, 학술: 1 } },
+      { label: '발표는 내가 맡기', points: { 공연: 2 } },
+      { label: '일단 조용히 묻어가기', points: { 취미교양: 2 } },
     ],
   },
   {
@@ -41,13 +41,13 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
       { label: '무대 뒤 음향·조명 세팅 구경', points: { 공연: 2 } },
       { label: '부스 돌며 체험·굿즈 수집', points: { 취미교양: 2 } },
       { label: '모금·캠페인 부스는 못 지나침', points: { 봉사: 2 } },
-      { label: '운동장 이벤트 게임 우승 노리기', points: { 운동: 2 } },
+      { label: '축제여도 도서관에서 할 일 하기', points: { 학술: 2 } },
     ],
   },
   {
     text: '시험기간, 열람실 자리를 잡았어요',
     options: [
-      { label: '스터디 짜서 서로 문제 내주기', points: { 학술: 2 } },
+      { label: '요약 노트부터 깔끔하게 정리하기', points: { 학술: 2 } },
       { label: '1시간마다 산책·스트레칭 필수', points: { 운동: 2 } },
       { label: '공부 플리 고르다 30분 순삭', points: { 공연: 1, 취미교양: 1 } },
       { label: '동기 자리·간식까지 챙겨두기', points: { 봉사: 2 } },
@@ -65,7 +65,7 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
   {
     text: 'MT 저녁, 레크리에이션 시간이에요',
     options: [
-      { label: '사회자 마이크는 내 거', points: { 공연: 2 } },
+      { label: '사회 보면서 분위기 띄우기', points: { 공연: 2 } },
       { label: '피구 팀 짜서 진심 모드', points: { 운동: 2 } },
       { label: '보드게임 룰 설명 담당', points: { 학술: 1, 취미교양: 1 } },
       { label: '간식 세팅하고 뒷정리까지', points: { 봉사: 2 } },
@@ -74,9 +74,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
   {
     text: '동기 단톡방에 내가 자주 올리는 건?',
     options: [
-      { label: '"이거 왜 이래?" 신기한 기사', points: { 학술: 2 } },
+      { label: '신기한 과학·이슈 기사', points: { 학술: 2 } },
       { label: '맛집·전시·팝업 정보', points: { 취미교양: 2 } },
-      { label: '"오늘 저녁 러닝 할 사람?"', points: { 운동: 2 } },
+      { label: '같이 러닝 할 사람 모집', points: { 운동: 2 } },
       { label: '과제 마감 리마인드 알림', points: { 봉사: 1, 학술: 1 } },
     ],
   },
@@ -84,7 +84,7 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
     text: '요즘 알고리즘이 자꾸 보여 주는 영상은?',
     options: [
       { label: '커버 댄스·버스킹 영상', points: { 공연: 2 } },
-      { label: '"이게 왜 되지?" 원리 설명 영상', points: { 학술: 2 } },
+      { label: '운동 루틴·경기 하이라이트 영상', points: { 운동: 2 } },
       { label: '요리·여행 브이로그', points: { 취미교양: 2 } },
       { label: '유기견 구조·입양 후기 영상', points: { 봉사: 2 } },
     ],
@@ -94,14 +94,14 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
     options: [
       { label: '듣다가 내 일처럼 같이 화내주기', points: { 봉사: 2 } },
       { label: '관련 글 찾아서 요약해 보내기', points: { 학술: 2 } },
-      { label: '"일단 나가서 뛰자, 땀 빼면 풀려"', points: { 운동: 2 } },
+      { label: '같이 나가서 땀 빼자고 하기', points: { 운동: 2 } },
       { label: '코인노래방 가서 고음 질러 주기', points: { 공연: 2 } },
     ],
   },
   {
-    text: '종강! 나에게 주는 보상은?',
+    text: '종강하고 나에게 주는 보상은?',
     options: [
-      { label: '궁금했던 책·강연 몰아 보기', points: { 학술: 2 } },
+      { label: '합주실 빌려서 마음껏 연주하기', points: { 공연: 2 } },
       { label: '혼자 여행 가서 사진 남기기', points: { 취미교양: 2 } },
       { label: '보호소 봉사로 뿌듯함 충전', points: { 봉사: 2 } },
       { label: '산 정상에서 인증샷 찍기', points: { 운동: 2 } },

@@ -50,19 +50,19 @@ describe('rankClubTypes', () => {
   });
 
   it('동점이면 한 보기에서 2점을 통째로 받은 횟수가 많은 유형이 앞선다', () => {
-    // 학술·취미교양 동점, 단독 2점은 학술 2회·취미교양 3회
-    const answers = [1, 1, 1, 0, 1, 0, 3, 0, 0, 0];
+    // 봉사·취미교양 동점, 단독 2점은 취미교양이 더 많다. 고정 순서였다면 봉사가 이겼다
+    const answers = [1, 1, 1, 3, 1, 1, 3, 0, 0, 0];
     const scores = scoreClubTypes(answers);
-    expect(scores['학술']).toBe(scores['취미교양']);
+    expect(scores['봉사']).toBe(scores['취미교양']);
     expect(rankClubTypes(answers)[0]).toBe('취미교양');
   });
 
   it('단독 2점 횟수도 같으면 더 뒤 문항에서 점수를 받은 유형이 앞선다', () => {
-    // 공연·학술 동점, 마지막 점수는 공연 Q8·학술 Q10. 고정 순서였다면 공연이 이겼다
-    const answers = Array(10).fill(0);
+    // 운동·공연 동점, 마지막 점수는 운동 Q5·공연 Q10. 고정 순서였다면 운동이 이겼다
+    const answers = [3, 0, 1, 1, 0, 0, 0, 0, 0, 0];
     const scores = scoreClubTypes(answers);
-    expect(scores['공연']).toBe(scores['학술']);
-    expect(rankClubTypes(answers)[0]).toBe('학술');
+    expect(scores['운동']).toBe(scores['공연']);
+    expect(rankClubTypes(answers)[0]).toBe('공연');
   });
 });
 
