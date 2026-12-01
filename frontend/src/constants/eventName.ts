@@ -148,7 +148,8 @@ export const USER_EVENT = {
   /** 홍보 상세 이미지 더보기 클릭 */
   PROMOTION_IMAGE_MORE_CLICKED: 'Promotion Image More Clicked',
 
-  // 퀴즈 (festival로 행사 구분. 평화축제는 2026-10 행사 종료 후 제거 대상)
+  // 퀴즈. 평화축제 부스는 festival: un_peace_2026, 상시 동아리 유형 테스트는 quiz: club_type으로 가른다.
+  // 상시 기능이 같이 쓰므로 평화축제가 끝나도 이 이벤트들은 Lexicon에서 숨기지 않는다
   /** 퀴즈 시작 */
   QUIZ_STARTED: 'Quiz Started',
   /** 퀴즈 완료 (type으로 결과 유형) */
@@ -161,6 +162,13 @@ export const USER_EVENT = {
   QUIZ_SHARE_BUTTON_CLICKED: 'Quiz Share Button Clicked',
   /** 퀴즈 결과의 "부경대 학생이라면?" 영역 펼침 */
   QUIZ_STUDENT_SECTION_OPENED: 'Quiz Student Section Opened',
+  /** 동아리 유형 테스트 결과에서 부캐 상세 열기 */
+  QUIZ_SUB_TYPE_OPENED: 'Quiz Sub Type Opened',
+  /**
+   * 동아리 유형 테스트 문항 응답. question_number·option_number는 1부터, question_text·option_label은 화면 문구,
+   * option_types는 그 보기가 점수를 준 유형, is_changed는 돌아와서 답을 바꾼 경우
+   */
+  QUIZ_QUESTION_ANSWERED: 'Quiz Question Answered',
 } as const;
 
 export const WEBVIEW_LINK_TARGET = {
@@ -358,6 +366,8 @@ export const PAGE_VIEW = {
   PEACE_QUIZ_PAGE: 'peace_quiz',
   /** 평화축제 퀴즈 결과 */
   PEACE_RESULT_PAGE: 'peace_result',
+  /** 동아리 유형 테스트 (시작·문항·결과가 한 라우트) */
+  CLUB_TYPE_PAGE: 'club_type',
 
   // 모아동 우체통
   /** 우체통 목록 */
