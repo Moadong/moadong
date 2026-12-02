@@ -20,6 +20,7 @@ import moadong.club.repository.ClubRepository;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.user.payload.CustomUserDetails;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
@@ -43,30 +44,13 @@ public class AiApplicationDraftService {
     private static final String COUNT_KEY_PREFIX = "ai-draft:count:";
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
-    // 한도(ARGV[2]) 미만일 때만 INCR + 첫 증가 시 조건부 EXPIRE를 원자적으로 수행 (TTL 누락 방지).
-    // 한도에 도달했으면 증가하지 않고 cur+1을 반환해 거절을 알린다. 거절된 요청이 카운터를 부풀리면
-    // 이후 grantQuota로 차감해도 한도 아래로 내려오지 않기 때문이다.
-    private static final RedisScript<Long> COUNT_SCRIPT = RedisScript.of(
-            "local cur = tonumber(redis.call('GET', KEYS[1]) or '0')\n" +
-            "if cur >= tonumber(ARGV[2]) then return cur + 1 end\n" +
-            "local c = redis.call('INCR', KEYS[1])\n" +
-            "if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end\n" +
-            "return c",
-            Long.class
-    );
-
-    // 사용 횟수(used)를 ARGV[1]만큼 감소시켜 그만큼 추가 부여. 0 미만은 0으로 클램프, 기존 TTL 보존.
-    private static final RedisScript<Long> GRANT_SCRIPT = RedisScript.of(
-            "local cur = tonumber(redis.call('GET', KEYS[1]) or '0')\n" +
-            "if cur == 0 then return 0 end\n" +
-            "local v = cur - tonumber(ARGV[1])\n" +
-            "if v < 0 then v = 0 end\n" +
-            "local ttl = redis.call('TTL', KEYS[1])\n" +
-            "if ttl and ttl > 0 then redis.call('SET', KEYS[1], v, 'EX', ttl)\n" +
-            "else redis.call('SET', KEYS[1], v) end\n" +
-            "return v",
-            Long.class
-    );
+    // 스크립트 본문과 인자 설명은 resources/redis/*.lua에 있다.
+    // 경로가 틀리면 첫 실행에서 오류가 나고 incrementMonthlyUsage의 fail-open catch가 삼켜 한도가 꺼지므로,
+    // 테스트가 두 스크립트의 로드를 확인한다(그래서 package-private).
+    static final RedisScript<Long> COUNT_SCRIPT =
+            RedisScript.of(new ClassPathResource("redis/ai-draft-count.lua"), Long.class);
+    static final RedisScript<Long> GRANT_SCRIPT =
+            RedisScript.of(new ClassPathResource("redis/ai-draft-grant.lua"), Long.class);
 
     private final ClubRepository clubRepository;
     private final AnthropicQuestionGenerator generator;

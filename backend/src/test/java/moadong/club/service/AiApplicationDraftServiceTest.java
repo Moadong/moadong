@@ -339,4 +339,16 @@ class AiApplicationDraftServiceTest {
 
         verify(stringRedisTemplate, times(0)).execute(any(RedisScript.class), anyList(), anyString());
     }
+
+    @Test
+    @DisplayName("카운트·부여 Lua 스크립트가 classpath에서 로드된다 (경로가 틀리면 fail-open으로 한도가 꺼지므로)")
+    void luaScripts_loadFromClasspath() {
+        assertThat(AiApplicationDraftService.COUNT_SCRIPT.getScriptAsString())
+                .contains("redis.call('INCR', KEYS[1])")
+                .contains("if cur >= tonumber(ARGV[2]) then return cur + 1 end");
+        assertThat(AiApplicationDraftService.GRANT_SCRIPT.getScriptAsString())
+                .contains("redis.call('TTL', KEYS[1])");
+        assertThat(AiApplicationDraftService.COUNT_SCRIPT.getResultType()).isEqualTo(Long.class);
+        assertThat(AiApplicationDraftService.GRANT_SCRIPT.getResultType()).isEqualTo(Long.class);
+    }
 }
