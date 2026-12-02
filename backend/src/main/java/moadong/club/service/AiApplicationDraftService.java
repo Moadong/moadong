@@ -76,7 +76,10 @@ public class AiApplicationDraftService {
         Club club = clubRepository.findClubByUserId(user.getId())
                 .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
 
-        long used = incrementMonthlyUsage(club.getId());
+        // 증가와 환불이 같은 월 키를 쓰도록 한 번만 계산한다. AI 호출 중 월이 바뀌어도
+        // 환불이 다음 달 키를 -1로 만들지 않게 하기 위함이다.
+        String key = monthlyKey(club.getId());
+        long used = incrementMonthlyUsage(key);
         if (used > MONTHLY_LIMIT) {
             log.warn("AI 초안 생성 월 한도({}회) 초과로 차단. clubId={}, used={}",
                     MONTHLY_LIMIT, club.getId(), used);
@@ -96,7 +99,7 @@ public class AiApplicationDraftService {
         boolean aiGenerated = !aiQuestions.isEmpty();
         if (!aiGenerated && used > 0) {
             // AI 결과를 주지 못한 경우(실패·타임아웃·전량 필터) 소모한 횟수를 환불한다.
-            used = refundMonthlyUsage(club.getId(), used);
+            used = refundMonthlyUsage(key, used);
         }
         List<QuestionDto> questions = assemble(aiQuestions);
         int remaining = (int) Math.max(0, MONTHLY_LIMIT - used);
@@ -135,28 +138,28 @@ public class AiApplicationDraftService {
     // 한도 미만이면 월별 카운터를 원자적으로 1 증가시키고 증가 후 값을, 한도에 도달했으면 증가 없이
     // 한도를 넘는 값을 반환한다.
     // Redis 장애 시에는 가용성을 우선해 로그만 남기고 0을 반환하여 제한 없이 통과시킨다.
-    private long incrementMonthlyUsage(String clubId) {
+    private long incrementMonthlyUsage(String key) {
         try {
             Long count = stringRedisTemplate.execute(
                     COUNT_SCRIPT,
-                    List.of(monthlyKey(clubId)),
+                    List.of(key),
                     String.valueOf(KEY_TTL.getSeconds()),
                     String.valueOf(MONTHLY_LIMIT));
             return count == null ? 0L : count;
         } catch (Exception e) {
-            log.warn("AI 초안 생성 카운트 실패, 제한 없이 통과. clubId={}", clubId, e);
+            log.warn("AI 초안 생성 카운트 실패, 제한 없이 통과. key={}", key, e);
             return 0L;
         }
     }
 
     // aiGenerated=false로 결과를 주지 못한 경우 증가분을 되돌리고(DECR) 남은 사용 횟수를 반환한다.
     // Redis 장애 시에는 차감을 유지하고 로그만 남긴다.
-    private long refundMonthlyUsage(String clubId, long currentUsed) {
+    private long refundMonthlyUsage(String key, long currentUsed) {
         try {
-            Long count = stringRedisTemplate.opsForValue().decrement(monthlyKey(clubId));
+            Long count = stringRedisTemplate.opsForValue().decrement(key);
             return count == null ? currentUsed : count;
         } catch (Exception e) {
-            log.warn("AI 초안 생성 카운트 환불 실패, 차감 유지. clubId={}", clubId, e);
+            log.warn("AI 초안 생성 카운트 환불 실패, 차감 유지. key={}", key, e);
             return currentUsed;
         }
     }

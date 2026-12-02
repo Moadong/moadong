@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -220,6 +223,28 @@ class AiApplicationDraftServiceTest {
         verify(stringRedisTemplate, times(1)).execute(any(RedisScript.class), anyList(), anyString(), anyString());
         verify(valueOps, times(1)).decrement(key);
         assertThat(response.remaining()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("AI 호출 중 월이 바뀌어도 환불은 증가했던 달의 키에 한다")
+    void generateDraft_refundsToSameMonthKeyAcrossMonthBoundary() {
+        when(generator.generate(anyString(), anyString()))
+                .thenThrow(new IllegalStateException("api down"));
+        YearMonth november = YearMonth.of(2026, 11);
+        YearMonth december = YearMonth.of(2026, 12);
+
+        try (MockedStatic<YearMonth> yearMonth = mockStatic(YearMonth.class)) {
+            // 첫 조회는 11월, 이후 조회는 12월을 돌려줘 요청 도중 월이 바뀐 상황을 만든다
+            yearMonth.when(() -> YearMonth.now(any(ZoneId.class))).thenReturn(november, december);
+
+            service.generateDraft(user);
+        }
+
+        String novemberKey = "ai-draft:count:club-1:" + november;
+        verify(stringRedisTemplate).execute(
+                any(RedisScript.class), eq(List.of(novemberKey)), anyString(), anyString());
+        verify(valueOps).decrement(novemberKey);
+        verify(valueOps, times(0)).decrement("ai-draft:count:club-1:" + december);
     }
 
     @Test
