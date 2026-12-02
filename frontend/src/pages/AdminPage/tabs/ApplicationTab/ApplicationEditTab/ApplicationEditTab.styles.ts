@@ -189,6 +189,65 @@ export const AiDraftRemaining = styled.span`
   white-space: nowrap;
 `;
 
+export const StartChoiceSection = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 35px;
+`;
+
+export const StartChoiceHeading = styled.h2`
+  ${setTypography(typography.title.title5)}
+  color: ${colors.gray[900]};
+`;
+
+export const StartChoiceList = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+`;
+
+export const StartChoiceCard = styled.button<{ $primary?: boolean }>`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid
+    ${({ $primary }) => ($primary ? colors.primary[900] : colors.gray[400])};
+  border-radius: 12px;
+  background-color: ${({ $primary }) =>
+    $primary ? colors.primary[500] : colors.base.white};
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: ${({ $primary }) =>
+      $primary ? colors.primary[800] : colors.gray[600]};
+  }
+
+  &:disabled {
+    border-color: ${colors.gray[400]};
+    background-color: ${colors.gray[100]};
+    cursor: not-allowed;
+  }
+`;
+
+export const StartChoiceTitle = styled.span`
+  ${setTypography(typography.paragraph.p1)}
+  color: ${colors.gray[900]};
+`;
+
+export const StartChoiceDescription = styled.span`
+  ${setTypography(typography.paragraph.p6)}
+  color: ${colors.gray[800]};
+`;
+
+export const StartChoiceMeta = styled.span`
+  ${setTypography(typography.paragraph.p5)}
+  color: ${colors.gray[800]};
+`;
+
 export const AiDraftButton = styled.button`
   display: inline-flex;
   align-items: center;

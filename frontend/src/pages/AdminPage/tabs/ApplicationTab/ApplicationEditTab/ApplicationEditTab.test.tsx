@@ -4,7 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
-import { updateApplication } from '@/apis/application';
+import {
+  generateApplicationDraft,
+  updateApplication,
+} from '@/apis/application';
 import { NAME_QUESTION_ID } from '@/constants/applicationForm';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import { NetworkError } from '@/errors';
@@ -223,5 +226,159 @@ describe('ApplicationEditTab', () => {
         }),
       ),
     );
+  });
+});
+
+const renderNewEditTab = () =>
+  render(
+    <ThemeProvider theme={theme}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/edit']}>
+          <Routes>
+            <Route path='/edit' element={<ApplicationEditTab />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+
+const mockQuota = (remaining: number) =>
+  jest.mocked(useAiDraftQuota).mockReturnValue({
+    data: { limit: 3, used: 3 - remaining, remaining },
+  } as unknown as ReturnType<typeof useAiDraftQuota>);
+
+describe('ApplicationEditTab 새 지원서 시작 방법 고르기', () => {
+  beforeEach(() => {
+    mockTrackEvent.mockClear();
+    jest.mocked(generateApplicationDraft).mockReset();
+    jest.spyOn(window, 'alert').mockImplementation(() => {});
+    useAdminClubStore.setState({ clubId: 'club-id' });
+    mockApplication({});
+    mockQuota(2);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('빈 양식 대신 시작 방법 카드를 먼저 보여 주고 카드 노출을 남긴다', () => {
+    renderNewEditTab();
+
+    expect(
+      screen.getByRole('heading', { name: '지원서를 어떻게 시작할까요?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('이번 달 2회 남음')).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText('지원서 제목을 입력하세요'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '✨ AI로 초안 생성' }),
+    ).not.toBeInTheDocument();
+    expect(mockTrackEvent).toHaveBeenCalledWith(
+      ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED,
+      { entry: 'start_choice' },
+    );
+  });
+
+  it('빈 양식을 고르면 선택을 남기고 편집 화면과 상단 AI 버튼을 보여 준다', async () => {
+    renderNewEditTab();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /빈 양식에서 직접/ }),
+    );
+
+    expect(mockTrackEvent).toHaveBeenCalledWith(
+      ADMIN_EVENT.APPLICATION_START_OPTION_SELECTED,
+      { option: 'blank' },
+    );
+    expect(
+      screen.getByPlaceholderText('지원서 제목을 입력하세요'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '✨ AI로 초안 생성' }),
+    ).toBeInTheDocument();
+    expect(mockTrackEvent).toHaveBeenCalledWith(
+      ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED,
+      { entry: 'header' },
+    );
+  });
+
+  it('AI로 만들기를 고르면 초안을 만들어 편집 화면에 채운다', async () => {
+    jest.mocked(generateApplicationDraft).mockResolvedValue({
+      title: 'AI가 만든 제목',
+      description: 'AI가 만든 설명',
+      questions: [],
+      aiGenerated: true,
+      remaining: 1,
+    });
+    renderNewEditTab();
+
+    await userEvent.click(screen.getByRole('button', { name: /AI로 만들기/ }));
+
+    expect(mockTrackEvent).toHaveBeenCalledWith(
+      ADMIN_EVENT.APPLICATION_START_OPTION_SELECTED,
+      { option: 'ai' },
+    );
+    expect(mockTrackEvent).toHaveBeenCalledWith(
+      ADMIN_EVENT.AI_DRAFT_BUTTON_CLICKED,
+      { entry: 'start_choice', has_user_input: false, remaining: 2 },
+    );
+    expect(
+      await screen.findByDisplayValue('AI가 만든 제목'),
+    ).toBeInTheDocument();
+  });
+
+  it('AI 생성이 실패해도 편집 화면으로 넘어가 다시 시도할 수 있다', async () => {
+    jest
+      .mocked(generateApplicationDraft)
+      .mockRejectedValue(new Error('서버 오류'));
+    renderNewEditTab();
+
+    await userEvent.click(screen.getByRole('button', { name: /AI로 만들기/ }));
+
+    expect(
+      await screen.findByPlaceholderText('지원서 제목을 입력하세요'),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: '✨ AI로 초안 생성' }),
+      ).toBeEnabled(),
+    );
+  });
+
+  it('이번 달 횟수를 다 쓰면 AI 카드를 막고 이유를 보여 준다', () => {
+    mockQuota(0);
+    renderNewEditTab();
+
+    expect(screen.getByRole('button', { name: /AI로 만들기/ })).toBeDisabled();
+    expect(
+      screen.getByText('이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'),
+    ).toBeInTheDocument();
+  });
+
+  it('외부지원서로 바꾸면 시작 방법 카드 없이 외부 링크 입력을 보여 준다', async () => {
+    renderNewEditTab();
+
+    await userEvent.click(screen.getByRole('button', { name: '외부지원서' }));
+
+    expect(
+      screen.queryByRole('heading', { name: '지원서를 어떻게 시작할까요?' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('https://~~')).toBeInTheDocument();
+  });
+
+  it('외부지원서에서 제목을 쓰고 돌아와도 시작 방법 카드로 가리지 않는다', async () => {
+    renderNewEditTab();
+
+    await userEvent.click(screen.getByRole('button', { name: '외부지원서' }));
+    await userEvent.type(
+      screen.getByPlaceholderText('지원서 제목을 입력하세요'),
+      '2027 신입 모집',
+    );
+    await userEvent.click(screen.getByRole('button', { name: '모아동지원서' }));
+
+    expect(
+      screen.queryByRole('heading', { name: '지원서를 어떻게 시작할까요?' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('2027 신입 모집')).toBeInTheDocument();
   });
 });

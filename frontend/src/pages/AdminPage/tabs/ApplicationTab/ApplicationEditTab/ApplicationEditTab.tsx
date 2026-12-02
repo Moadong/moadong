@@ -135,12 +135,23 @@ const ApplicationEditor = ({
     'manual',
   );
 
-  const isDraftButtonViewTracked = useRef(false);
+  // 새 모아동 지원서는 빈 양식 대신 시작 방법(AI 초안 / 직접 작성)부터 고르게 한다
+  const [hasChosenStart, setHasChosenStart] = useState(false);
+  const isStartChoiceVisible = isDraftButtonVisible && !hasChosenStart;
+  const chooseStart = (option: 'ai' | 'blank') => {
+    setHasChosenStart(true);
+    trackEvent(ADMIN_EVENT.APPLICATION_START_OPTION_SELECTED, { option });
+  };
+
+  // AI 초안 진입점(시작 카드·상단 버튼)이 보일 때 진입점마다 한 번씩 남긴다
+  const draftEntry = isStartChoiceVisible ? 'start_choice' : 'header';
+  const trackedDraftEntries = useRef(new Set<string>());
   useEffect(() => {
-    if (!isDraftButtonVisible || isDraftButtonViewTracked.current) return;
-    isDraftButtonViewTracked.current = true;
-    trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED);
-  }, [isDraftButtonVisible, trackEvent]);
+    if (!isDraftButtonVisible || trackedDraftEntries.current.has(draftEntry))
+      return;
+    trackedDraftEntries.current.add(draftEntry);
+    trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED, { entry: draftEntry });
+  }, [isDraftButtonVisible, draftEntry, trackEvent]);
 
   // 저장 실패가 얼마나 자주, 어떤 원인으로 일어나는지 보려고 남긴다
   const trackSaveFailed = (err: Error, isEdit: boolean) => {
@@ -243,9 +254,10 @@ const ApplicationEditor = ({
     },
   });
 
-  const handleGenerateDraft = () => {
+  const handleGenerateDraft = (entry: 'start_choice' | 'header') => {
     const hasWrittenContent = hasUserInput(formData);
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_CLICKED, {
+      entry,
       has_user_input: hasWrittenContent,
       remaining,
     });
@@ -341,14 +353,16 @@ const ApplicationEditor = ({
             </Styled.ApplicationFormChangeButton>
             <Styled.ApplicationFormChangeButton
               $active={applicationFormMode === ApplicationFormMode.EXTERNAL}
-              onClick={() =>
-                setApplicationFormMode(ApplicationFormMode.EXTERNAL)
-              }
+              onClick={() => {
+                setApplicationFormMode(ApplicationFormMode.EXTERNAL);
+                // 외부 링크를 고른 사람이 모아동지원서로 돌아오면 쓰던 편집 화면을 그대로 보여 준다
+                setHasChosenStart(true);
+              }}
             >
               외부지원서
             </Styled.ApplicationFormChangeButton>
           </Styled.ChangeButtonWrapper>
-          {isDraftButtonVisible && (
+          {isDraftButtonVisible && !isStartChoiceVisible && (
             <Styled.AiDraftActions>
               {typeof remaining === 'number' && (
                 <Styled.AiDraftRemaining>
@@ -356,7 +370,7 @@ const ApplicationEditor = ({
                 </Styled.AiDraftRemaining>
               )}
               <Styled.AiDraftButton
-                onClick={handleGenerateDraft}
+                onClick={() => handleGenerateDraft('header')}
                 disabled={isGenerating || isDraftLimitReached}
                 title={
                   isDraftLimitReached
@@ -369,29 +383,80 @@ const ApplicationEditor = ({
             </Styled.AiDraftActions>
           )}
         </Styled.HeaderContainer>
-        <Styled.FormTitle
-          type='text'
-          maxLength={APPLICATION_FORM.APPLICATION_TITLE.maxLength}
-          value={formData.title}
-          onChange={(e) => handleFormTitleChange(e.target.value)}
-          placeholder='지원서 제목을 입력하세요'
-        ></Styled.FormTitle>
-        {applicationFormMode === ApplicationFormMode.INTERNAL ? (
-          <InternalApplicationComponent
-            formData={formData}
-            setFormData={setFormData}
-          />
+        {isStartChoiceVisible ? (
+          <Styled.StartChoiceSection aria-labelledby='start-choice-heading'>
+            <Styled.StartChoiceHeading id='start-choice-heading'>
+              지원서를 어떻게 시작할까요?
+            </Styled.StartChoiceHeading>
+            <Styled.StartChoiceList>
+              <Styled.StartChoiceCard
+                type='button'
+                $primary
+                disabled={isDraftLimitReached}
+                onClick={() => {
+                  chooseStart('ai');
+                  handleGenerateDraft('start_choice');
+                }}
+              >
+                <Styled.StartChoiceTitle>
+                  ✨ AI로 만들기
+                </Styled.StartChoiceTitle>
+                <Styled.StartChoiceDescription>
+                  동아리 정보를 바탕으로 제목·설명·질문을 채워 드려요. 만든 뒤에
+                  자유롭게 고칠 수 있어요.
+                </Styled.StartChoiceDescription>
+                {isDraftLimitReached ? (
+                  <Styled.StartChoiceMeta>
+                    이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.
+                  </Styled.StartChoiceMeta>
+                ) : (
+                  typeof remaining === 'number' && (
+                    <Styled.StartChoiceMeta>
+                      이번 달 {remaining}회 남음
+                    </Styled.StartChoiceMeta>
+                  )
+                )}
+              </Styled.StartChoiceCard>
+              <Styled.StartChoiceCard
+                type='button'
+                onClick={() => chooseStart('blank')}
+              >
+                <Styled.StartChoiceTitle>
+                  빈 양식에서 직접
+                </Styled.StartChoiceTitle>
+                <Styled.StartChoiceDescription>
+                  제목과 질문을 처음부터 직접 작성해요.
+                </Styled.StartChoiceDescription>
+              </Styled.StartChoiceCard>
+            </Styled.StartChoiceList>
+          </Styled.StartChoiceSection>
         ) : (
-          <ExternalApplicationComponent
-            externalApplicationUrl={externalApplicationUrl}
-            setExternalApplicationUrl={setExternalApplicationUrl}
-          />
+          <>
+            <Styled.FormTitle
+              type='text'
+              maxLength={APPLICATION_FORM.APPLICATION_TITLE.maxLength}
+              value={formData.title}
+              onChange={(e) => handleFormTitleChange(e.target.value)}
+              placeholder='지원서 제목을 입력하세요'
+            ></Styled.FormTitle>
+            {applicationFormMode === ApplicationFormMode.INTERNAL ? (
+              <InternalApplicationComponent
+                formData={formData}
+                setFormData={setFormData}
+              />
+            ) : (
+              <ExternalApplicationComponent
+                externalApplicationUrl={externalApplicationUrl}
+                setExternalApplicationUrl={setExternalApplicationUrl}
+              />
+            )}
+            <Styled.ButtonWrapper>
+              <Button width={'150px'} animated onClick={handleSubmit}>
+                저장하기
+              </Button>
+            </Styled.ButtonWrapper>
+          </>
         )}
-        <Styled.ButtonWrapper>
-          <Button width={'150px'} animated onClick={handleSubmit}>
-            저장하기
-          </Button>
-        </Styled.ButtonWrapper>
       </PageContainer>
     </>
   );

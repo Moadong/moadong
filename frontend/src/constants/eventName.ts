@@ -261,9 +261,9 @@ export const ADMIN_EVENT = {
   CALENDAR_EVENT_VISIBILITY_TOGGLED: 'Calendar Event Visibility Toggled',
 
   // 지원서 관리
-  /** AI 지원서 초안 버튼 노출 */
+  /** AI 지원서 초안 진입점 노출. entry로 새 지원서 시작 화면 카드(start_choice)와 상단 버튼(header)을 나눈다 */
   AI_DRAFT_BUTTON_VIEWED: 'AI Draft Button Viewed',
-  /** AI 지원서 초안 생성 버튼 클릭 */
+  /** AI 지원서 초안 생성 버튼 클릭. entry로 새 지원서 시작 화면 카드(start_choice)와 상단 버튼(header)을 나눈다 */
   AI_DRAFT_BUTTON_CLICKED: 'AI Draft Button Clicked',
   /** AI 지원서 초안 덮어쓰기 취소 */
   AI_DRAFT_OVERWRITE_CANCELED: 'AI Draft Overwrite Canceled',
@@ -273,6 +273,8 @@ export const ADMIN_EVENT = {
   AI_DRAFT_LIMIT_REACHED: 'AI Draft Limit Reached',
   /** AI 지원서 초안 생성 실패 */
   AI_DRAFT_GENERATION_FAILED: 'AI Draft Generation Failed',
+  /** 새 지원서 시작 방법 선택. option으로 AI 초안(ai)과 빈 양식(blank)을 나눈다 */
+  APPLICATION_START_OPTION_SELECTED: 'Application Start Option Selected',
   /** 지원서 저장 */
   APPLICATION_FORM_SAVED: 'Application Form Saved',
   /** 지원서 저장 실패. error_type으로 네트워크·세션 만료·서버 오류를 나눈다 */
