@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { USER_EVENT } from '@/constants/eventName';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { theme } from '@/styles/theme';
 import ClubTypePage from './ClubTypePage';
 
@@ -21,6 +22,12 @@ jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => ({
 jest.mock('@/hooks/Mixpanel/useTrackPageView', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+
+const mockShare = jest.fn();
+jest.mock('@/hooks/useShare', () => ({
+  __esModule: true,
+  default: () => ({ handleShare: mockShare }),
 }));
 
 const LocationProbe = () => {
@@ -48,6 +55,11 @@ const renderPage = (entry = '/club-type') =>
   );
 
 const option = (label: RegExp) => screen.getByRole('button', { name: label });
+
+// 꾸미기 아이템은 localStorage에 남으므로 테스트끼리 섞이지 않게 비운다
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe('ClubTypePage 문항 넘기기', () => {
   it('이전 문항으로 돌아가면 전에 고른 칸이 칠해진 채로 보이고, 답을 바꿀 수 있다', async () => {
@@ -191,6 +203,58 @@ describe('ClubTypePage 이벤트', () => {
     });
   });
 
+  it('부캐 보기를 처음 열 때 부캐 배지를 열어 입히고, 열림은 다시 와도 한 번만 보낸다', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderPage('/club-type?a=3001012123');
+
+    expect(
+      screen.queryByRole('button', { name: /부캐 배지/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('부캐 보기를 누르면 열려요')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /부캐 보기/ }));
+
+    expect(screen.getByRole('button', { name: /부캐 배지/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_ITEM_UNLOCKED, {
+      quiz: 'club_type',
+      item_id: 'badge',
+      type: '운동',
+    });
+
+    // 새로고침처럼 다시 그려서 한 번 더 연다
+    unmount();
+    renderPage('/club-type?a=3001012123');
+    await user.click(screen.getByRole('button', { name: /부캐 보기/ }));
+
+    const unlockCalls = mockTrack.mock.calls.filter(
+      ([event]) => event === USER_EVENT.QUIZ_ITEM_UNLOCKED,
+    );
+    expect(unlockCalls).toHaveLength(1);
+  });
+
+  it('열린 아이템을 누르면 벗기고 착용 이벤트를 is_equipped와 함께 보낸다', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEYS.CLUB_TYPE_CLOSET,
+      JSON.stringify({ unlocked: ['cap'], equipped: ['cap'] }),
+    );
+    renderPage('/club-type?a=3001012123');
+
+    const cap = screen.getByRole('button', { name: /학사모/ });
+    await user.click(cap);
+
+    expect(cap).toHaveAttribute('aria-pressed', 'false');
+    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_ITEM_EQUIPPED, {
+      quiz: 'club_type',
+      item_id: 'cap',
+      type: '운동',
+      is_equipped: false,
+    });
+  });
+
   it('다시 하기는 시작 화면을 건너뛰므로 다시 하기와 시작을 함께 보낸다', async () => {
     const user = userEvent.setup();
     renderPage('/club-type?a=3001012123');
@@ -235,6 +299,28 @@ describe('ClubTypePage 이벤트', () => {
         option_types: ['학술'],
         is_changed: true,
       }),
+    );
+  });
+
+  it('결과를 공유하면 학사모가 열리고, 처음 입혀 줄 때는 착용 이벤트를 보내지 않는다', async () => {
+    const user = userEvent.setup();
+    renderPage('/club-type?a=3001012123');
+
+    await user.click(screen.getByRole('button', { name: '결과 공유하기' }));
+
+    expect(mockShare).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /학사모/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_ITEM_UNLOCKED, {
+      quiz: 'club_type',
+      item_id: 'cap',
+      type: '운동',
+    });
+    expect(mockTrack).not.toHaveBeenCalledWith(
+      USER_EVENT.QUIZ_ITEM_EQUIPPED,
+      expect.anything(),
     );
   });
 });

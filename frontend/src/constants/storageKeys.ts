@@ -24,4 +24,6 @@ export const STORAGE_KEYS = {
   ADMIN_CLUB_ID: 'adminClubId',
   /** 디자인 피드백 툴바. `?design=1`로 켜고 `?design=0`으로 끈다 */
   DESIGN_FEEDBACK: 'designFeedback',
+  /** 동아리 유형 테스트 캐릭터 꾸미기. `{ unlocked, equipped }` 아이템 id 배열 */
+  CLUB_TYPE_CLOSET: 'clubTypeCloset',
 } as const;

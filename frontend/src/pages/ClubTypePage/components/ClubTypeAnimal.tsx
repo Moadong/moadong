@@ -1,7 +1,9 @@
 import { ReactNode, useId } from 'react';
 import { ANIMAL_CHALK as C } from '../clubTypeColors';
 import { ClubTypeId } from '../clubTypeData';
+import { ClosetItemId } from '../useClubTypeCloset';
 import * as Styled from './ClubTypeAnimal.styles';
+import ClubTypeItems from './ClubTypeItems';
 
 const Eye = ({ cx, cy, r = 4 }: { cx: number; cy: number; r?: number }) => (
   <>
@@ -337,10 +339,12 @@ const SHAPES: Record<ClubTypeId, ReactNode> = {
 interface ClubTypeAnimalProps {
   id: ClubTypeId;
   size: number;
+  /** 입힌 꾸미기 아이템. 같은 분필 질감이 먹도록 동물과 한 svg 안에 얹는다 */
+  items?: ClosetItemId[];
 }
 
 /** 꾸밈 그림. 캐릭터 이름은 늘 옆에 글로 있으므로 스크린리더에서 숨긴다 */
-const ClubTypeAnimal = ({ id, size }: ClubTypeAnimalProps) => {
+const ClubTypeAnimal = ({ id, size, items }: ClubTypeAnimalProps) => {
   // 칠판 위 색분필 질감 필터. 한 화면에 그림이 여럿이라 id가 겹치지 않게 그림마다 만든다
   const grainId = `chalk-grain-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
@@ -383,6 +387,7 @@ const ClubTypeAnimal = ({ id, size }: ClubTypeAnimalProps) => {
         fill='none'
       >
         {SHAPES[id]}
+        {items && <ClubTypeItems animal={id} items={items} />}
       </g>
     </Styled.Svg>
   );

@@ -48,4 +48,7 @@ export const ANIMAL_CHALK = {
   squirrelLight: '#E9AC70',
   shell: '#F5C9B8',
   water: '#9ED8F0',
+  /** 꾸미기 가방. 다섯 동물 어디에도 없는 색이라 몸 위에 얹어도 묻히지 않는다 */
+  violet: '#B79BE0',
+  violetDark: '#8466BD',
 } as const;

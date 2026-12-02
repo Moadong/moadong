@@ -169,6 +169,10 @@ export const USER_EVENT = {
    * option_types는 그 보기가 점수를 준 유형, is_changed는 돌아와서 답을 바꾼 경우
    */
   QUIZ_QUESTION_ANSWERED: 'Quiz Question Answered',
+  /** 동아리 유형 테스트 결과의 캐릭터 꾸미기 아이템이 처음 열림. 아이템마다 한 번만 (item_id: bag | badge | cap) */
+  QUIZ_ITEM_UNLOCKED: 'Quiz Item Unlocked',
+  /** 동아리 유형 테스트 결과에서 꾸미기 아이템을 눌러 입히거나 벗김 (item_id, is_equipped). 처음 열 때 자동으로 입히는 건 보내지 않는다 */
+  QUIZ_ITEM_EQUIPPED: 'Quiz Item Equipped',
 } as const;
 
 export const WEBVIEW_LINK_TARGET = {

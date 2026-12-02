@@ -11,9 +11,11 @@ import { Club } from '@/types/club';
 import { CLUB_TYPE_QUESTIONS, CLUB_TYPES, ClubTypeId } from './clubTypeData';
 import * as Styled from './ClubTypePage.styles';
 import ClubTypeAnimal from './components/ClubTypeAnimal';
+import ClubTypeCloset from './components/ClubTypeCloset';
 import ClubTypeIntro from './components/ClubTypeIntro';
 import ClubTypeQuiz from './components/ClubTypeQuiz';
 import { parseAnswers, rankClubTypes } from './rankClubTypes';
+import useClubTypeCloset, { ClosetItemId } from './useClubTypeCloset';
 
 const TITLE = '나의 동아리 주캐·부캐 찾기';
 const TOTAL = CLUB_TYPE_QUESTIONS.length;
@@ -31,19 +33,21 @@ const ACCENT: Record<ClubTypeId, string> = {
   공연: colors.secondary[6].main,
 };
 
-/** 캐릭터 그림·이름·설명·태그. 주캐 카드와 부캐 시트가 같이 쓴다 */
+/** 캐릭터 그림·이름·설명·태그. 주캐 카드와 부캐 시트가 같이 쓴다. 꾸미기 아이템은 주캐에만 입힌다 */
 const TypeProfile = ({
   id,
   inSheet = false,
+  items,
 }: {
   id: ClubTypeId;
   inSheet?: boolean;
+  items?: ClosetItemId[];
 }) => {
   const type = CLUB_TYPES[id];
   return (
     <>
       <Styled.Portrait>
-        <ClubTypeAnimal id={id} size={176} />
+        <ClubTypeAnimal id={id} size={176} items={items} />
       </Styled.Portrait>
       {/* 시트 안에서는 페이지 제목(h1) 아래 단계로 둔다 */}
       <Styled.ResultName as={inSheet ? 'h2' : 'h1'}>
@@ -77,6 +81,7 @@ const ClubTypePage = () => {
   const { handleShare } = useShare();
   const [isSubOpen, setIsSubOpen] = useState(false);
   const trackEvent = useMixpanelTrack();
+  const closet = useClubTypeCloset();
   useTrackPageView(PAGE_VIEW.CLUB_TYPE_PAGE);
 
   const parsed = parseAnswers(searchParams.get('a'));
@@ -86,6 +91,27 @@ const ClubTypePage = () => {
     const main = CLUB_TYPES[mainId];
     const sub = CLUB_TYPES[subId];
     const accent = ACCENT[mainId];
+
+    /** 아이템이 처음 열릴 때만 보낸다. 이미 열린 아이템이면 아무것도 하지 않는다 */
+    const unlockItem = (id: ClosetItemId) => {
+      if (!closet.unlock(id)) return;
+      trackEvent(USER_EVENT.QUIZ_ITEM_UNLOCKED, {
+        quiz: QUIZ_ID,
+        item_id: id,
+        type: mainId,
+      });
+    };
+
+    const handleItemToggle = (id: ClosetItemId) => {
+      const isEquipped = closet.toggleEquipped(id);
+      if (isEquipped === null) return;
+      trackEvent(USER_EVENT.QUIZ_ITEM_EQUIPPED, {
+        quiz: QUIZ_ID,
+        item_id: id,
+        type: mainId,
+        is_equipped: isEquipped,
+      });
+    };
 
     const handleRetry = () => {
       trackEvent(USER_EVENT.QUIZ_RETRY_BUTTON_CLICKED, {
@@ -105,6 +131,8 @@ const ClubTypePage = () => {
         quiz: QUIZ_ID,
         type: mainId,
       });
+      // 공유 창·알림이 뜨기 전에 열어 둬야 돌아왔을 때 학사모가 바로 보인다
+      unlockItem('cap');
       const url = window.location.href;
       handleShare({
         title: TITLE,
@@ -119,11 +147,12 @@ const ClubTypePage = () => {
         type: mainId,
         sub: subId,
       });
+      unlockItem('badge');
       setIsSubOpen(true);
     };
 
     /** 추천 동아리 클릭. role로 주캐 추천인지 부캐 추천인지 가른다 */
-    const trackClubClick = (role: 'main' | 'sub') => (club: Club) =>
+    const trackClubClick = (role: 'main' | 'sub') => (club: Club) => {
       trackEvent(USER_EVENT.RECOMMENDED_CLUB_CLICKED, {
         quiz: QUIZ_ID,
         type: mainId,
@@ -132,12 +161,15 @@ const ClubTypePage = () => {
         club_id: club.id,
         club_name: club.name,
       });
+      // 동아리 상세로 넘어가도 저장소에 남아 돌아오면 가방을 멘 채로 보인다
+      unlockItem('bag');
+    };
 
     return (
       <Styled.Page>
         <Styled.Eyebrow>나의 동아리 주캐는</Styled.Eyebrow>
         <Styled.ResultCard $accent={accent}>
-          <TypeProfile id={mainId} />
+          <TypeProfile id={mainId} items={closet.equipped} />
           <Styled.SubType type='button' onClick={handleSubOpen}>
             <Styled.SubBadge>
               <ClubTypeAnimal id={subId} size={40} />
@@ -148,6 +180,13 @@ const ClubTypePage = () => {
             <Styled.SubMore>부캐 보기</Styled.SubMore>
           </Styled.SubType>
         </Styled.ResultCard>
+
+        <ClubTypeCloset
+          unlocked={closet.unlocked}
+          equipped={closet.equipped}
+          accent={accent}
+          onToggle={handleItemToggle}
+        />
 
         <Styled.Section>
           <Styled.SectionTitle>이런 동아리에서 빛나요</Styled.SectionTitle>
