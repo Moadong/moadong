@@ -43,8 +43,12 @@ public class AiApplicationDraftService {
     private static final String COUNT_KEY_PREFIX = "ai-draft:count:";
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
-    // INCR + 첫 증가 시 조건부 EXPIRE를 원자적으로 수행 (TTL 누락 방지)
+    // 한도(ARGV[2]) 미만일 때만 INCR + 첫 증가 시 조건부 EXPIRE를 원자적으로 수행 (TTL 누락 방지).
+    // 한도에 도달했으면 증가하지 않고 cur+1을 반환해 거절을 알린다. 거절된 요청이 카운터를 부풀리면
+    // 이후 grantQuota로 차감해도 한도 아래로 내려오지 않기 때문이다.
     private static final RedisScript<Long> COUNT_SCRIPT = RedisScript.of(
+            "local cur = tonumber(redis.call('GET', KEYS[1]) or '0')\n" +
+            "if cur >= tonumber(ARGV[2]) then return cur + 1 end\n" +
             "local c = redis.call('INCR', KEYS[1])\n" +
             "if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end\n" +
             "return c",
@@ -128,14 +132,16 @@ public class AiApplicationDraftService {
         return COUNT_KEY_PREFIX + clubId + ":" + YearMonth.now(KST);
     }
 
-    // 월별 카운터를 원자적으로 1 증가시키고 증가 후 값을 반환한다.
+    // 한도 미만이면 월별 카운터를 원자적으로 1 증가시키고 증가 후 값을, 한도에 도달했으면 증가 없이
+    // 한도를 넘는 값을 반환한다.
     // Redis 장애 시에는 가용성을 우선해 로그만 남기고 0을 반환하여 제한 없이 통과시킨다.
     private long incrementMonthlyUsage(String clubId) {
         try {
             Long count = stringRedisTemplate.execute(
                     COUNT_SCRIPT,
                     List.of(monthlyKey(clubId)),
-                    String.valueOf(KEY_TTL.getSeconds()));
+                    String.valueOf(KEY_TTL.getSeconds()),
+                    String.valueOf(MONTHLY_LIMIT));
             return count == null ? 0L : count;
         } catch (Exception e) {
             log.warn("AI 초안 생성 카운트 실패, 제한 없이 통과. clubId={}", clubId, e);
