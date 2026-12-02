@@ -44,6 +44,9 @@ import { useQuestionEditor } from './hooks/useQuestionEditor';
 import { getSaveFailureType } from './utils/getSaveFailureType';
 import { hasUserInput } from './utils/hasUserInput';
 
+const AI_DRAFT_MONTHLY_LIMIT = 3;
+const AI_DRAFT_LIMIT_REACHED_MESSAGE = `이번 달 AI 초안 생성 횟수(${AI_DRAFT_MONTHLY_LIMIT}회)를 모두 사용했어요.`;
+
 const ApplicationEditTab = () => {
   const { applicationFormId: formId } = useParams<{
     applicationFormId?: string;
@@ -120,12 +123,12 @@ const ApplicationEditor = ({
   );
 
   const isMobileLayout = isMobile || isTablet;
-  // 모바일 화면에는 AI 초안 버튼이 없으므로 노출 이벤트와 잔여 횟수 조회도 하지 않는다
-  const isDraftButtonVisible =
+  // AI 초안을 쓸 수 있는 화면(데스크톱·새 지원서·모아동지원서). 모바일에는 시작 카드도 상단 버튼도 없으므로 노출 이벤트와 잔여 횟수 조회도 하지 않는다
+  const isAiDraftAvailable =
     !isMobileLayout &&
     !formId &&
     applicationFormMode === ApplicationFormMode.INTERNAL;
-  const { data: draftQuota } = useAiDraftQuota(clubId, isDraftButtonVisible);
+  const { data: draftQuota } = useAiDraftQuota(clubId, isAiDraftAvailable);
   // 생성 성공/429로 갱신된 값을 즉시 반영 (quota 조회 전·실패 시에도 동작)
   const [remainingOverride, setRemainingOverride] = useState<number>();
   const remaining = remainingOverride ?? draftQuota?.remaining;
@@ -137,7 +140,9 @@ const ApplicationEditor = ({
 
   // 새 모아동 지원서는 빈 양식 대신 시작 방법(AI 초안 / 직접 작성)부터 고르게 한다
   const [hasChosenStart, setHasChosenStart] = useState(false);
-  const isStartChoiceVisible = isDraftButtonVisible && !hasChosenStart;
+  const isStartChoiceVisible = isAiDraftAvailable && !hasChosenStart;
+  const isHeaderDraftButtonVisible =
+    isAiDraftAvailable && !isStartChoiceVisible;
   const chooseStart = (option: 'ai' | 'blank') => {
     setHasChosenStart(true);
     trackEvent(ADMIN_EVENT.APPLICATION_START_OPTION_SELECTED, { option });
@@ -147,11 +152,11 @@ const ApplicationEditor = ({
   const draftEntry = isStartChoiceVisible ? 'start_choice' : 'header';
   const trackedDraftEntries = useRef(new Set<string>());
   useEffect(() => {
-    if (!isDraftButtonVisible || trackedDraftEntries.current.has(draftEntry))
+    if (!isAiDraftAvailable || trackedDraftEntries.current.has(draftEntry))
       return;
     trackedDraftEntries.current.add(draftEntry);
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED, { entry: draftEntry });
-  }, [isDraftButtonVisible, draftEntry, trackEvent]);
+  }, [isAiDraftAvailable, draftEntry, trackEvent]);
 
   // 저장 실패가 얼마나 자주, 어떤 원인으로 일어나는지 보려고 남긴다
   const trackSaveFailed = (err: Error, isEdit: boolean) => {
@@ -243,7 +248,7 @@ const ApplicationEditor = ({
       if (err instanceof ApiError && err.status === 429) {
         setRemainingOverride(0);
         trackEvent(ADMIN_EVENT.AI_DRAFT_LIMIT_REACHED);
-        alert('이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.');
+        alert(AI_DRAFT_LIMIT_REACHED_MESSAGE);
         return;
       }
       trackEvent(ADMIN_EVENT.AI_DRAFT_GENERATION_FAILED, {
@@ -340,7 +345,8 @@ const ApplicationEditor = ({
           <Styled.AiLoadingText>지원서 자동 생성 중...</Styled.AiLoadingText>
         </Styled.AiLoadingOverlay>
       )}
-      <PageContainer>
+      {/* 생성 결과가 확인 없이 폼을 덮어쓰므로 생성 중에는 키보드로도 폼에 들어가지 못하게 한다 */}
+      <PageContainer inert={isGenerating}>
         <Styled.HeaderContainer>
           <Styled.ChangeButtonWrapper>
             <Styled.ApplicationFormChangeButton
@@ -362,7 +368,7 @@ const ApplicationEditor = ({
               외부지원서
             </Styled.ApplicationFormChangeButton>
           </Styled.ChangeButtonWrapper>
-          {isDraftButtonVisible && !isStartChoiceVisible && (
+          {isHeaderDraftButtonVisible && (
             <Styled.AiDraftActions>
               {typeof remaining === 'number' && (
                 <Styled.AiDraftRemaining>
@@ -374,7 +380,7 @@ const ApplicationEditor = ({
                 disabled={isGenerating || isDraftLimitReached}
                 title={
                   isDraftLimitReached
-                    ? '이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'
+                    ? AI_DRAFT_LIMIT_REACHED_MESSAGE
                     : undefined
                 }
               >
@@ -407,7 +413,7 @@ const ApplicationEditor = ({
                 </Styled.StartChoiceDescription>
                 {isDraftLimitReached ? (
                   <Styled.StartChoiceMeta>
-                    이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.
+                    {AI_DRAFT_LIMIT_REACHED_MESSAGE}
                   </Styled.StartChoiceMeta>
                 ) : (
                   typeof remaining === 'number' && (

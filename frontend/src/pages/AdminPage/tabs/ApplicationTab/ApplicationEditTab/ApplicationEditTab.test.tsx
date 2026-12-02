@@ -17,7 +17,11 @@ import {
 } from '@/hooks/Queries/useApplication';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
 import { theme } from '@/styles/theme';
-import { ApplicationFormData, ApplicationFormMode } from '@/types/application';
+import {
+  ApplicationDraft,
+  ApplicationFormData,
+  ApplicationFormMode,
+} from '@/types/application';
 import ApplicationEditTab from './ApplicationEditTab';
 
 jest.mock('@/apis/application', () => ({
@@ -343,6 +347,36 @@ describe('ApplicationEditTab 새 지원서 시작 방법 고르기', () => {
         screen.getByRole('button', { name: '✨ AI로 초안 생성' }),
       ).toBeEnabled(),
     );
+  });
+
+  it('AI 초안을 만드는 동안에는 폼을 inert로 막아 키보드로도 입력하지 못하게 한다', async () => {
+    let resolveDraft: (value: ApplicationDraft) => void = () => {};
+    jest.mocked(generateApplicationDraft).mockReturnValue(
+      new Promise((resolve) => {
+        resolveDraft = resolve;
+      }),
+    );
+    renderNewEditTab();
+
+    await userEvent.click(screen.getByRole('button', { name: /AI로 만들기/ }));
+
+    expect(screen.getByText('지원서 자동 생성 중...')).toBeInTheDocument();
+    expect(
+      screen
+        .getByPlaceholderText('지원서 제목을 입력하세요')
+        .closest('[inert]'),
+    ).not.toBeNull();
+
+    resolveDraft({
+      title: 'AI가 만든 제목',
+      description: '',
+      questions: [],
+      aiGenerated: true,
+      remaining: 1,
+    });
+
+    const title = await screen.findByDisplayValue('AI가 만든 제목');
+    expect(title.closest('[inert]')).toBeNull();
   });
 
   it('이번 달 횟수를 다 쓰면 AI 카드를 막고 이유를 보여 준다', () => {
