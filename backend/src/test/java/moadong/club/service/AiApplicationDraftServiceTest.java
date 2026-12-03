@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -60,7 +63,7 @@ class AiApplicationDraftServiceTest {
         lenient().when(clubRepository.findClubByUserId("user-1")).thenReturn(Optional.of(club));
 
         // 기본: 한도 이내(첫 호출) 로 통과
-        lenient().when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
+        lenient().when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString(), anyString()))
                 .thenReturn(1L);
 
         // 폴백 환불(DECR)용 기본 스텁
@@ -139,14 +142,14 @@ class AiApplicationDraftServiceTest {
         assertThatThrownBy(() -> service.generateDraft(user))
                 .isInstanceOf(RestApiException.class);
 
-        verify(stringRedisTemplate, times(0)).execute(any(RedisScript.class), anyList(), anyString());
+        verify(stringRedisTemplate, times(0)).execute(any(RedisScript.class), anyList(), anyString(), anyString());
     }
 
     @Test
     @DisplayName("월 한도(3회)를 넘어선 4번째 요청은 429로 차단되고 Anthropic을 호출하지 않는다")
     void generateDraft_blocksAndSkipsAnthropicWhenLimitExceeded() {
         when(generator.generate(anyString(), anyString())).thenReturn(List.of(validQuestion("질문")));
-        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
+        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString(), anyString()))
                 .thenReturn(1L, 2L, 3L, 4L);
 
         for (int i = 0; i < 3; i++) {
@@ -163,19 +166,22 @@ class AiApplicationDraftServiceTest {
     }
 
     @Test
-    @DisplayName("카운터 키는 clubId와 연월을 포함하고 62일 TTL 인자로 증가시킨다")
-    void generateDraft_incrementsClubScopedMonthlyKeyWithTtl() {
+    @DisplayName("카운터 키는 clubId와 연월을 포함하고 62일 TTL과 월 한도를 인자로 넘긴다")
+    void generateDraft_incrementsClubScopedMonthlyKeyWithTtlAndLimit() {
         when(generator.generate(anyString(), anyString())).thenReturn(List.of(validQuestion("질문")));
 
         service.generateDraft(user);
 
         ArgumentCaptor<List> keys = ArgumentCaptor.forClass(List.class);
         ArgumentCaptor<String> ttl = ArgumentCaptor.forClass(String.class);
-        verify(stringRedisTemplate).execute(any(RedisScript.class), keys.capture(), ttl.capture());
+        ArgumentCaptor<String> limit = ArgumentCaptor.forClass(String.class);
+        verify(stringRedisTemplate).execute(any(RedisScript.class), keys.capture(), ttl.capture(), limit.capture());
 
         String expectedKey = "ai-draft:count:club-1:" + YearMonth.now(ZoneId.of("Asia/Seoul"));
         assertThat(keys.getValue()).containsExactly(expectedKey);
         assertThat(ttl.getValue()).isEqualTo(String.valueOf(Duration.ofDays(62).getSeconds()));
+        // 스크립트가 한도 도달 시 증가하지 않도록 한도를 함께 넘긴다
+        assertThat(limit.getValue()).isEqualTo("3");
     }
 
     @Test
@@ -195,7 +201,7 @@ class AiApplicationDraftServiceTest {
 
         ArgumentCaptor<List> keys = ArgumentCaptor.forClass(List.class);
         verify(stringRedisTemplate, times(2))
-                .execute(any(RedisScript.class), keys.capture(), anyString());
+                .execute(any(RedisScript.class), keys.capture(), anyString(), anyString());
 
         String month = YearMonth.now(ZoneId.of("Asia/Seoul")).toString();
         assertThat(keys.getAllValues().get(0)).containsExactly("ai-draft:count:club-1:" + month);
@@ -214,15 +220,37 @@ class AiApplicationDraftServiceTest {
 
         assertThat(response.aiGenerated()).isFalse();
         // 증가는 1회(원자적 한도 방어), 이후 환불로 소모 0
-        verify(stringRedisTemplate, times(1)).execute(any(RedisScript.class), anyList(), anyString());
+        verify(stringRedisTemplate, times(1)).execute(any(RedisScript.class), anyList(), anyString(), anyString());
         verify(valueOps, times(1)).decrement(key);
         assertThat(response.remaining()).isEqualTo(3);
     }
 
     @Test
+    @DisplayName("AI 호출 중 월이 바뀌어도 환불은 증가했던 달의 키에 한다")
+    void generateDraft_refundsToSameMonthKeyAcrossMonthBoundary() {
+        when(generator.generate(anyString(), anyString()))
+                .thenThrow(new IllegalStateException("api down"));
+        YearMonth november = YearMonth.of(2026, 11);
+        YearMonth december = YearMonth.of(2026, 12);
+
+        try (MockedStatic<YearMonth> yearMonth = mockStatic(YearMonth.class)) {
+            // 첫 조회는 11월, 이후 조회는 12월을 돌려줘 요청 도중 월이 바뀐 상황을 만든다
+            yearMonth.when(() -> YearMonth.now(any(ZoneId.class))).thenReturn(november, december);
+
+            service.generateDraft(user);
+        }
+
+        String novemberKey = "ai-draft:count:club-1:" + november;
+        verify(stringRedisTemplate).execute(
+                any(RedisScript.class), eq(List.of(novemberKey)), anyString(), anyString());
+        verify(valueOps).decrement(novemberKey);
+        verify(valueOps, times(0)).decrement("ai-draft:count:club-1:" + december);
+    }
+
+    @Test
     @DisplayName("Redis 장애로 카운트가 통과된 상태에서 폴백이 나가도 환불 DECR을 호출하지 않는다")
     void generateDraft_noRefundWhenCountBypassed() {
-        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
+        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString(), anyString()))
                 .thenThrow(new RuntimeException("redis down"));
         when(generator.generate(anyString(), anyString()))
                 .thenThrow(new IllegalStateException("api down"));
@@ -238,7 +266,7 @@ class AiApplicationDraftServiceTest {
     @DisplayName("Redis 장애 시 제한을 무시하고 생성을 통과시킨다 (가용성 우선)")
     void generateDraft_passesThroughOnRedisFailure() {
         when(generator.generate(anyString(), anyString())).thenReturn(List.of(validQuestion("질문")));
-        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
+        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString(), anyString()))
                 .thenThrow(new RuntimeException("redis down"));
 
         ClubApplicationDraftResponse response = service.generateDraft(user);
@@ -261,7 +289,7 @@ class AiApplicationDraftServiceTest {
         assertThat(quota.used()).isEqualTo(2);
         assertThat(quota.remaining()).isEqualTo(1);
         // 조회는 INCR 스크립트를 호출하지 않아야 한다
-        verify(stringRedisTemplate, times(0)).execute(any(RedisScript.class), anyList(), anyString());
+        verify(stringRedisTemplate, times(0)).execute(any(RedisScript.class), anyList(), anyString(), anyString());
     }
 
     @Test
@@ -310,5 +338,17 @@ class AiApplicationDraftServiceTest {
                 .isInstanceOf(RestApiException.class);
 
         verify(stringRedisTemplate, times(0)).execute(any(RedisScript.class), anyList(), anyString());
+    }
+
+    @Test
+    @DisplayName("카운트·부여 Lua 스크립트가 classpath에서 로드된다 (경로가 틀리면 fail-open으로 한도가 꺼지므로)")
+    void luaScripts_loadFromClasspath() {
+        assertThat(AiApplicationDraftService.COUNT_SCRIPT.getScriptAsString())
+                .contains("redis.call('INCR', KEYS[1])")
+                .contains("if cur >= tonumber(ARGV[2]) then return cur + 1 end");
+        assertThat(AiApplicationDraftService.GRANT_SCRIPT.getScriptAsString())
+                .contains("redis.call('TTL', KEYS[1])");
+        assertThat(AiApplicationDraftService.COUNT_SCRIPT.getResultType()).isEqualTo(Long.class);
+        assertThat(AiApplicationDraftService.GRANT_SCRIPT.getResultType()).isEqualTo(Long.class);
     }
 }
