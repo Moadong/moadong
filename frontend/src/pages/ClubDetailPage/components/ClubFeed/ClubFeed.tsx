@@ -30,6 +30,9 @@ const ClubFeed = ({ feed, clubId, clubName = '동아리' }: Props) => {
   const open = (i: number) => {
     setIndex(i);
     setIsOpen(true);
+  };
+  const handlePhotoClick = (i: number) => {
+    open(i);
     trackEvent(USER_EVENT.CLUB_PHOTO_OPENED, {
       club_id: clubId,
       club_name: clubName,
@@ -61,7 +64,10 @@ const ClubFeed = ({ feed, clubId, clubName = '동아리' }: Props) => {
       <Styled.Container>
         <Styled.PhotoGrid>
           {feed.map((f, index) => (
-            <Styled.PhotoItem key={`${f}-${index}`} onClick={() => open(index)}>
+            <Styled.PhotoItem
+              key={`${f}-${index}`}
+              onClick={() => handlePhotoClick(index)}
+            >
               <Styled.PhotoImage
                 src={cdnImage(f, 'grid')}
                 onError={fallbackToOriginal(f)}
