@@ -179,6 +179,30 @@ describe('useScrollTracking', () => {
     );
   });
 
+  it('탭 전환 뒤 위로 스크롤되면 올라간 지점부터 다시 잰다', () => {
+    setLayout({ scrollHeight: 4000, scrollY: 0 });
+    const { rerender } = renderHook(
+      ({ tab }: { tab: string }) =>
+        useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE, { tab }),
+      { initialProps: { tab: 'intro' } },
+    );
+
+    scrollTo(3000);
+    // 상단 바 탭을 누르면 탭이 바뀌고 본문 상단(400)으로 올라간다. 새 탭은 더 짧다
+    setLayout({ scrollHeight: 2800, scrollY: 3000 });
+    rerender({ tab: 'photos' });
+    scrollTo(400);
+
+    // 최대 scrollY 2000, 시작 위치 400 → 남은 거리 1600px
+    scrollTo(800);
+
+    expect(trackedDepths()).toEqual([25, 50, 75, 25]);
+    expect(mixpanel.track).toHaveBeenLastCalledWith(
+      USER_EVENT.SCROLL_DEPTH_REACHED,
+      expect.objectContaining({ depth_percent: 25, tab: 'photos' }),
+    );
+  });
+
   it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {
     setLayout({ scrollHeight: 2800, scrollY: 0 });
     const { rerender } = renderHook(() =>

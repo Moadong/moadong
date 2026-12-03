@@ -20,6 +20,7 @@ interface ScrollTrackingOptions {
  * 깊이 = (scrollY - 시작 위치) / (최대 scrollY - 시작 위치). 시작 위치는 측정을 시작한 순간의 scrollY다.
  * 진입·경로 변경 때는 ScrollToTop 덕에 0이라 첫 화면에 보이는 영역은 깊이에 넣지 않는다.
  * 탭 전환처럼 내려간 채로 다시 재기 시작하면, 그 위치부터 얼마나 더 내려갔는지를 잰다.
+ * 시작 위치보다 위로 올라가면 그 지점을 새 시작 위치로 삼는다.
  * 더 내려갈 거리가 없으면 아무 이벤트도 보내지 않는다.
  * 경로(같은 컴포넌트로 다른 동아리 상세에 들어가는 경우)나 탭이 바뀌면 도달 기록을 비운다.
  */
@@ -41,10 +42,12 @@ const useScrollTracking = (
 
   useEffect(() => {
     reached.current = new Set<number>();
-    const startY = window.scrollY;
+    let startY = window.scrollY;
 
     const handleScroll = () => {
       const scrollY = window.scrollY;
+      // 탭을 누르면 본문 상단으로 위로 스크롤되기도 한다. 올라간 지점부터 다시 잰다
+      if (scrollY < startY) startY = scrollY;
       const maxScrollY =
         document.documentElement.scrollHeight - window.innerHeight;
       const scrollable = maxScrollY - startY;
