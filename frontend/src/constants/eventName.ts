@@ -398,7 +398,7 @@ export const PAGE_VIEW = {
 
 export type PageViewName = (typeof PAGE_VIEW)[keyof typeof PAGE_VIEW];
 
-/** 카드·스크롤·구독 이벤트의 page/source 값. page_name과 같은 값을 써서 페이지뷰와 이어 본다 */
+/** 카드·구독 이벤트의 page_name/source 값. 페이지뷰의 page_name과 같은 값을 써서 이어 본다 */
 export const PAGE_NAME = {
   MAIN: PAGE_VIEW.MAIN_PAGE,
   INTRODUCE: PAGE_VIEW.INTRODUCE_PAGE,

@@ -1,0 +1,147 @@
+import { useLocation } from 'react-router-dom';
+import { act, renderHook } from '@testing-library/react';
+import mixpanel from 'mixpanel-browser';
+import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
+import useScrollTracking from './useScrollTracking';
+
+jest.mock('mixpanel-browser', () => ({
+  track: jest.fn(),
+}));
+
+jest.mock('react-router-dom', () => ({
+  useLocation: jest.fn(),
+}));
+
+const VIEWPORT = 800;
+
+const setLayout = ({
+  scrollHeight,
+  scrollY,
+}: {
+  scrollHeight: number;
+  scrollY: number;
+}) => {
+  Object.defineProperty(document.documentElement, 'scrollHeight', {
+    configurable: true,
+    value: scrollHeight,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    configurable: true,
+    value: VIEWPORT,
+  });
+  Object.defineProperty(window, 'scrollY', {
+    configurable: true,
+    value: scrollY,
+  });
+};
+
+const scrollTo = (scrollY: number) => {
+  Object.defineProperty(window, 'scrollY', {
+    configurable: true,
+    value: scrollY,
+  });
+  act(() => {
+    window.dispatchEvent(new Event('scroll'));
+  });
+};
+
+const trackedDepths = () =>
+  (mixpanel.track as jest.Mock).mock.calls
+    .filter(([name]) => name === USER_EVENT.SCROLL_DEPTH_REACHED)
+    .map(([, props]) => props.depth_percent);
+
+describe('useScrollTracking', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (useLocation as jest.Mock).mockReturnValue({ pathname: '/' });
+  });
+
+  it('스크롤하지 않은 첫 화면에서는 아무 마일스톤도 보내지 않는다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
+
+    expect(trackedDepths()).toEqual([]);
+  });
+
+  it('마운트 시점에 이미 내려가 있으면 넘은 마일스톤을 바로 보낸다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 1000 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
+
+    expect(trackedDepths()).toEqual([25, 50]);
+  });
+
+  it('깊이는 스크롤 가능한 거리 대비 scrollY로 계산하고, 마일스톤마다 한 번만 보낸다', () => {
+    // 스크롤 가능한 거리 = 2800 - 800 = 2000px
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
+
+    scrollTo(490); // 24.5% → 반올림 25
+    scrollTo(600);
+    scrollTo(1000);
+
+    expect(trackedDepths()).toEqual([25, 50]);
+  });
+
+  it('한 번에 여러 마일스톤을 넘으면 넘은 것을 모두 보낸다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
+
+    scrollTo(2000);
+
+    expect(trackedDepths()).toEqual([25, 50, 75, 100]);
+  });
+
+  it('스크롤할 거리가 없는 짧은 페이지는 아무것도 보내지 않는다', () => {
+    setLayout({ scrollHeight: VIEWPORT, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.RECRUIT_PAGE));
+
+    // iOS 바운스 등으로 scrollY가 잠깐 생겨도 x/0 = Infinity로 전부 찍히면 안 된다
+    scrollTo(5);
+
+    expect(trackedDepths()).toEqual([]);
+  });
+
+  it('스크롤 거리가 짧은 페이지는 조금만 내려도 25%가 찍힌다', () => {
+    // 스크롤 가능한 거리 40px → 10px이 25%
+    setLayout({ scrollHeight: VIEWPORT + 40, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.RECRUIT_PAGE));
+
+    scrollTo(10);
+
+    expect(trackedDepths()).toEqual([25]);
+  });
+
+  it('page_name과 전환기용 page에 같은 페이지 값을 담는다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE));
+
+    scrollTo(500);
+
+    expect(mixpanel.track).toHaveBeenCalledWith(
+      USER_EVENT.SCROLL_DEPTH_REACHED,
+      expect.objectContaining({
+        depth_percent: 25,
+        scroll_y: 500,
+        page_name: 'club_detail',
+        page: 'club_detail',
+      }),
+    );
+  });
+
+  it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    const { rerender } = renderHook(() =>
+      useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE),
+    );
+
+    scrollTo(500);
+    scrollTo(0);
+    (useLocation as jest.Mock).mockReturnValue({
+      pathname: '/clubDetail/@other',
+    });
+    rerender();
+    scrollTo(500);
+
+    expect(trackedDepths()).toEqual([25, 25]);
+  });
+});

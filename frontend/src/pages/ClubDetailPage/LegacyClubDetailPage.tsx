@@ -7,6 +7,7 @@ import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
 import { registerClubDetailVisit } from '@/feedbackPrompt/clubDetailVisit';
 import useTrackClubDetailDuration from '@/hooks/Analytics/useTrackClubDetailDuration';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
+import useScrollTracking from '@/hooks/Mixpanel/useScrollTracking';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import { useGetClubDetail } from '@/hooks/Queries/useClub';
 import ClubFeed from '@/pages/ClubDetailPage/components/ClubFeed/ClubFeed';
@@ -42,6 +43,7 @@ const LegacyClubDetailPage = () => {
     clubName: clubDetail?.name,
     skip: !clubDetail,
   });
+  useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE);
   useTrackClubDetailDuration({
     clubId: clubDetail?.id,
     clubName: clubDetail?.name,

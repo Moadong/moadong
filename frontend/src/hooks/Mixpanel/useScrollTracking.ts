@@ -1,11 +1,20 @@
 import { useEffect, useRef } from 'react';
-import { USER_EVENT } from '@/constants/eventName';
+import { useLocation } from 'react-router-dom';
+import { PageViewName, USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import getDeviceType from '@/utils/getDeviceType';
 
 const DEPTH_MILESTONES = [25, 50, 75, 100] as const;
 
-const useScrollTracking = (page?: string) => {
+/**
+ * 스크롤 깊이 마일스톤(25·50·75·100%)에 처음 도달할 때 Scroll Depth Reached를 보낸다.
+ *
+ * 깊이 = window.scrollY / (문서 높이 - 뷰포트 높이). 첫 화면에 보이는 영역은 깊이에 넣지 않는다.
+ * 스크롤할 거리가 없는 페이지(문서 높이 ≤ 뷰포트)는 아무 이벤트도 보내지 않는다.
+ * 경로가 바뀌면 도달 기록을 비운다(같은 컴포넌트로 다른 동아리 상세에 들어가는 경우).
+ */
+const useScrollTracking = (pageName: PageViewName) => {
+  const { pathname } = useLocation();
   const reached = useRef(new Set<number>());
   const trackEvent = useMixpanelTrack();
 
@@ -26,7 +35,9 @@ const useScrollTracking = (page?: string) => {
           trackEvent(USER_EVENT.SCROLL_DEPTH_REACHED, {
             depth_percent: milestone,
             scroll_y: Math.round(scrollY),
-            page,
+            page_name: pageName,
+            // page는 page_name으로 옮기는 전환기 동안만 같이 보낸다. 리포트 이전이 끝나면 지운다
+            page: pageName,
             device_type: getDeviceType(),
           });
         }
@@ -36,7 +47,7 @@ const useScrollTracking = (page?: string) => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [page, trackEvent]);
+  }, [pageName, pathname, trackEvent]);
 };
 
 export default useScrollTracking;
