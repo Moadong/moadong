@@ -184,6 +184,8 @@
 
 `Scroll Depth Reached`의 `page`는 원래부터 웹뷰에서도 `main`이었고 바뀌지 않았다. `main`, `introduce`, `subscriptions`는 그대로다.
 
+이후 `Scroll Depth Reached`·`Club Card Viewed`·`Club Card Clicked`의 키도 `page`에서 `page_name`으로 옮겼다. 전환기 동안은 `page`에 같은 값을 함께 보낸다. 리포트를 `page_name`으로 옮긴 뒤 `page`를 지운다. 그 전 데이터는 `page`에만 값이 있다.
+
 ## 새로 붙는 속성
 
 | 속성         | 붙는 곳                                                                                                                                                                      | 값                  |
