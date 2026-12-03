@@ -1,6 +1,7 @@
 import Footer from '@/components/common/Footer/Footer';
 import Header from '@/components/common/Header/Header';
 import { PAGE_VIEW } from '@/constants/eventName';
+import useScrollTracking from '@/hooks/Mixpanel/useScrollTracking';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import { useGetPromotionArticles } from '@/hooks/Queries/usePromotion';
 import isInAppWebView from '@/utils/isInAppWebView';
@@ -9,6 +10,7 @@ import * as Styled from './PromotionListPage.styles';
 
 const PromotionListPage = () => {
   useTrackPageView(PAGE_VIEW.PROMOTION_LIST_PAGE);
+  useScrollTracking(PAGE_VIEW.PROMOTION_LIST_PAGE);
 
   const { data, isLoading, isError } = useGetPromotionArticles();
   const inAppWebView = isInAppWebView();

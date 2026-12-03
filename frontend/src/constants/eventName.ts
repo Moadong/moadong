@@ -85,6 +85,8 @@ export const USER_EVENT = {
   // 동아리 상세
   /** 동아리 상세 탭 클릭 (tab: intro | photos | schedule) */
   CLUB_DETAIL_TAB_CLICKED: 'Club Detail Tab Clicked',
+  /** 활동사진을 눌러 모달 열기 (photo_index: 누른 사진 순서, 0부터 / photo_count: 활동사진 수) */
+  CLUB_PHOTO_OPENED: 'Club Photo Opened',
   /** 동아리 행사일정 캘린더 노출 */
   CLUB_SCHEDULE_CALENDAR_VIEWED: 'Club Schedule Calendar Viewed',
   /** 동아리 행사일정 캘린더 월 이동 */
@@ -210,10 +212,6 @@ export const ADMIN_EVENT = {
   /** 상시모집 버튼 클릭 */
   ALWAYS_OPEN_RECRUITMENT_BUTTON_CLICKED:
     'Always Open Recruitment Button Clicked',
-  /** 모집 시작 날짜 변경 */
-  RECRUITMENT_START_CHANGED: 'Recruitment Start Changed',
-  /** 모집 종료 날짜 변경 */
-  RECRUITMENT_END_CHANGED: 'Recruitment End Changed',
   /** 소개글 미리보기/편집 전환 */
   MARKDOWN_PREVIEW_BUTTON_CLICKED: 'Markdown Preview Button Clicked',
 
@@ -402,7 +400,7 @@ export const PAGE_VIEW = {
 
 export type PageViewName = (typeof PAGE_VIEW)[keyof typeof PAGE_VIEW];
 
-/** 카드·스크롤·구독 이벤트의 page/source 값. page_name과 같은 값을 써서 페이지뷰와 이어 본다 */
+/** 카드·구독 이벤트의 page_name/source 값. 페이지뷰의 page_name과 같은 값을 써서 이어 본다 */
 export const PAGE_NAME = {
   MAIN: PAGE_VIEW.MAIN_PAGE,
   INTRODUCE: PAGE_VIEW.INTRODUCE_PAGE,

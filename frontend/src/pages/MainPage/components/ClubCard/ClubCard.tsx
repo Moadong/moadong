@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import default_profile_image from '@/assets/images/logos/default_profile_image.svg';
 import ClubStateBox from '@/components/ClubStateBox/ClubStateBox';
 import ClubTag from '@/components/ClubTag/ClubTag';
-import { USER_EVENT } from '@/constants/eventName';
+import { PageName, USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import ClubLogo from '@/pages/MainPage/components/ClubLogo/ClubLogo';
 import { Club } from '@/types/club';
@@ -14,7 +14,7 @@ import * as Styled from './ClubCard.styles';
 interface ClubCardProps {
   club: Club;
   index?: number;
-  page?: string;
+  page?: PageName;
   children?: React.ReactNode;
   onCardClick?: (club: Club) => void;
 }
@@ -59,6 +59,8 @@ const ClubCard = ({
         club_name: club.name,
         recruitment_status: club.recruitmentStatus,
         has_logo: Boolean(club.logo),
+        page_name: page,
+        // page는 page_name으로 옮기는 전환기 동안만 같이 보낸다. 리포트 이전이 끝나면 지운다
         page,
         scroll_y: capturedScrollY,
         card_top_in_viewport: capturedTop,
@@ -107,6 +109,8 @@ const ClubCard = ({
       club_name: club.name,
       recruitment_status: club.recruitmentStatus,
       has_logo: Boolean(club.logo),
+      page_name: page,
+      // page는 page_name으로 옮기는 전환기 동안만 같이 보낸다. 리포트 이전이 끝나면 지운다
       page,
       card_index: index,
       scroll_y: Math.round(window.scrollY),
