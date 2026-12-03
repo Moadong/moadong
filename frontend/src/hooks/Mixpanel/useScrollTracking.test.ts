@@ -271,6 +271,23 @@ describe('useScrollTracking', () => {
     expect(trackedDepths()).toEqual([25]);
   });
 
+  it('마운트된 채로 뒤로가기(경로 변경 + POP)가 오면 복원 위치에서 다시 찍지 않는다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    const { rerender } = renderHook(() =>
+      useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE),
+    );
+
+    // 다른 동아리 상세로 뒤로가기: 경로와 내비게이션 종류가 같은 커밋에서 바뀐다
+    (useLocation as jest.Mock).mockReturnValue({
+      pathname: '/clubDetail/@other',
+    });
+    (useNavigationType as jest.Mock).mockReturnValue('POP');
+    rerender();
+    scrollTo(1200); // 브라우저 복원
+
+    expect(trackedDepths()).toEqual([]);
+  });
+
   it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {
     setLayout({ scrollHeight: 2800, scrollY: 0 });
     const { rerender } = renderHook(() =>

@@ -54,7 +54,8 @@ const useScrollTracking = (
     clubNameRef.current = clubName;
   }, [clubId, clubName]);
 
-  // 같은 탭을 다시 눌러도 setSearchParams(replace)로 REPLACE가 되므로 측정을 다시 시작하는 기준에서는 뺀다
+  // 같은 탭을 다시 눌러도 setSearchParams(replace)로 REPLACE가 되므로 측정을 다시 시작하는 기준에서는 뺀다.
+  // 경로와 함께 POP으로 바뀐 커밋에서 아래 측정 effect가 최신 값을 읽도록, 이 effect는 측정 effect보다 먼저 선언해야 한다.
   useEffect(() => {
     navigationTypeRef.current = navigationType;
   }, [navigationType]);
