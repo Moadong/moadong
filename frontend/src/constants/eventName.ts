@@ -85,6 +85,8 @@ export const USER_EVENT = {
   // 동아리 상세
   /** 동아리 상세 탭 클릭 (tab: intro | photos | schedule) */
   CLUB_DETAIL_TAB_CLICKED: 'Club Detail Tab Clicked',
+  /** 활동사진을 눌러 모달 열기 (photo_index: 누른 사진 순서, 0부터 / photo_count: 활동사진 수) */
+  CLUB_PHOTO_OPENED: 'Club Photo Opened',
   /** 동아리 행사일정 캘린더 노출 */
   CLUB_SCHEDULE_CALENDAR_VIEWED: 'Club Schedule Calendar Viewed',
   /** 동아리 행사일정 캘린더 월 이동 */
