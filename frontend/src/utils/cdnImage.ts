@@ -22,8 +22,8 @@ export const CDN_IMAGE_SIZES = {
   logo: { width: 192, height: 192, fit: 'crop' },
   // 1:1 고정. 40 ×2, 28 ×3
   thumbnail: { width: 88, height: 88, fit: 'crop' },
-  // 비율이 사진마다 다르다. 4:3 사진이 AVIF로 나가는 최대 긴 변. 큰 맥북(1728×1117 ×2)에서
-  // 4:3 사진이 약 1700화소로 그려져 충분하고, 데스크톱 화면 분포상 98~99%를 덮는다
+  // 비율이 사진마다 다르다. 4:3 사진이 AVIF로 나가는 최대 긴 변(약 1847)을 내림한 값.
+  // 큰 맥북(1728×1117 ×2)에서 4:3 사진이 약 1700화소로 그려져 충분하다
   modal: { width: 1840, height: 1840, fit: 'scale-down' },
 } as const;
 
