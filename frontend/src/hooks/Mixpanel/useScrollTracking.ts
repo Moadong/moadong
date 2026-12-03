@@ -58,11 +58,11 @@ const useScrollTracking = (
     let startY = window.scrollY;
     let isRestoring = navigationType === 'POP';
 
-    const handleUserInput = () => {
+    const stopRestoring = () => {
       isRestoring = false;
     };
     // 스크롤바 드래그처럼 입력 이벤트가 window까지 오지 않는 스크롤도 잴 수 있게 시간으로도 끝낸다
-    const restoreTimer = window.setTimeout(handleUserInput, RESTORE_WINDOW_MS);
+    const restoreTimer = window.setTimeout(stopRestoring, RESTORE_WINDOW_MS);
 
     const handleScroll = () => {
       const scrollY = window.scrollY;
@@ -99,13 +99,13 @@ const useScrollTracking = (
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     USER_SCROLL_INPUTS.forEach((type) =>
-      window.addEventListener(type, handleUserInput, { passive: true }),
+      window.addEventListener(type, stopRestoring, { passive: true }),
     );
     return () => {
       window.clearTimeout(restoreTimer);
       window.removeEventListener('scroll', handleScroll);
       USER_SCROLL_INPUTS.forEach((type) =>
-        window.removeEventListener(type, handleUserInput),
+        window.removeEventListener(type, stopRestoring),
       );
     };
   }, [pageName, pathname, tab, navigationType, trackEvent]);

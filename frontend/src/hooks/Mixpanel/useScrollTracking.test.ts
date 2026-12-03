@@ -58,6 +58,10 @@ describe('useScrollTracking', () => {
     (useNavigationType as jest.Mock).mockReturnValue('PUSH');
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('스크롤하지 않은 첫 화면에서는 아무 마일스톤도 보내지 않는다', () => {
     setLayout({ scrollHeight: 2800, scrollY: 0 });
     renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
@@ -249,7 +253,6 @@ describe('useScrollTracking', () => {
     scrollTo(500);
 
     expect(trackedDepths()).toEqual([25]);
-    jest.useRealTimers();
   });
 
   it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {
