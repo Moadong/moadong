@@ -6,6 +6,12 @@ import getDeviceType from '@/utils/getDeviceType';
 
 const DEPTH_MILESTONES = [25, 50, 75, 100] as const;
 
+interface ScrollTrackingOptions {
+  /** 동아리 페이지면 넣는다. 페이지뷰와 같은 키로 보내 동아리별로 나눠 본다 */
+  clubId?: string;
+  clubName?: string;
+}
+
 /**
  * 스크롤 깊이 마일스톤(25·50·75·100%)에 처음 도달할 때 Scroll Depth Reached를 보낸다.
  *
@@ -13,12 +19,6 @@ const DEPTH_MILESTONES = [25, 50, 75, 100] as const;
  * 스크롤할 거리가 없는 페이지(문서 높이 ≤ 뷰포트)는 아무 이벤트도 보내지 않는다.
  * 경로가 바뀌면 도달 기록을 비운다(같은 컴포넌트로 다른 동아리 상세에 들어가는 경우).
  */
-interface ScrollTrackingOptions {
-  /** 동아리 페이지면 넣는다. 페이지뷰와 같은 키로 보내 동아리별로 나눠 본다 */
-  clubId?: string;
-  clubName?: string;
-}
-
 const useScrollTracking = (
   pageName: PageViewName,
   { clubId, clubName }: ScrollTrackingOptions = {},
