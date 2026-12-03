@@ -49,6 +49,16 @@ public class StudentOAuthController {
         return Response.ok(result);
     }
 
+    @PostMapping("/apple/callback")
+    @Operation(summary = "Apple OAuth 콜백", description = "Apple 인가 코드로 학생 JWT를 발급합니다.")
+    public ResponseEntity<?> appleCallback(
+            @Valid @RequestBody SocialCallbackRequest request,
+            HttpServletResponse response) {
+        StudentLoginResponse result = studentOAuthService.loginWithApple(
+                request.code(), request.redirectUri(), response);
+        return Response.ok(result);
+    }
+
     @GetMapping("/logout")
     @Operation(summary = "학생 로그아웃", description = "클라이언트의 refresh token을 제거합니다.")
     public ResponseEntity<?> logout(
