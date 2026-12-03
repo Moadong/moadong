@@ -224,6 +224,34 @@ describe('useScrollTracking', () => {
     expect(trackedDepths()).toEqual([25]);
   });
 
+  it('마일스톤을 찍은 뒤 위로 올라가도 시작 위치를 바꾸지 않는다', () => {
+    // 시작 위치 1000, 최대 2000 → 남은 거리 1000px
+    setLayout({ scrollHeight: 2800, scrollY: 1000 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
+
+    scrollTo(1250); // 25%
+    scrollTo(0); // 위로 끝까지
+    scrollTo(1400); // 1000 기준 40% — 0 기준이었다면 70%라 50이 찍혔을 것
+
+    expect(trackedDepths()).toEqual([25]);
+  });
+
+  it('POP 진입이라도 입력 없이 일정 시간이 지나면 측정을 시작한다', () => {
+    jest.useFakeTimers();
+    (useNavigationType as jest.Mock).mockReturnValue('POP');
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
+
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    // 스크롤바 드래그처럼 입력 이벤트 없이 내려간다
+    scrollTo(500);
+
+    expect(trackedDepths()).toEqual([25]);
+    jest.useRealTimers();
+  });
+
   it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {
     setLayout({ scrollHeight: 2800, scrollY: 0 });
     const { rerender } = renderHook(() =>
