@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { USER_EVENT } from '@/constants/eventName';
+import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useDevice from '@/hooks/useDevice';
 import PhotoModal from '@/pages/ClubDetailPage/components/PhotoModal/PhotoModal';
 import cdnImage, { fallbackToOriginal } from '@/utils/cdnImage';
@@ -9,11 +11,13 @@ const MOBILE_EAGER_IMAGE_COUNT = 6;
 
 interface Props {
   feed: string[];
+  clubId?: string;
   clubName?: string;
 }
 
-const ClubFeed = ({ feed, clubName = '동아리' }: Props) => {
+const ClubFeed = ({ feed, clubId, clubName = '동아리' }: Props) => {
   const { isLaptop, isDesktop } = useDevice();
+  const trackEvent = useMixpanelTrack();
 
   const loadingThreshold =
     isDesktop || isLaptop
@@ -26,6 +30,12 @@ const ClubFeed = ({ feed, clubName = '동아리' }: Props) => {
   const open = (i: number) => {
     setIndex(i);
     setIsOpen(true);
+    trackEvent(USER_EVENT.CLUB_PHOTO_OPENED, {
+      club_id: clubId,
+      club_name: clubName,
+      photo_index: i,
+      photo_count: feed.length,
+    });
   };
   const close = () => setIsOpen(false);
 

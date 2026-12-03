@@ -111,7 +111,11 @@ const LegacyClubDetailPage = () => {
                   display: activeTab === TAB_TYPE.PHOTOS ? 'block' : 'none',
                 }}
               >
-                <ClubFeed feed={clubDetail.feeds} clubName={clubDetail.name} />
+                <ClubFeed
+                  feed={clubDetail.feeds}
+                  clubId={clubDetail.id}
+                  clubName={clubDetail.name}
+                />
               </div>
             </Styled.TabContent>
           </Styled.RightSection>
