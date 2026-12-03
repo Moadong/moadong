@@ -13,6 +13,7 @@ const registerMixpanelSuperProperties = () => {
 
   // 같은 화면이 웹과 앱 웹뷰에서 열리므로 이벤트·페이지를 나누지 않고 이 속성으로 구분한다
   mixpanel.register({ is_webview: isInAppWebView() });
+  mixpanel.register({ device_pixel_ratio: window.devicePixelRatio });
 
   // 외국인 유학생 등 비한국어 사용자 식별용 — 이후 모든 이벤트에 자동 포함
   const deviceLocale = getDeviceLocale();

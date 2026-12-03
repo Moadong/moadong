@@ -43,4 +43,15 @@ describe('registerMixpanelSuperProperties', () => {
     expect(mixpanel.register).toHaveBeenCalledWith({ $os_version: '17.4' });
     expect(mixpanel.register).toHaveBeenCalledWith({ device_locale: 'en-US' });
   });
+
+  it('window.devicePixelRatio를 device_pixel_ratio로 등록한다', () => {
+    (isInAppWebView as jest.Mock).mockReturnValue(false);
+    const original = window.devicePixelRatio;
+    window.devicePixelRatio = 3;
+
+    registerMixpanelSuperProperties();
+
+    expect(mixpanel.register).toHaveBeenCalledWith({ device_pixel_ratio: 3 });
+    window.devicePixelRatio = original;
+  });
 });
