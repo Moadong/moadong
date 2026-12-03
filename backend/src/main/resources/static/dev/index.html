@@ -73,7 +73,6 @@
           <p class="nav-group-title">데이터</p>
           <a href="#funnel-dashboard">퍼널 이탈율</a>
           <a href="#statistics-backfill">통계 Backfill</a>
-          <a href="#conversion-batch">이미지 변환 배치</a>
         </div>
         <div class="nav-group">
           <p class="nav-group-title">개발</p>
@@ -686,25 +685,6 @@
       <div id="statisticsBackfillResult" class="message-box hidden"></div>
     </section>
 
-    <section id="conversion-batch" class="hidden">
-      <h2>이미지 변환 배치</h2>
-      <p class="sub">전체 동아리의 로고·커버·피드 이미지 URL을 source → destination으로 바꿔요.</p>
-      <div class="banner warn">전체 동아리 데이터가 바뀌어요. 실행 전에 images 배열을 확인하세요.</div>
-      <div id="conversionBanner" class="banner hidden"></div>
-      <div class="form-row">
-        <label for="conversionImagesJson">images (JSON 배열)</label>
-        <textarea id="conversionImagesJson" rows="8" placeholder='[{"source":"old-key.png","destination":"new-key.webp"}]' style="max-width:100%; font-family:monospace; font-size:0.9rem;"></textarea>
-      </div>
-      <button type="button" id="btnConversionBatch" class="btn-primary">배치 실행</button>
-      <button type="button" id="btnWebpMigrate">WebP 마이그레이션 실행</button>
-      <div class="card-grid" style="margin-top:16px;">
-        <a href="/swagger-ui.html#/Conversion_Batch_Admin" target="_blank" rel="noopener" class="card">
-          <strong>Conversion Batch Admin API</strong>
-          <span>POST /api/admin/conversion-batch</span>
-        </a>
-      </div>
-    </section>
-
     <section id="feedback-prompts" class="hidden">
       <div class="section-head">
         <h2>행동 피드백 프롬프트</h2>
@@ -767,7 +747,7 @@
   </div>
 
   <script src="/dev/js/common.js?v=20260930-7"></script>
-  <script src="/dev/js/shell.js?v=20260930-7"></script>
+  <script src="/dev/js/shell.js?v=20261203-1"></script>
   <script src="/dev/js/club.js?v=20261014-2"></script>
   <script src="/dev/js/dict.js?v=20260930-7"></script>
   <script src="/dev/js/promotion.js?v=20260930-7"></script>
@@ -776,7 +756,7 @@
   <script src="/dev/js/feedback.js?v=20261123-3"></script>
   <script src="/dev/js/letters.js?v=20260930-7"></script>
   <script src="/dev/js/fcm.js?v=20260930-7"></script>
-  <script src="/dev/js/batch.js?v=20260930-7"></script>
+  <script src="/dev/js/batch.js?v=20261203-1"></script>
   <script src="/dev/js/funnel.js?v=20260930-7"></script>
   <script src="/dev/js/feedback-prompts.js?v=20261009-1"></script>
   <script src="/dev/js/main.js?v=20260930-7"></script>
