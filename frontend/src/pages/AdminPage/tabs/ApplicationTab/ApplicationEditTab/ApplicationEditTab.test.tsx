@@ -400,6 +400,17 @@ describe('ApplicationEditTab 새 지원서 시작 방법 고르기', () => {
     expect(screen.getByPlaceholderText('https://~~')).toBeInTheDocument();
   });
 
+  it('외부지원서에 갔다가 아무것도 쓰지 않고 돌아오면 시작 방법 카드를 다시 보여 준다', async () => {
+    renderNewEditTab();
+
+    await userEvent.click(screen.getByRole('button', { name: '외부지원서' }));
+    await userEvent.click(screen.getByRole('button', { name: '모아동지원서' }));
+
+    expect(
+      screen.getByRole('heading', { name: '지원서를 어떻게 시작할까요?' }),
+    ).toBeInTheDocument();
+  });
+
   it('외부지원서에서 제목을 쓰고 돌아와도 시작 방법 카드로 가리지 않는다', async () => {
     renderNewEditTab();
 

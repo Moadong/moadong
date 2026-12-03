@@ -140,7 +140,9 @@ const ApplicationEditor = ({
 
   // 새 모아동 지원서는 빈 양식 대신 시작 방법(AI 초안 / 직접 작성)부터 고르게 한다
   const [hasChosenStart, setHasChosenStart] = useState(false);
-  const isStartChoiceVisible = isAiDraftAvailable && !hasChosenStart;
+  // 외부지원서에서 제목 등을 쓰고 돌아온 경우에는 쓴 내용이 가려지지 않게 편집 화면을 그대로 둔다
+  const isStartChoiceVisible =
+    isAiDraftAvailable && !hasChosenStart && !hasUserInput(formData);
   const isHeaderDraftButtonVisible =
     isAiDraftAvailable && !isStartChoiceVisible;
   const chooseStart = (option: 'ai' | 'blank') => {
@@ -359,11 +361,9 @@ const ApplicationEditor = ({
             </Styled.ApplicationFormChangeButton>
             <Styled.ApplicationFormChangeButton
               $active={applicationFormMode === ApplicationFormMode.EXTERNAL}
-              onClick={() => {
-                setApplicationFormMode(ApplicationFormMode.EXTERNAL);
-                // 외부 링크를 고른 사람이 모아동지원서로 돌아오면 쓰던 편집 화면을 그대로 보여 준다
-                setHasChosenStart(true);
-              }}
+              onClick={() =>
+                setApplicationFormMode(ApplicationFormMode.EXTERNAL)
+              }
             >
               외부지원서
             </Styled.ApplicationFormChangeButton>
