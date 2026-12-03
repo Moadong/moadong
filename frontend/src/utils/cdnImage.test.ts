@@ -61,9 +61,9 @@ describe('cdnImage', () => {
     expect(cdnImage(url, 'grid')).toBe(url);
   });
 
-  it('모달은 원본 비율을 유지한 채 긴 변 2400px 이하로 줄인다', () => {
+  it('모달은 원본 비율을 유지한 채 긴 변 1840px 이하로 줄인다', () => {
     expect(cdnImage(FEED, 'modal')).toBe(
-      'https://cdn.moadong.com/cdn-cgi/image/format=auto,width=2400,height=2400,fit=scale-down,onerror=redirect/6873c0bb9033815c43911964/feed/qOr54TrgWQ.webp',
+      'https://cdn.moadong.com/cdn-cgi/image/format=auto,width=1840,height=1840,fit=scale-down,onerror=redirect/6873c0bb9033815c43911964/feed/qOr54TrgWQ.webp',
     );
   });
 
