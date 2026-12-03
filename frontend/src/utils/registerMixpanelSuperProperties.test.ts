@@ -49,9 +49,12 @@ describe('registerMixpanelSuperProperties', () => {
     const original = window.devicePixelRatio;
     window.devicePixelRatio = 3;
 
-    registerMixpanelSuperProperties();
+    try {
+      registerMixpanelSuperProperties();
 
-    expect(mixpanel.register).toHaveBeenCalledWith({ device_pixel_ratio: 3 });
-    window.devicePixelRatio = original;
+      expect(mixpanel.register).toHaveBeenCalledWith({ device_pixel_ratio: 3 });
+    } finally {
+      window.devicePixelRatio = original;
+    }
   });
 });
