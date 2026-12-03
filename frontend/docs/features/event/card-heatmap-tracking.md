@@ -38,13 +38,14 @@
 
 측정 페이지: `main`, `club_detail`, `promotion_list`, `recruit` (`useScrollTracking(PAGE_VIEW.XXX)`)
 
-| 속성            | 설명                                                                   |
-| --------------- | ---------------------------------------------------------------------- |
-| `depth_percent` | 도달한 스크롤 깊이                                                     |
-| `scroll_y`      | 해당 시점 스크롤 Y값 (px)                                              |
-| `device_type`   | mini_mobile / mobile / tablet / laptop / desktop                       |
-| `page_name`     | 이벤트 발생 페이지. `Page Viewed`의 `page_name`과 같은 값              |
-| `page`          | `page_name`과 같은 값. 전환기 동안만 함께 보내며 리포트 이전 후 지운다 |
+| 속성                  | 설명                                                                   |
+| --------------------- | ---------------------------------------------------------------------- |
+| `depth_percent`       | 도달한 스크롤 깊이                                                     |
+| `scroll_y`            | 해당 시점 스크롤 Y값 (px)                                              |
+| `device_type`         | mini_mobile / mobile / tablet / laptop / desktop                       |
+| `page_name`           | 이벤트 발생 페이지. `Page Viewed`의 `page_name`과 같은 값              |
+| `page`                | `page_name`과 같은 값. 전환기 동안만 함께 보내며 리포트 이전 후 지운다 |
+| `club_id`·`club_name` | `club_detail`만. `Page Viewed`와 같은 동아리 id·이름                   |
 
 발생 조건:
 

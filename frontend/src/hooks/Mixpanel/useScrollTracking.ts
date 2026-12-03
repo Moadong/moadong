@@ -13,10 +13,27 @@ const DEPTH_MILESTONES = [25, 50, 75, 100] as const;
  * 스크롤할 거리가 없는 페이지(문서 높이 ≤ 뷰포트)는 아무 이벤트도 보내지 않는다.
  * 경로가 바뀌면 도달 기록을 비운다(같은 컴포넌트로 다른 동아리 상세에 들어가는 경우).
  */
-const useScrollTracking = (pageName: PageViewName) => {
+interface ScrollTrackingOptions {
+  /** 동아리 페이지면 넣는다. 페이지뷰와 같은 키로 보내 동아리별로 나눠 본다 */
+  clubId?: string;
+  clubName?: string;
+}
+
+const useScrollTracking = (
+  pageName: PageViewName,
+  { clubId, clubName }: ScrollTrackingOptions = {},
+) => {
   const { pathname } = useLocation();
   const reached = useRef(new Set<number>());
+  const clubIdRef = useRef(clubId);
+  const clubNameRef = useRef(clubName);
   const trackEvent = useMixpanelTrack();
+
+  // 데이터가 늦게 와도 도달 기록은 그대로 두고, 보낼 때 최신 값을 붙인다
+  useEffect(() => {
+    clubIdRef.current = clubId;
+    clubNameRef.current = clubName;
+  }, [clubId, clubName]);
 
   useEffect(() => {
     reached.current = new Set<number>();
@@ -39,6 +56,8 @@ const useScrollTracking = (pageName: PageViewName) => {
             // page는 page_name으로 옮기는 전환기 동안만 같이 보낸다. 리포트 이전이 끝나면 지운다
             page: pageName,
             device_type: getDeviceType(),
+            club_id: clubIdRef.current,
+            club_name: clubNameRef.current,
           });
         }
       });

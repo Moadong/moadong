@@ -43,7 +43,10 @@ const LegacyClubDetailPage = () => {
     clubName: clubDetail?.name,
     skip: !clubDetail,
   });
-  useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE);
+  useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE, {
+    clubId: clubDetail?.id,
+    clubName: clubDetail?.name,
+  });
   useTrackClubDetailDuration({
     clubId: clubDetail?.id,
     clubName: clubDetail?.name,

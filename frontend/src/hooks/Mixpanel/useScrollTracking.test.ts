@@ -128,6 +128,29 @@ describe('useScrollTracking', () => {
     );
   });
 
+  it('동아리 정보를 넘기면 club_id·club_name을 붙이고, 늦게 와도 도달 기록은 유지한다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    const { rerender } = renderHook(
+      ({ clubId, clubName }: { clubId?: string; clubName?: string }) =>
+        useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE, { clubId, clubName }),
+      { initialProps: {} },
+    );
+
+    rerender({ clubId: 'club-1', clubName: '모아동' });
+    scrollTo(500);
+    scrollTo(1000);
+
+    expect(trackedDepths()).toEqual([25, 50]);
+    expect(mixpanel.track).toHaveBeenLastCalledWith(
+      USER_EVENT.SCROLL_DEPTH_REACHED,
+      expect.objectContaining({
+        depth_percent: 50,
+        club_id: 'club-1',
+        club_name: '모아동',
+      }),
+    );
+  });
+
   it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {
     setLayout({ scrollHeight: 2800, scrollY: 0 });
     const { rerender } = renderHook(() =>
