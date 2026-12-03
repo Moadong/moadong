@@ -1,6 +1,6 @@
 // 로그인·로그아웃과 사이드바 해시 라우팅으로 섹션을 전환하는 포털 셸
 
-const PORTAL_SECTION_IDS = ['api-docs', 'club', 'dict', 'promotion', 'feedback', 'letters', 'feedback-prompts', 'banner', 'fcm', 'statistics-backfill', 'conversion-batch', 'funnel-dashboard'];
+const PORTAL_SECTION_IDS = ['api-docs', 'club', 'dict', 'promotion', 'feedback', 'letters', 'feedback-prompts', 'banner', 'fcm', 'statistics-backfill', 'funnel-dashboard'];
 // 운영진이 가장 자주 여는 화면을 첫 화면으로 둔다.
 const DEFAULT_SECTION_ID = 'feedback';
 
@@ -81,7 +81,6 @@ function showLogin(show) {
   document.getElementById('banner').classList.toggle('hidden', true);
   document.getElementById('fcm').classList.toggle('hidden', true);
   document.getElementById('statistics-backfill').classList.toggle('hidden', true);
-  document.getElementById('conversion-batch').classList.toggle('hidden', true);
   document.getElementById('funnel-dashboard').classList.toggle('hidden', true);
   const headerStatus = document.getElementById('headerStatus');
   const headerUserId = document.getElementById('headerUserId');
