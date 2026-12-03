@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { act, renderHook } from '@testing-library/react';
 import mixpanel from 'mixpanel-browser';
 import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
@@ -10,6 +10,7 @@ jest.mock('mixpanel-browser', () => ({
 
 jest.mock('react-router-dom', () => ({
   useLocation: jest.fn(),
+  useNavigationType: jest.fn(),
 }));
 
 const VIEWPORT = 800;
@@ -54,6 +55,7 @@ describe('useScrollTracking', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useLocation as jest.Mock).mockReturnValue({ pathname: '/' });
+    (useNavigationType as jest.Mock).mockReturnValue('PUSH');
   });
 
   it('스크롤하지 않은 첫 화면에서는 아무 마일스톤도 보내지 않는다', () => {
@@ -201,6 +203,25 @@ describe('useScrollTracking', () => {
       USER_EVENT.SCROLL_DEPTH_REACHED,
       expect.objectContaining({ depth_percent: 25, tab: 'photos' }),
     );
+  });
+
+  it('뒤로가기로 들어와 브라우저가 위치를 복원하면, 직접 조작하기 전까지는 보내지 않는다', () => {
+    (useNavigationType as jest.Mock).mockReturnValue('POP');
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
+
+    // 브라우저 복원: 입력 없이 1200까지 내려간다 (시작 위치 기준이었다면 60%)
+    scrollTo(1200);
+
+    expect(trackedDepths()).toEqual([]);
+
+    // 사용자가 휠로 이어서 내린다. 남은 거리 800px 중 200px → 25%
+    act(() => {
+      window.dispatchEvent(new Event('wheel'));
+    });
+    scrollTo(1400);
+
+    expect(trackedDepths()).toEqual([25]);
   });
 
   it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {

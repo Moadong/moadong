@@ -1,10 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { PageViewName, USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import getDeviceType from '@/utils/getDeviceType';
 
 const DEPTH_MILESTONES = [25, 50, 75, 100] as const;
+/** 사용자가 직접 스크롤을 시작했다고 보는 입력. 브라우저의 스크롤 복원과 구분한다 */
+const USER_SCROLL_INPUTS = [
+  'wheel',
+  'touchstart',
+  'keydown',
+  'pointerdown',
+] as const;
 
 interface ScrollTrackingOptions {
   /** 동아리 페이지면 넣는다. 페이지뷰와 같은 키로 보내 동아리별로 나눠 본다 */
@@ -21,6 +28,8 @@ interface ScrollTrackingOptions {
  * 진입·경로 변경 때는 ScrollToTop 덕에 0이라 첫 화면에 보이는 영역은 깊이에 넣지 않는다.
  * 탭 전환처럼 내려간 채로 다시 재기 시작하면, 그 위치부터 얼마나 더 내려갔는지를 잰다.
  * 시작 위치보다 위로 올라가면 그 지점을 새 시작 위치로 삼는다.
+ * 뒤로가기·새로고침(POP)은 브라우저가 이전 위치를 복원하므로, 사용자가 직접 조작하기 전까지는
+ * 복원된 위치를 시작 위치로 따라간다. 스크롤 없이 마일스톤이 다시 찍히지 않게 한다.
  * 더 내려갈 거리가 없으면 아무 이벤트도 보내지 않는다.
  * 경로(같은 컴포넌트로 다른 동아리 상세에 들어가는 경우)나 탭이 바뀌면 도달 기록을 비운다.
  */
@@ -29,6 +38,7 @@ const useScrollTracking = (
   { clubId, clubName, tab }: ScrollTrackingOptions = {},
 ) => {
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
   const reached = useRef(new Set<number>());
   const clubIdRef = useRef(clubId);
   const clubNameRef = useRef(clubName);
@@ -43,9 +53,18 @@ const useScrollTracking = (
   useEffect(() => {
     reached.current = new Set<number>();
     let startY = window.scrollY;
+    let isRestoring = navigationType === 'POP';
+
+    const handleUserInput = () => {
+      isRestoring = false;
+    };
 
     const handleScroll = () => {
       const scrollY = window.scrollY;
+      if (isRestoring) {
+        startY = scrollY;
+        return;
+      }
       // 탭을 누르면 본문 상단으로 위로 스크롤되기도 한다. 올라간 지점부터 다시 잰다
       if (scrollY < startY) startY = scrollY;
       const maxScrollY =
@@ -74,8 +93,16 @@ const useScrollTracking = (
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [pageName, pathname, tab, trackEvent]);
+    USER_SCROLL_INPUTS.forEach((type) =>
+      window.addEventListener(type, handleUserInput, { passive: true }),
+    );
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      USER_SCROLL_INPUTS.forEach((type) =>
+        window.removeEventListener(type, handleUserInput),
+      );
+    };
+  }, [pageName, pathname, tab, navigationType, trackEvent]);
 };
 
 export default useScrollTracking;
