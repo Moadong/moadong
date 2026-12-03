@@ -45,6 +45,7 @@ const useScrollTracking = (
   const reached = useRef(new Set<number>());
   const clubIdRef = useRef(clubId);
   const clubNameRef = useRef(clubName);
+  const navigationTypeRef = useRef(navigationType);
   const trackEvent = useMixpanelTrack();
 
   // 데이터가 늦게 와도 도달 기록은 그대로 두고, 보낼 때 최신 값을 붙인다
@@ -53,10 +54,15 @@ const useScrollTracking = (
     clubNameRef.current = clubName;
   }, [clubId, clubName]);
 
+  // 같은 탭을 다시 눌러도 setSearchParams(replace)로 REPLACE가 되므로 측정을 다시 시작하는 기준에서는 뺀다
+  useEffect(() => {
+    navigationTypeRef.current = navigationType;
+  }, [navigationType]);
+
   useEffect(() => {
     reached.current = new Set<number>();
     let startY = window.scrollY;
-    let isRestoring = navigationType === 'POP';
+    let isRestoring = navigationTypeRef.current === 'POP';
 
     const stopRestoring = () => {
       isRestoring = false;
@@ -108,7 +114,7 @@ const useScrollTracking = (
         window.removeEventListener(type, stopRestoring),
       );
     };
-  }, [pageName, pathname, tab, navigationType, trackEvent]);
+  }, [pageName, pathname, tab, trackEvent]);
 };
 
 export default useScrollTracking;

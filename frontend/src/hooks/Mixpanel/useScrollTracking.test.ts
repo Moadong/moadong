@@ -255,6 +255,22 @@ describe('useScrollTracking', () => {
     expect(trackedDepths()).toEqual([25]);
   });
 
+  it('같은 탭을 다시 눌러 내비게이션 종류만 바뀌면 측정을 다시 시작하지 않는다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    const { rerender } = renderHook(() =>
+      useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE, { tab: 'intro' }),
+    );
+
+    scrollTo(500); // 25%
+    // 같은 탭을 다시 누르면 setSearchParams(replace)로 REPLACE가 된다
+    (useNavigationType as jest.Mock).mockReturnValue('REPLACE');
+    rerender();
+    // 다시 시작했다면 500 기준 27%라 25가 또 찍힌다. 0 기준 45%라 새로 찍힐 것은 없다
+    scrollTo(900);
+
+    expect(trackedDepths()).toEqual([25]);
+  });
+
   it('같은 컴포넌트로 경로가 바뀌면 도달 기록을 비우고 다시 보낸다', () => {
     setLayout({ scrollHeight: 2800, scrollY: 0 });
     const { rerender } = renderHook(() =>
