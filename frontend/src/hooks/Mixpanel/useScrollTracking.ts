@@ -10,18 +10,22 @@ interface ScrollTrackingOptions {
   /** 동아리 페이지면 넣는다. 페이지뷰와 같은 키로 보내 동아리별로 나눠 본다 */
   clubId?: string;
   clubName?: string;
+  /** 한 경로 안에서 내용이 바뀌는 탭. 바뀌면 그 탭을 처음부터 다시 잰다 */
+  tab?: string;
 }
 
 /**
  * 스크롤 깊이 마일스톤(25·50·75·100%)에 처음 도달할 때 Scroll Depth Reached를 보낸다.
  *
- * 깊이 = window.scrollY / (문서 높이 - 뷰포트 높이). 첫 화면에 보이는 영역은 깊이에 넣지 않는다.
- * 스크롤할 거리가 없는 페이지(문서 높이 ≤ 뷰포트)는 아무 이벤트도 보내지 않는다.
- * 경로가 바뀌면 도달 기록을 비운다(같은 컴포넌트로 다른 동아리 상세에 들어가는 경우).
+ * 깊이 = (scrollY - 시작 위치) / (최대 scrollY - 시작 위치). 시작 위치는 측정을 시작한 순간의 scrollY다.
+ * 진입·경로 변경 때는 ScrollToTop 덕에 0이라 첫 화면에 보이는 영역은 깊이에 넣지 않는다.
+ * 탭 전환처럼 내려간 채로 다시 재기 시작하면, 그 위치부터 얼마나 더 내려갔는지를 잰다.
+ * 더 내려갈 거리가 없으면 아무 이벤트도 보내지 않는다.
+ * 경로(같은 컴포넌트로 다른 동아리 상세에 들어가는 경우)나 탭이 바뀌면 도달 기록을 비운다.
  */
 const useScrollTracking = (
   pageName: PageViewName,
-  { clubId, clubName }: ScrollTrackingOptions = {},
+  { clubId, clubName, tab }: ScrollTrackingOptions = {},
 ) => {
   const { pathname } = useLocation();
   const reached = useRef(new Set<number>());
@@ -37,14 +41,16 @@ const useScrollTracking = (
 
   useEffect(() => {
     reached.current = new Set<number>();
+    const startY = window.scrollY;
 
     const handleScroll = () => {
       const scrollY = window.scrollY;
-      const docHeight =
+      const maxScrollY =
         document.documentElement.scrollHeight - window.innerHeight;
-      if (docHeight <= 0) return;
+      const scrollable = maxScrollY - startY;
+      if (scrollable <= 0) return;
 
-      const percent = Math.round((scrollY / docHeight) * 100);
+      const percent = Math.round(((scrollY - startY) / scrollable) * 100);
 
       DEPTH_MILESTONES.forEach((milestone) => {
         if (percent >= milestone && !reached.current.has(milestone)) {
@@ -58,15 +64,15 @@ const useScrollTracking = (
             device_type: getDeviceType(),
             club_id: clubIdRef.current,
             club_name: clubNameRef.current,
+            tab,
           });
         }
       });
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [pageName, pathname, trackEvent]);
+  }, [pageName, pathname, tab, trackEvent]);
 };
 
 export default useScrollTracking;

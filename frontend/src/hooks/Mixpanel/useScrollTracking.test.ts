@@ -63,11 +63,16 @@ describe('useScrollTracking', () => {
     expect(trackedDepths()).toEqual([]);
   });
 
-  it('마운트 시점에 이미 내려가 있으면 넘은 마일스톤을 바로 보낸다', () => {
+  it('측정을 시작한 위치를 0%로 삼아, 내려가 있던 위치만으로는 보내지 않는다', () => {
+    // 시작 위치 1000, 최대 scrollY 2000 → 남은 거리 1000px
     setLayout({ scrollHeight: 2800, scrollY: 1000 });
     renderHook(() => useScrollTracking(PAGE_VIEW.MAIN_PAGE));
 
-    expect(trackedDepths()).toEqual([25, 50]);
+    expect(trackedDepths()).toEqual([]);
+
+    scrollTo(1250);
+
+    expect(trackedDepths()).toEqual([25]);
   });
 
   it('깊이는 스크롤 가능한 거리 대비 scrollY로 계산하고, 마일스톤마다 한 번만 보낸다', () => {
@@ -148,6 +153,29 @@ describe('useScrollTracking', () => {
         club_id: 'club-1',
         club_name: '모아동',
       }),
+    );
+  });
+
+  it('탭이 바뀌면 그 위치부터 탭을 다시 재고 tab을 붙인다', () => {
+    setLayout({ scrollHeight: 2800, scrollY: 0 });
+    const { rerender } = renderHook(
+      ({ tab }: { tab: string }) =>
+        useScrollTracking(PAGE_VIEW.CLUB_DETAIL_PAGE, { tab }),
+      { initialProps: { tab: 'intro' } },
+    );
+
+    scrollTo(1000);
+    rerender({ tab: 'photos' });
+
+    // 탭만 바꾼 순간에는 새 탭의 마일스톤을 보내지 않는다
+    expect(trackedDepths()).toEqual([25, 50]);
+
+    scrollTo(1250);
+
+    expect(trackedDepths()).toEqual([25, 50, 25]);
+    expect(mixpanel.track).toHaveBeenLastCalledWith(
+      USER_EVENT.SCROLL_DEPTH_REACHED,
+      expect.objectContaining({ depth_percent: 25, tab: 'photos' }),
     );
   });
 
