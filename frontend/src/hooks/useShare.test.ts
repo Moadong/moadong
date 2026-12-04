@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react';
+import type { ShareMethod } from '@/hooks/useShare';
 
 const payload = { title: '동아리', text: '텍스트', url: 'https://u' };
 
@@ -24,7 +25,7 @@ const setup = ({
   jest.doMock('@/utils/webviewBridge', () => ({ requestShare }));
   const useShare = require('@/hooks/useShare').default;
   const handleShare = renderHook(() => useShare()).result.current
-    .handleShare as (p: typeof payload) => Promise<string>;
+    .handleShare as (p: typeof payload) => Promise<ShareMethod>;
   return { handleShare, requestShare };
 };
 

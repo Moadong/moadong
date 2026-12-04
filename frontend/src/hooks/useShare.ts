@@ -8,6 +8,7 @@ interface SharePayload {
   url: string;
 }
 
+/** 실제로 시도한 공유 경로. 성공 여부는 아니다(시트 취소도 web_share, 복사 실패도 clipboard). */
 export type ShareMethod = 'rn_webview_share' | 'web_share' | 'clipboard';
 
 const isRNWebView = isInAppWebView();
