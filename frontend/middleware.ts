@@ -397,6 +397,7 @@ async function renderHome(): Promise<Response | undefined> {
   }).toString();
 
   try {
+    // 근거: docs/claude/og.md '타임아웃 3초의 근거'
     const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return;
 
