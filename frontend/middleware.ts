@@ -397,6 +397,7 @@ async function renderHome(): Promise<Response | undefined> {
   }).toString();
 
   try {
+    // 근거: docs/claude/og.md '타임아웃 3초의 근거'
     const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return;
 
@@ -438,7 +439,7 @@ export default async function middleware(request: Request) {
 
   try {
     const res = await fetch(`${API_BASE}/api/club/${clubId}`, {
-      signal: AbortSignal.timeout(3000), // 5초 Edge 제한 내 여유있게 3초
+      signal: AbortSignal.timeout(3000), // 근거: docs/claude/og.md '타임아웃 3초의 근거'
     });
     if (!res.ok) return;
 
