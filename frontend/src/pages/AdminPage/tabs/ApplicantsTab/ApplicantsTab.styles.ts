@@ -3,6 +3,8 @@ import disabledDeleteIcon from '@/assets/images/icons/applicant_delete_disabled.
 import hoverDeleteIcon from '@/assets/images/icons/applicant_delete_hover.svg';
 import checkIcon from '@/assets/images/icons/checkBox.svg';
 
+const checkIconUrl = `url("${checkIcon}")`;
+
 // 지원현황
 export const SummaryWrapper = styled.div`
   display: flex;
@@ -226,7 +228,7 @@ export const ApplicantTableCheckbox = styled.input.attrs({ type: 'checkbox' })`
 
   &:checked {
     border: 0px;
-    background: #ffe7de url("${checkIcon}") center/24px 24px no-repeat;
+    background: #ffe7de ${checkIconUrl} center/24px 24px no-repeat;
   }
 `;
 
@@ -260,7 +262,7 @@ export const ApplicantTableAllSelectCheckbox = styled.input.attrs({
 
   &:checked {
     border: 0px;
-    background: #ffe7de url("${checkIcon}") center/24px 24px no-repeat;
+    background: #ffe7de ${checkIconUrl} center/24px 24px no-repeat;
   }
 `;
 
