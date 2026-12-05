@@ -115,16 +115,16 @@ export const useUploadPromotionImages = () =>
         throw new Error('홍보 이미지 업로드 URL 생성 실패');
       }
 
-      // 발급 자체가 실패한 항목(success=false)은 PUT을 건너뛰고 실패로 센다
+      // 발급이 실패해 presignedUrl이 없는 항목은 PUT을 건너뛰고 실패로 센다
       const results = await Promise.allSettled(
-        files.map((file, i) => {
+        files.map(async (file, i) => {
           const presigned = presignedList[i];
-          if (!presigned.presignedUrl) {
-            return Promise.reject(
-              new Error(presigned.failureReason ?? 'presigned URL 생성 실패'),
+          if (!presigned?.presignedUrl) {
+            throw new Error(
+              presigned?.failureReason ?? 'presigned URL 생성 실패',
             );
           }
-          return uploadToStorage(
+          await uploadToStorage(
             presigned.presignedUrl,
             file,
             presigned.requiredHeaders,

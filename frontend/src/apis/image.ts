@@ -17,7 +17,7 @@ interface FeedUploadRequest {
 }
 
 /**
- * presigned URL로 R2에 직접 PUT 한다. 모든 이미지 업로드가 이 함수 하나를 쓴다.
+ * presigned URL로 R2에 직접 PUT 한다.
  * R2로 바로 나가는 요청이라 secureFetch를 쓰지 않는다. Authorization이 붙으면 서명 검증에 걸린다.
  * requiredHeaders는 서버가 서명에 넣은 값이라 프론트에서 다시 만들지 않고 그대로 보낸다.
  * 다시 만들면 presign 때 보낸 값과 어긋날 때 R2가 403 SignatureDoesNotMatch로 거절한다.

@@ -70,4 +70,30 @@ describe('useUploadPromotionImages', () => {
     ]);
     expect(data.failedFiles).toEqual([files[1]]);
   });
+
+  it('발급 응답이 요청보다 짧아도 뮤테이션 전체가 아니라 남은 파일만 실패로 센다', async () => {
+    mockedGetUploadUrls.mockResolvedValue([
+      {
+        presignedUrl: 'https://r2.example/put/a.png',
+        finalUrl: 'https://cdn.example/a.png',
+        requiredHeaders: { 'Content-Type': 'image/png' },
+        success: true,
+        failureReason: null,
+      },
+    ]);
+    const files = [makeFile('a.png'), makeFile('b.png')];
+
+    const { result } = renderHook(() => useUploadPromotionImages(), {
+      wrapper,
+    });
+    const promise = result.current.mutateAsync(files);
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    const data = await promise;
+
+    expect(mockedUploadToStorage).toHaveBeenCalledTimes(1);
+    expect(data.uploaded).toEqual([
+      { file: files[0], url: 'https://cdn.example/a.png' },
+    ]);
+    expect(data.failedFiles).toEqual([files[1]]);
+  });
 });
