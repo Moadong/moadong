@@ -1,12 +1,12 @@
 import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { uploadToStorage } from '@/apis/image';
 import {
   createPromotionArticle,
   deletePromotionArticle,
   getPromotionArticles,
   getPromotionImageUploadUrls,
   updatePromotionArticle,
-  uploadPromotionImageToStorage,
 } from '@/apis/promotion';
 import { queryKeys } from '@/constants/queryKeys';
 import { ALLOWED_IMAGE_TYPES } from '@/constants/uploadLimit';
@@ -117,9 +117,19 @@ export const useUploadPromotionImages = () =>
 
       // 발급 자체가 실패한 항목(success=false)은 PUT을 건너뛰고 실패로 센다
       const results = await Promise.allSettled(
-        files.map((file, i) =>
-          uploadPromotionImageToStorage(presignedList[i], file),
-        ),
+        files.map((file, i) => {
+          const presigned = presignedList[i];
+          if (!presigned.presignedUrl) {
+            return Promise.reject(
+              new Error(presigned.failureReason ?? 'presigned URL 생성 실패'),
+            );
+          }
+          return uploadToStorage(
+            presigned.presignedUrl,
+            file,
+            presigned.requiredHeaders,
+          );
+        }),
       );
 
       const uploaded: PromotionImageUploadResult['uploaded'] = [];

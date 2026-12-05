@@ -22,6 +22,7 @@ const makeFile = (name: string) => new File([''], name, { type: 'image/jpeg' });
 const success = (name: string) => ({
   presignedUrl: `https://r2.example/put/${name}`,
   finalUrl: `https://cdn.example/${name}`,
+  requiredHeaders: { 'Content-Type': 'image/jpeg' },
   success: true,
   failureReason: null,
 });
@@ -87,6 +88,7 @@ describe('useUploadFeed', () => {
     expect(mockedUploadToStorage).toHaveBeenCalledWith(
       'https://r2.example/put/a.jpg',
       files[0],
+      { 'Content-Type': 'image/jpeg' },
     );
   });
 
