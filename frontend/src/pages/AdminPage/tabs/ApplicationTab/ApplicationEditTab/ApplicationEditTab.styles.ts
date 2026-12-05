@@ -178,6 +178,7 @@ export const AiLoadingText = styled.p`
 `;
 
 export const AiDraftActions = styled.div`
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -192,13 +193,13 @@ export const AiDraftRemaining = styled.span`
 export const AiDraftButton = styled.button`
   display: inline-flex;
   align-items: center;
-  height: 33px;
-  padding: 0 12px;
+  height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--Main-Primary-900, ${colors.primary[900]});
   border-radius: 6px;
   background-color: ${colors.base.white};
   color: var(--Main-Primary-900, ${colors.primary[900]});
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;

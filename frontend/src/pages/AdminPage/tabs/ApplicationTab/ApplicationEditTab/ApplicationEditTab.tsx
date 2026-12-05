@@ -17,6 +17,7 @@ import {
 import { ADMIN_EVENT } from '@/constants/eventName';
 import INITIAL_FORM_DATA from '@/constants/initialFormData';
 import { queryKeys } from '@/constants/queryKeys';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { ApiError, HttpError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import {
@@ -40,9 +41,12 @@ import {
 import * as Styled from './ApplicationEditTab.styles';
 import { QuestionDivider } from './ApplicationEditTab.styles';
 import ApplicationEditTabMobile from './ApplicationEditTabMobile';
+import AiDraftCoachmark from './components/AiDraftCoachmark/AiDraftCoachmark';
 import { useQuestionEditor } from './hooks/useQuestionEditor';
 import { getSaveFailureType } from './utils/getSaveFailureType';
 import { hasUserInput } from './utils/hasUserInput';
+
+const AI_DRAFT_COACHMARK_ID = 'ai-draft-coachmark';
 
 const ApplicationEditTab = () => {
   const { applicationFormId: formId } = useParams<{
@@ -141,6 +145,34 @@ const ApplicationEditor = ({
     isDraftButtonViewTracked.current = true;
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED);
   }, [isDraftButtonVisible, trackEvent]);
+
+  // 한 번 본 코치마크는 다시 띄우지 않으므로 마운트 때 저장값만 읽는다
+  const [isCoachmarkSeen, setIsCoachmarkSeen] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN) === 'true',
+  );
+  // 한도를 다 쓴 상태에서는 버튼이 비활성이라 안내가 의미 없고, 봤다고 기록하면 다음 달에도 못 본다.
+  // 남은 횟수를 받기 전에 띄우면 한도를 다 쓴 계정에서 잠깐 떴다 사라지므로 조회가 끝난 뒤에만 띄운다
+  const isCoachmarkVisible =
+    isDraftButtonVisible &&
+    typeof remaining === 'number' &&
+    remaining > 0 &&
+    !isCoachmarkSeen;
+  const isCoachmarkViewTracked = useRef(false);
+  useEffect(() => {
+    if (!isCoachmarkVisible || isCoachmarkViewTracked.current) return;
+    isCoachmarkViewTracked.current = true;
+    trackEvent(ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED);
+  }, [isCoachmarkVisible, trackEvent]);
+
+  const markCoachmarkSeen = () => {
+    localStorage.setItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN, 'true');
+    setIsCoachmarkSeen(true);
+  };
+
+  const handleCoachmarkDismiss = () => {
+    trackEvent(ADMIN_EVENT.AI_DRAFT_COACHMARK_DISMISSED);
+    markCoachmarkSeen();
+  };
 
   // 저장 실패가 얼마나 자주, 어떤 원인으로 일어나는지 보려고 남긴다
   const trackSaveFailed = (err: Error, isEdit: boolean) => {
@@ -244,6 +276,8 @@ const ApplicationEditor = ({
   });
 
   const handleGenerateDraft = () => {
+    // 보이는지가 아니라 본 적 있는지로 판단한다. 남은 횟수를 받기 전에 눌러도 생성 응답의 남은 횟수로 나중에 뜨지 않게 하려는 것이다
+    if (!isCoachmarkSeen) markCoachmarkSeen();
     const hasWrittenContent = hasUserInput(formData);
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_CLICKED, {
       has_user_input: hasWrittenContent,
@@ -363,9 +397,18 @@ const ApplicationEditor = ({
                     ? '이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'
                     : undefined
                 }
+                aria-describedby={
+                  isCoachmarkVisible ? AI_DRAFT_COACHMARK_ID : undefined
+                }
               >
                 ✨ AI로 초안 생성
               </Styled.AiDraftButton>
+              {isCoachmarkVisible && (
+                <AiDraftCoachmark
+                  id={AI_DRAFT_COACHMARK_ID}
+                  onDismiss={handleCoachmarkDismiss}
+                />
+              )}
             </Styled.AiDraftActions>
           )}
         </Styled.HeaderContainer>
