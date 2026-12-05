@@ -103,22 +103,3 @@ export const getPromotionImageUploadUrls = async (
     '홍보 이미지 업로드 URL 생성에 실패했습니다.',
   );
 };
-
-/**
- * R2로 직접 나가는 요청이라 secureFetch를 쓰지 않는다. Authorization이 붙으면 서명 검증에 걸린다.
- * requiredHeaders는 서명에 포함된 값이라 빠짐없이 그대로 보낸다.
- */
-export const uploadPromotionImageToStorage = async (
-  presigned: PromotionPresignedData,
-  file: File,
-) => {
-  if (!presigned.presignedUrl) {
-    throw new Error(presigned.failureReason ?? 'presigned URL 생성 실패');
-  }
-  const response = await fetch(presigned.presignedUrl, {
-    method: 'PUT',
-    body: file,
-    headers: presigned.requiredHeaders,
-  });
-  await handleResponse(response, `스토리지 업로드 실패 : ${response.status}`);
-};
