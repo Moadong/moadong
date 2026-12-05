@@ -13,6 +13,12 @@ API는 `src/apis/utils/apiHelpers.ts`의 헬퍼 함수를 사용하는 일관된
 - 도메인별 API 함수는 이 디렉토리에 둔다 (club, auth, application, applicants). 페이지나 컴포넌트 안에 직접 분산시키지 않는다.
 - 쿼리 키는 `src/constants/queryKeys.ts`에 중앙 관리.
 
+## 이미지 업로드 (presigned PUT)
+
+- R2 PUT은 `image.ts`의 `uploadToStorage(presignedUrl, file, requiredHeaders)` 하나만 쓴다. 커버·로고·활동사진·홍보·피드백·프로필이 모두 이 함수를 거친다
+- `requiredHeaders`는 서버가 서명에 넣은 헤더라 응답 값을 그대로 넘긴다. `Content-Type`을 `file.type`으로 다시 만들면 presign 때 보낸 값과 어긋날 때 R2가 403 `SignatureDoesNotMatch`로 거절한다(#2097). 서버가 서명 헤더를 더 붙여도 프론트 코드는 바꿀 필요가 없다. 다만 새 헤더 이름은 R2 버킷 CORS `AllowedHeaders`에 있어야 preflight를 통과하고, `Content-Length`처럼 fetch가 금지한 헤더는 브라우저가 무시하고 직접 붙인다
+- R2로 바로 나가는 요청이라 `secureFetch`를 쓰지 않는다. Authorization이 붙으면 서명 검증에 걸린다
+
 ## 인증 플로우
 
 - JWT는 localStorage에 저장 (`accessToken` 키, `src/constants/storageKeys.ts`에서 관리)
