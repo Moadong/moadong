@@ -298,7 +298,7 @@ export const ADMIN_EVENT = {
     'Recruitment Period Change Button Clicked',
   /** 모집 기간 변경 완료 */
   RECRUITMENT_PERIOD_CHANGED: 'Recruitment Period Changed',
-  /** 모집 기간 저장 성공. 관리자 모집 정보 탭·동아리 상세 모집 기간 변경 모달 공통 (club_id, saved_by: admin | operator) */
+  /** 모집 기간 저장 성공. useUpdateClubDescription 성공 시 전송해 관리자 모집 정보 탭·동아리 상세 모집 기간 변경 모달을 함께 센다 (club_id, saved_by: admin | operator) */
   RECRUITMENT_PERIOD_SAVED: 'Recruitment Period Saved',
 } as const;
 
@@ -306,7 +306,7 @@ export const ADMIN_EVENT = {
 export const RECRUITMENT_SAVED_BY = {
   /** 동아리 관리자(CLUB_ADMIN)가 관리자 페이지·동아리 상세에서 저장 */
   ADMIN: 'admin',
-  /** 운영자(DEVELOPER)가 백엔드 운영 페이지에서 저장. 그 페이지는 아직 이벤트를 보내지 않는다 */
+  /** 운영자(DEVELOPER)가 백엔드 운영 페이지에서 저장. TODO: 운영 페이지(static/dev/edit.html) 계측 후 전송 */
   OPERATOR: 'operator',
 } as const;
 
