@@ -8,7 +8,7 @@ import {
   FAR_FUTURE_YEAR,
   RECRUIT_PERIOD_CHANGE_DAYS_MAX,
 } from '@/constants/adminFieldLimits';
-import { ADMIN_EVENT, RECRUITMENT_SAVED_BY } from '@/constants/eventName';
+import { ADMIN_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useUpdateClubDescription } from '@/hooks/Queries/useClub';
 import { ClubDetail } from '@/types/club';
@@ -166,10 +166,6 @@ const RecruitmentPeriodModal = ({
             action_type: actionType,
             days,
             previous_status: clubDetail.recruitmentStatus,
-          });
-          trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_SAVED, {
-            club_id: clubDetail.id,
-            saved_by: RECRUITMENT_SAVED_BY.ADMIN,
           });
           handleClose();
           onSuccess();

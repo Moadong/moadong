@@ -4,7 +4,6 @@ import { ClubDetail } from '@/types/club';
 import RecruitmentPeriodModal from './RecruitmentPeriodModal';
 
 const mockMutate = jest.fn();
-const mockTrackEvent = jest.fn();
 
 jest.mock('@/hooks/Queries/useClub', () => ({
   useUpdateClubDescription: () => ({ mutate: mockMutate, isPending: false }),
@@ -12,7 +11,7 @@ jest.mock('@/hooks/Queries/useClub', () => ({
 
 jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => ({
   __esModule: true,
-  default: () => mockTrackEvent,
+  default: () => jest.fn(),
 }));
 
 // 2026-10-05 12:00 KST
@@ -46,7 +45,6 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.setSystemTime(NOW);
   mockMutate.mockReset();
-  mockTrackEvent.mockReset();
   // Modal의 스크롤 잠금이 닫힐 때 부르는데 jsdom에 구현이 없다
   window.scrollTo = jest.fn();
   const modalRoot = document.createElement('div');
@@ -56,7 +54,6 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
-  jest.restoreAllMocks();
 });
 
 describe('RecruitmentPeriodModal', () => {
@@ -105,39 +102,6 @@ describe('RecruitmentPeriodModal', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('저장에 성공하면 동아리 관리자가 저장했다고 club_id와 함께 보낸다', () => {
-    mockMutate.mockImplementation((_data, { onSuccess }) => onSuccess());
-    renderModal({});
-
-    fireEvent.change(screen.getByLabelText('기간 연장 일수'), {
-      target: { value: '3' },
-    });
-    fireEvent.click(confirmButton());
-
-    const savedCalls = mockTrackEvent.mock.calls.filter(
-      ([eventName]) => eventName === 'Recruitment Period Saved',
-    );
-    expect(savedCalls).toEqual([
-      ['Recruitment Period Saved', { club_id: 'club-1', saved_by: 'admin' }],
-    ]);
-  });
-
-  it('저장에 실패하면 저장 성공 이벤트를 보내지 않는다', () => {
-    jest.spyOn(window, 'alert').mockImplementation(() => {});
-    mockMutate.mockImplementation((_data, { onError }) => onError());
-    renderModal({});
-
-    fireEvent.change(screen.getByLabelText('기간 연장 일수'), {
-      target: { value: '3' },
-    });
-    fireEvent.click(confirmButton());
-
-    expect(mockTrackEvent).not.toHaveBeenCalledWith(
-      'Recruitment Period Saved',
-      expect.anything(),
-    );
   });
 
   it('저장에 실패하면 알린다', () => {
