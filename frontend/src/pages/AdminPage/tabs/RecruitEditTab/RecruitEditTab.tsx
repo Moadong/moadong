@@ -9,7 +9,11 @@ import {
   FAR_FUTURE_YEAR,
   RECRUIT_TARGET_MAX,
 } from '@/constants/adminFieldLimits';
-import { ADMIN_EVENT, PAGE_VIEW } from '@/constants/eventName';
+import {
+  ADMIN_EVENT,
+  PAGE_VIEW,
+  RECRUITMENT_SAVED_BY,
+} from '@/constants/eventName';
 import { requestFeedbackPrompt } from '@/feedbackPrompt/feedbackPromptController';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
@@ -155,6 +159,10 @@ const RecruitEditTab = () => {
 
     updateClubDescription(updatedData, {
       onSuccess: () => {
+        trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_SAVED, {
+          club_id: clubDetail.id,
+          saved_by: RECRUITMENT_SAVED_BY.ADMIN,
+        });
         setToastMessage('모집 정보가 수정됐어요.');
         setIsToastOpen(true);
         setInitialValues({
