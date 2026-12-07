@@ -68,7 +68,7 @@ src/main/java/moadong/
 - **에러 처리**: `GlobalExceptionHandler` + 약 99개의 사전 정의된 `ErrorCode` enum
 - **응답 래퍼**: statuscode, message, data를 포함하는 `Response<T>` record
 - **보안**: `JwtAuthenticationFilter`를 통한 JWT 인증, 민감 데이터용 AES 암호화 (`AESCipher`)
-- **비동기**: 이벤트 기반 요약을 위한 RabbitMQ, 캐싱/pub-sub을 위한 Redis
+- **비동기**: 캐싱/pub-sub을 위한 Redis
 
 ### 테스트 컨벤션
 
@@ -80,7 +80,6 @@ src/main/java/moadong/
 
 - MongoDB Atlas (주 데이터베이스)
 - Redis (캐싱, 세션)
-- RabbitMQ (비동기 메시징)
 - CloudFlare R2 / AWS S3 (파일 저장소)
 - Firebase (FCM 푸시 알림)
 - Notion API (캘린더 OAuth)
