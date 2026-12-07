@@ -24,4 +24,6 @@ export const STORAGE_KEYS = {
   ADMIN_CLUB_ID: 'adminClubId',
   /** 디자인 피드백 툴바. `?design=1`로 켜고 `?design=0`으로 끈다 */
   DESIGN_FEEDBACK: 'designFeedback',
+  /** AI 지원서 초안 코치마크를 이미 봤는지. 확인하거나 버튼을 누르면 다시 보이지 않는다 */
+  AI_DRAFT_COACHMARK_SEEN: 'aiDraftCoachmarkSeen',
 } as const;

@@ -265,6 +265,10 @@ export const ADMIN_EVENT = {
   // 지원서 관리
   /** AI 지원서 초안 버튼 노출 */
   AI_DRAFT_BUTTON_VIEWED: 'AI Draft Button Viewed',
+  /** AI 지원서 초안 코치마크 노출 */
+  AI_DRAFT_COACHMARK_VIEWED: 'AI Draft Coachmark Viewed',
+  /** AI 지원서 초안 코치마크 확인 클릭 */
+  AI_DRAFT_COACHMARK_DISMISSED: 'AI Draft Coachmark Dismissed',
   /** AI 지원서 초안 생성 버튼 클릭 */
   AI_DRAFT_BUTTON_CLICKED: 'AI Draft Button Clicked',
   /** AI 지원서 초안 덮어쓰기 취소 */

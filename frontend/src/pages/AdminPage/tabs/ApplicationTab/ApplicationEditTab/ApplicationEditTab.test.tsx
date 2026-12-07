@@ -4,9 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
-import { updateApplication } from '@/apis/application';
+import {
+  generateApplicationDraft,
+  updateApplication,
+} from '@/apis/application';
 import { NAME_QUESTION_ID } from '@/constants/applicationForm';
 import { ADMIN_EVENT } from '@/constants/eventName';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { NetworkError } from '@/errors';
 import {
   useAiDraftQuota,
@@ -81,14 +85,15 @@ const mockApplication = (
   } as unknown as ReturnType<typeof useGetApplication>);
 };
 
-const renderEditTab = () => {
+const renderEditTab = (path = `/edit/${FORM_ID}`) => {
   const queryClient = new QueryClient();
   // rerender에 같은 엘리먼트를 넘기면 React가 다시 그리지 않으므로 매번 새로 만든다
   const ui = () => (
     <ThemeProvider theme={theme}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[`/edit/${FORM_ID}`]}>
+        <MemoryRouter initialEntries={[path]}>
           <Routes>
+            <Route path='/new' element={<ApplicationEditTab />} />
             <Route
               path='/edit/:applicationFormId'
               element={<ApplicationEditTab />}
@@ -107,6 +112,9 @@ const isBefore = (a: HTMLElement, b: HTMLElement) =>
 
 describe('ApplicationEditTab', () => {
   beforeEach(() => {
+    localStorage.clear();
+    mockTrackEvent.mockClear();
+    jest.mocked(generateApplicationDraft).mockClear();
     useAdminClubStore.setState({ clubId: 'club-id' });
     jest.mocked(useAiDraftQuota).mockReturnValue({
       data: undefined,
@@ -223,5 +231,182 @@ describe('ApplicationEditTab', () => {
         }),
       ),
     );
+  });
+
+  describe('AI 초안 코치마크', () => {
+    const renderNewForm = () => {
+      mockApplication({ data: undefined });
+      return renderEditTab('/new');
+    };
+    const mockRemaining = (remaining: number) =>
+      jest.mocked(useAiDraftQuota).mockReturnValue({
+        data: { remaining },
+      } as unknown as ReturnType<typeof useAiDraftQuota>);
+
+    beforeEach(() => mockRemaining(3));
+
+    it('아직 보지 않았으면 코치마크를 보여 주고 노출 이벤트를 남긴다', () => {
+      renderNewForm();
+
+      expect(
+        screen.getByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).toBeInTheDocument();
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED,
+      );
+    });
+
+    it('확인을 누르면 닫고 본 기록과 이벤트를 남긴다', async () => {
+      renderNewForm();
+
+      await userEvent.click(screen.getByRole('button', { name: '확인' }));
+
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+      expect(localStorage.getItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN)).toBe(
+        'true',
+      );
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_COACHMARK_DISMISSED,
+      );
+    });
+
+    it('이미 본 기록이 있으면 보여 주지 않는다', () => {
+      localStorage.setItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN, 'true');
+      renderNewForm();
+
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED,
+      );
+    });
+
+    it('AI 버튼을 누르면 코치마크를 닫고 본 기록을 남긴다', async () => {
+      renderNewForm();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /AI로 초안 생성/ }),
+      );
+
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+      expect(localStorage.getItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN)).toBe(
+        'true',
+      );
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_COACHMARK_DISMISSED,
+      );
+      expect(generateApplicationDraft).toHaveBeenCalled();
+    });
+
+    it('AI 버튼의 설명으로 코치마크 본문을 읽어 준다', () => {
+      renderNewForm();
+
+      expect(
+        screen.getByRole('button', { name: /AI로 초안 생성/ }),
+      ).toHaveAccessibleDescription(
+        '등록한 동아리 정보로 지원서 질문을 채워 줘요. 매달 3회까지 쓸 수 있어요.',
+      );
+    });
+
+    it('본 기록 저장이 실패해도 코치마크를 닫고 AI 생성을 이어 간다', async () => {
+      const setItem = jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(() => {
+          throw new DOMException('full', 'QuotaExceededError');
+        });
+      // 실패해도 다음 테스트의 저장소가 막히지 않게 반드시 되돌린다
+      try {
+        renderNewForm();
+
+        await userEvent.click(
+          screen.getByRole('button', { name: /AI로 초안 생성/ }),
+        );
+
+        expect(
+          screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+        ).not.toBeInTheDocument();
+        expect(generateApplicationDraft).toHaveBeenCalled();
+      } finally {
+        setItem.mockRestore();
+      }
+    });
+
+    it('남은 횟수를 받기 전에 AI 버튼을 눌렀으면 생성 응답으로 남은 횟수가 와도 띄우지 않는다', async () => {
+      jest.mocked(useAiDraftQuota).mockReturnValue({
+        data: undefined,
+      } as unknown as ReturnType<typeof useAiDraftQuota>);
+      jest.mocked(generateApplicationDraft).mockResolvedValue({
+        title: 'AI 지원서',
+        description: '',
+        questions: [],
+        aiGenerated: true,
+        remaining: 2,
+      });
+      renderNewForm();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /AI로 초안 생성/ }),
+      );
+
+      await waitFor(() =>
+        expect(screen.getByText('이번 달 2회 남음')).toBeInTheDocument(),
+      );
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED,
+      );
+    });
+
+    it('기존 지원서를 고칠 때는 보여 주지 않는다', () => {
+      mockApplication({ data: savedForm() });
+      renderEditTab();
+
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('외부지원서로 바꾸면 숨긴다', async () => {
+      renderNewForm();
+
+      await userEvent.click(screen.getByRole('button', { name: '외부지원서' }));
+
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('한도를 다 썼으면 보여 주지 않고 본 기록도 남기지 않는다', () => {
+      mockRemaining(0);
+      renderNewForm();
+
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+      expect(
+        localStorage.getItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN),
+      ).toBeNull();
+    });
+
+    it('남은 횟수를 받기 전에는 보여 주지 않고 노출 이벤트도 남기지 않는다', () => {
+      jest.mocked(useAiDraftQuota).mockReturnValue({
+        data: undefined,
+      } as unknown as ReturnType<typeof useAiDraftQuota>);
+      renderNewForm();
+
+      expect(
+        screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+      ).not.toBeInTheDocument();
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED,
+      );
+    });
   });
 });
