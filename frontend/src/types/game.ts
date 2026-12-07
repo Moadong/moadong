@@ -1,3 +1,14 @@
+export interface RunnerLeaderboardEntry {
+  rank: number;
+  nickname: string;
+  score: number;
+}
+
+export interface RunnerScoreRequest {
+  nickname: string;
+  score: number;
+}
+
 export interface GameRankingEntry {
   rank: number;
   clubName: string;

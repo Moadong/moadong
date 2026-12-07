@@ -150,6 +150,14 @@ export const USER_EVENT = {
   /** 홍보 상세 이미지 더보기 클릭 */
   PROMOTION_IMAGE_MORE_CLICKED: 'Promotion Image More Clicked',
 
+  // 모아동 런너
+  /** 런너 게임 시작 (idle·gameover 상태에서 첫 점프) */
+  RUNNER_GAME_STARTED: 'Runner Game Started',
+  /** 런너 게임 오버 (장애물 충돌) */
+  RUNNER_GAME_OVER: 'Runner Game Over',
+  /** 런너 점수 저장 성공 */
+  RUNNER_SCORE_SAVED: 'Runner Score Saved',
+
   // 퀴즈 (festival로 행사 구분. 평화축제는 2026-10 행사 종료 후 제거 대상)
   /** 퀴즈 시작 */
   QUIZ_STARTED: 'Quiz Started',
@@ -368,6 +376,8 @@ export const PAGE_VIEW = {
   PROMOTION_DETAIL_PAGE: 'promotion_detail',
   /** 게임 */
   GAME_PAGE: 'game',
+  /** 모아동 런너 */
+  RUNNER_GAME_PAGE: 'runner_game',
   /** 평화축제 퀴즈 소개 */
   PEACE_INTRO_PAGE: 'peace_intro',
   /** 평화축제 퀴즈 문항 */
