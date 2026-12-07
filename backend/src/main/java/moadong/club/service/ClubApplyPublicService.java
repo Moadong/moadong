@@ -15,7 +15,6 @@ import moadong.club.payload.response.ClubActiveFormsResponse;
 import moadong.club.payload.response.ClubApplicationFormResponse;
 import moadong.club.repository.ClubApplicantsRepository;
 import moadong.club.repository.ClubApplicationFormsRepository;
-import moadong.club.summary.ApplicantIdMessagePublisher;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.global.payload.Response;
@@ -35,7 +34,6 @@ public class ClubApplyPublicService {
     private final ClubApplicationFormsRepository clubApplicationFormsRepository;
     private final ClubApplicantsRepository clubApplicantsRepository;
     private final AESCipher cipher;
-    private final ApplicantIdMessagePublisher applicantIdMessagePublisher;
 
     public ClubActiveFormsResponse getActiveApplicationForms(String clubId) {
         List<ClubActiveFormSlim> forms = clubApplicationFormsRepository.findClubActiveFormsByClubId(clubId);
@@ -91,8 +89,6 @@ public class ClubApplyPublicService {
         ClubApplicant applicant = ClubApplicant.builder().formId(applicationFormId).answers(answers).build();
 
         clubApplicantsRepository.save(applicant);
-
-        applicantIdMessagePublisher.addApplicantIdToQueue(applicationFormId, applicant.getId());
     }
 
     private void validateAnswers(List<ClubApplyRequest.Answer> answers, ClubApplicationForm clubApplicationForm) {
