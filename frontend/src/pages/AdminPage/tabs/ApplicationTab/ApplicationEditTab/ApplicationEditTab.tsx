@@ -46,7 +46,7 @@ import { useQuestionEditor } from './hooks/useQuestionEditor';
 import { getSaveFailureType } from './utils/getSaveFailureType';
 import { hasUserInput } from './utils/hasUserInput';
 
-const AI_DRAFT_COACHMARK_ID = 'ai-draft-coachmark';
+const AI_DRAFT_COACHMARK_DESCRIPTION_ID = 'ai-draft-coachmark-description';
 
 const ApplicationEditTab = () => {
   const { applicationFormId: formId } = useParams<{
@@ -165,8 +165,13 @@ const ApplicationEditor = ({
   }, [isCoachmarkVisible, trackEvent]);
 
   const markCoachmarkSeen = () => {
-    localStorage.setItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN, 'true');
     setIsCoachmarkSeen(true);
+    // 저장소가 가득 차 쓰기가 실패해도 닫기와 AI 생성은 이어져야 한다. 다음 방문에 한 번 더 뜨는 것뿐이다
+    try {
+      localStorage.setItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN, 'true');
+    } catch {
+      // 본 기록을 못 남겨도 기능에는 지장이 없다
+    }
   };
 
   const handleCoachmarkDismiss = () => {
@@ -398,14 +403,16 @@ const ApplicationEditor = ({
                     : undefined
                 }
                 aria-describedby={
-                  isCoachmarkVisible ? AI_DRAFT_COACHMARK_ID : undefined
+                  isCoachmarkVisible
+                    ? AI_DRAFT_COACHMARK_DESCRIPTION_ID
+                    : undefined
                 }
               >
                 ✨ AI로 초안 생성
               </Styled.AiDraftButton>
               {isCoachmarkVisible && (
                 <AiDraftCoachmark
-                  id={AI_DRAFT_COACHMARK_ID}
+                  descriptionId={AI_DRAFT_COACHMARK_DESCRIPTION_ID}
                   onDismiss={handleCoachmarkDismiss}
                 />
               )}

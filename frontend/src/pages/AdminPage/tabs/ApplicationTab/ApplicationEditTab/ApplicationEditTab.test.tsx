@@ -302,6 +302,39 @@ describe('ApplicationEditTab', () => {
       expect(generateApplicationDraft).toHaveBeenCalled();
     });
 
+    it('AI 버튼의 설명으로 코치마크 본문을 읽어 준다', () => {
+      renderNewForm();
+
+      expect(
+        screen.getByRole('button', { name: /AI로 초안 생성/ }),
+      ).toHaveAccessibleDescription(
+        '등록한 동아리 정보로 지원서 질문을 채워 줘요. 매달 3회까지 쓸 수 있어요.',
+      );
+    });
+
+    it('본 기록 저장이 실패해도 코치마크를 닫고 AI 생성을 이어 간다', async () => {
+      const setItem = jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(() => {
+          throw new DOMException('full', 'QuotaExceededError');
+        });
+      // 실패해도 다음 테스트의 저장소가 막히지 않게 반드시 되돌린다
+      try {
+        renderNewForm();
+
+        await userEvent.click(
+          screen.getByRole('button', { name: /AI로 초안 생성/ }),
+        );
+
+        expect(
+          screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
+        ).not.toBeInTheDocument();
+        expect(generateApplicationDraft).toHaveBeenCalled();
+      } finally {
+        setItem.mockRestore();
+      }
+    });
+
     it('남은 횟수를 받기 전에 AI 버튼을 눌렀으면 생성 응답으로 남은 횟수가 와도 띄우지 않는다', async () => {
       jest.mocked(useAiDraftQuota).mockReturnValue({
         data: undefined,

@@ -16,7 +16,8 @@ export const Coachmark = styled.div`
   border-radius: 10px;
   background-color: ${colors.gray[900]};
   color: ${colors.base.white};
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 4px 12px
+    color-mix(in srgb, ${colors.base.black} 16%, transparent);
 
   /* 버튼을 가리키는 화살표 */
   &::before {
