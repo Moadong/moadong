@@ -34,9 +34,9 @@
   데이터 손실이 날 수 있으면 지적해요.
 - 목록·검색 API의 무제한 조회, N+1 조회, 요청마다 반복되는 원격 호출처럼 운영에서 확장성 문제를 만드는 변경을 지적해요.
 
-## 외부 연동 (`fcm/adapter`, `calendar/google`·`calendar/notion`, `analytics`, `media`, `anthropic`·`gemma` 등)
+## 외부 연동 (`fcm/adapter`, `calendar/google`·`calendar/notion`, `analytics`, `media`, `anthropic` 등)
 
-- HTTP, S3/R2, Firebase, RabbitMQ 같은 외부 연동은 timeout·실패 처리, 상태 코드 검증,
+- HTTP, S3/R2, Firebase 같은 외부 연동은 timeout·실패 처리, 상태 코드 검증,
   재시도 때 부작용이 중복되는지, 민감 정보가 노출되는지 봐요.
 - DB 트랜잭션 안에서 되돌릴 수 없는 외부 부작용을 일으키는데 보상이나 실패 처리 전략이 없으면 지적해요.
 - 액세스 토큰, refresh token, API 키, 사용자 식별자, 원본 파일 URL을 로그·응답에 불필요하게 남기면 지적해요.
@@ -52,7 +52,7 @@
 
 - 의존성 추가·업데이트가 Spring Boot 3.3, Java 17과 호환되는지, snapshot/milestone 저장소나
   취약한 의존성 범위를 들여오지 않는지 봐요.
-- 테스트 태스크(`unitTest`, `integrationTest`, `test`)의 태그 구분과 RabbitMQ 리스너 비활성화 설정을 깨면 지적해요.
+- 테스트 태스크(`unitTest`, `integrationTest`, `test`)의 태그 구분을 깨면 지적해요.
 
 ## 테스트 (`backend/src/test/**`)
 
