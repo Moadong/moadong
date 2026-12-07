@@ -114,6 +114,7 @@ describe('ApplicationEditTab', () => {
   beforeEach(() => {
     localStorage.clear();
     mockTrackEvent.mockClear();
+    jest.mocked(generateApplicationDraft).mockClear();
     useAdminClubStore.setState({ clubId: 'club-id' });
     jest.mocked(useAiDraftQuota).mockReturnValue({
       data: undefined,
