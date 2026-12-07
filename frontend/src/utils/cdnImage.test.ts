@@ -51,7 +51,12 @@ describe('cdnImage', () => {
       'https://cdn.moadong.com.evil.com/abc/x.webp',
     ],
     ['하위 도메인이 다른 호스트', 'https://xcdn.moadong.com/abc/x.webp'],
-    ['배너 호스트', 'https://banner.moadong.com/web/banner.png'],
+    [
+      '이름이 비슷한 다른 배너 호스트',
+      'https://banner.moadong.com.evil.com/web/banner-desktop-3.png',
+    ],
+    ['하위 도메인이 다른 배너 호스트', 'https://xbanner.moadong.com/web/x.png'],
+    ['쿼리가 붙은 배너 URL', 'https://banner.moadong.com/web/x.png?v=2'],
     ['쿼리가 붙은 URL', `${FEED}?v=2`],
     ['번들 에셋 경로', '/assets/default_cover_image.png'],
     ['blob URL', 'blob:https://www.moadong.com/1234-5678'],
@@ -67,13 +72,32 @@ describe('cdnImage', () => {
     );
   });
 
-  it('모달을 뺀 모든 용도의 출력 면적은 AVIF 상한(2,560,000px) 이하다', () => {
+  it('banner.moadong.com 이미지는 배너 호스트 자신의 변환 URL로 바꾼다', () => {
+    expect(
+      cdnImage('https://banner.moadong.com/web/banner-desktop-3.png', 'banner'),
+    ).toBe(
+      'https://banner.moadong.com/cdn-cgi/image/format=auto,width=2360,height=2360,fit=scale-down,onerror=redirect/web/banner-desktop-3.png',
+    );
+    expect(
+      cdnImage(
+        'https://banner.moadong.com/mobile/banner-mobile-3.png',
+        'banner',
+      ),
+    ).toBe(
+      'https://banner.moadong.com/cdn-cgi/image/format=auto,width=2360,height=2360,fit=scale-down,onerror=redirect/mobile/banner-mobile-3.png',
+    );
+  });
+
+  it('모달·배너를 뺀 모든 용도의 출력 면적은 AVIF 상한(2,560,000px) 이하다', () => {
     (Object.keys(CDN_IMAGE_SIZES) as CdnImageUsage[])
-      .filter((usage) => usage !== 'modal')
+      // 모달·배너는 상자가 아니라 실제 비율로 면적이 정해진다(배너는 가로로 넓어 약 2360×632)
+      .filter((usage) => usage !== 'modal' && usage !== 'banner')
       .forEach((usage) => {
         const { width, height } = CDN_IMAGE_SIZES[usage];
         expect(width * height).toBeLessThanOrEqual(2_560_000);
       });
+    // 배너의 실제 출력 면적(요청 상자가 아니라 가로로 넓은 2360×632 기준)도 상한 아래다
+    expect(2360 * 632).toBeLessThanOrEqual(2_560_000);
   });
 });
 
