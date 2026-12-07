@@ -54,7 +54,6 @@ src/main/java/moadong/
 ├── calendar/notion/# 캘린더용 Notion OAuth 연동
 ├── fcm/            # Firebase 푸시 알림 (port/adapter 패턴 사용)
 ├── media/          # CloudFlare R2 파일 업로드, 이미지 리사이징
-├── gemma/          # AI 연동 (Google Gemma)
 ├── sse/            # 실시간 업데이트용 Server-Sent Events
 ├── log/club/       # Javers를 활용한 감사 로깅
 └── global/         # 공통 관심사: 설정, 보안, 예외, 유틸리티
@@ -83,4 +82,3 @@ src/main/java/moadong/
 - CloudFlare R2 / AWS S3 (파일 저장소)
 - Firebase (FCM 푸시 알림)
 - Notion API (캘린더 OAuth)
-- Google Gemma (AI 기능)
