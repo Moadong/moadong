@@ -12,11 +12,11 @@ interface RunnerLeaderboardProps {
   currentNickname: string;
 }
 
-function getTimeUntilMidnight(): string {
-  const now = new Date();
-  const midnight = new Date();
-  midnight.setHours(24, 0, 0, 0);
-  const diff = midnight.getTime() - now.getTime();
+function getTimeUntilMidnightKSTKST(): string {
+  const KST_OFFSET = 9 * 60 * 60 * 1000;
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const nowKST = Date.now() + KST_OFFSET;
+  const diff = MS_PER_DAY - (nowKST % MS_PER_DAY);
   const h = Math.floor(diff / (1000 * 60 * 60));
   const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
   const s = Math.floor((diff % (1000 * 60)) / 1000);
@@ -29,10 +29,10 @@ const RunnerLeaderboard = ({
   hasError,
   currentNickname,
 }: RunnerLeaderboardProps) => {
-  const [countdown, setCountdown] = useState(getTimeUntilMidnight);
+  const [countdown, setCountdown] = useState(getTimeUntilMidnightKST);
 
   useEffect(() => {
-    const id = setInterval(() => setCountdown(getTimeUntilMidnight()), 1000);
+    const id = setInterval(() => setCountdown(getTimeUntilMidnightKST()), 1000);
     return () => clearInterval(id);
   }, []);
 
