@@ -18,7 +18,7 @@ interface RunnerChampionsProps {
 const PODIUM_ORDER = [1, 0, 2] as const;
 
 const RunnerChampions = ({ entries }: RunnerChampionsProps) => {
-  if (entries.length < 3) return null;
+  if (entries.length === 0) return null;
 
   const top3 = entries.slice(0, 3);
 
@@ -28,27 +28,29 @@ const RunnerChampions = ({ entries }: RunnerChampionsProps) => {
         <S.SectionTitle>Yesterday's Champions</S.SectionTitle>
       </S.SectionTitleRow>
       <S.Podium>
-        {PODIUM_ORDER.map((entryIdx) => {
-          const entry = top3[entryIdx];
-          const rank = entryIdx + 1;
-          return (
-            <S.PodiumItem key={rank} $rank={rank}>
-              <S.MedalEmoji $rank={rank}>{MEDAL_EMOJIS[entryIdx]}</S.MedalEmoji>
-              <S.NickName>{entry.nickname}</S.NickName>
-              <S.ScoreText $rank={rank}>{pad(entry.score)}m</S.ScoreText>
-              <S.CharWrap $rank={rank}>
-                <S.CharImg
-                  src={RANK_IMAGES[entryIdx]}
-                  alt={`${rank}등`}
-                  $rank={rank}
-                />
-              </S.CharWrap>
-              <S.PodiumBar $rank={rank}>
-                <S.PodiumRankNum $rank={rank}>{rank}</S.PodiumRankNum>
-              </S.PodiumBar>
-            </S.PodiumItem>
-          );
-        })}
+        {PODIUM_ORDER.filter((entryIdx) => top3[entryIdx] !== undefined).map(
+          (entryIdx) => {
+            const entry = top3[entryIdx];
+            const rank = entryIdx + 1;
+            return (
+              <S.PodiumItem key={rank} $rank={rank}>
+                <S.MedalEmoji $rank={rank}>{MEDAL_EMOJIS[entryIdx]}</S.MedalEmoji>
+                <S.NickName>{entry.nickname}</S.NickName>
+                <S.ScoreText $rank={rank}>{pad(entry.score)}m</S.ScoreText>
+                <S.CharWrap $rank={rank}>
+                  <S.CharImg
+                    src={RANK_IMAGES[entryIdx]}
+                    alt={`${rank}등`}
+                    $rank={rank}
+                  />
+                </S.CharWrap>
+                <S.PodiumBar $rank={rank}>
+                  <S.PodiumRankNum $rank={rank}>{rank}</S.PodiumRankNum>
+                </S.PodiumBar>
+              </S.PodiumItem>
+            );
+          },
+        )}
       </S.Podium>
     </S.Section>
   );

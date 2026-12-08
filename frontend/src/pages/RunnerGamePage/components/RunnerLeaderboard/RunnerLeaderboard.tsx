@@ -12,7 +12,7 @@ interface RunnerLeaderboardProps {
   currentNickname: string;
 }
 
-function getTimeUntilMidnightKSTKST(): string {
+function getTimeUntilMidnightKST(): string {
   const KST_OFFSET = 9 * 60 * 60 * 1000;
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
   const nowKST = Date.now() + KST_OFFSET;

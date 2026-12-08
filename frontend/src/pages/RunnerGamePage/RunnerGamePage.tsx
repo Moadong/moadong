@@ -127,7 +127,7 @@ const RunnerGamePage = () => {
         </S.NicknameCard>
 
         <S.RankingRow>
-          {yesterdayChampions.length >= 3 && (
+          {yesterdayChampions.length > 0 && (
             <RunnerChampions entries={yesterdayChampions} />
           )}
 
