@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @RestController
@@ -23,6 +24,8 @@ import java.util.List;
 @RequiredArgsConstructor
 @Tag(name = "Runner", description = "러너 게임 점수 및 리더보드 API")
 public class RunnerController {
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final RunnerService runnerService;
 
@@ -36,14 +39,14 @@ public class RunnerController {
     @GetMapping("/leaderboard")
     @Operation(summary = "오늘의 랭킹 목록 (상위 10명)")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getLeaderboard() {
-        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(), 10);
+        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(KST), 10);
         return Response.ok(leaderboard);
     }
 
     @GetMapping("/leaderboard/yesterday")
     @Operation(summary = "어제의 챔피언 목록 (상위 3명)")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getYesterdayLeaderboard() {
-        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now().minusDays(1), 3);
+        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(KST).minusDays(1), 3);
         return Response.ok(leaderboard);
     }
 }

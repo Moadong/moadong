@@ -6,41 +6,37 @@ import moadong.runner.payload.request.RunnerScoreSaveRequest;
 import moadong.runner.payload.response.RunnerLeaderboardEntry;
 import moadong.runner.repository.RunnerScoreRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
 public class RunnerService {
 
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final RunnerScoreRepository runnerScoreRepository;
+    private final MongoTemplate mongoTemplate;
 
     public void saveScore(RunnerScoreSaveRequest request) {
-        LocalDate today = LocalDate.now();
-        Optional<RunnerScore> existing = runnerScoreRepository.findByNicknameAndDate(request.nickname(), today);
-
-        if (existing.isPresent()) {
-            if (request.score() <= existing.get().getScore()) {
-                return;
-            }
-            RunnerScore updated = RunnerScore.builder()
-                    .id(existing.get().getId())
-                    .nickname(request.nickname())
-                    .score(request.score())
-                    .date(today)
-                    .build();
-            runnerScoreRepository.save(updated);
-        } else {
-            runnerScoreRepository.save(RunnerScore.builder()
-                    .nickname(request.nickname())
-                    .score(request.score())
-                    .date(today)
-                    .build());
-        }
+        LocalDate today = LocalDate.now(KST);
+        Query query = Query.query(
+                Criteria.where("nickname").is(request.nickname())
+                        .and("date").is(today)
+        );
+        Update update = new Update()
+                .setOnInsert("nickname", request.nickname())
+                .setOnInsert("date", today)
+                .max("score", request.score());
+        mongoTemplate.upsert(query, update, RunnerScore.class);
     }
 
     public List<RunnerLeaderboardEntry> getLeaderboard(LocalDate date, int limit) {
