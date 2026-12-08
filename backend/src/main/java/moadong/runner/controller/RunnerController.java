@@ -9,7 +9,11 @@ import moadong.runner.payload.request.RunnerScoreSaveRequest;
 import moadong.runner.payload.response.RunnerLeaderboardEntry;
 import moadong.runner.service.RunnerService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,7 +30,7 @@ public class RunnerController {
     @Operation(summary = "점수 저장", description = "같은 닉네임·날짜 조합에서 기존 점수보다 높을 때만 업데이트")
     public ResponseEntity<Response<Void>> saveScore(@Valid @RequestBody RunnerScoreSaveRequest request) {
         runnerService.saveScore(request);
-        return Response.ok(null);
+        return Response.ok("점수가 저장되었습니다.");
     }
 
     @GetMapping("/leaderboard")
