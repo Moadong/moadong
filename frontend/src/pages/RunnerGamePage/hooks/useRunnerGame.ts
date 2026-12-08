@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { USER_EVENT } from '@/constants/eventName';
+import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import {
   playDeathSound,
   playJumpSound,

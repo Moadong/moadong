@@ -200,7 +200,9 @@ export const NicknameChangeButton = styled.button`
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.gray[500]};

@@ -1,8 +1,8 @@
 import {
-  checkCollision,
   CHAR_H,
-  CHAR_X,
   CHAR_W,
+  CHAR_X,
+  checkCollision,
   GROUND_Y,
   makeInitialState,
   pad,

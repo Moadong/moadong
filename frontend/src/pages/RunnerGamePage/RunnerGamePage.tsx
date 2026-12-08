@@ -1,16 +1,16 @@
 import { useEffect, useRef } from 'react';
-import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
+import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
+import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import {
   usePostRunnerScore,
   useRunnerLeaderboard,
   useRunnerYesterdayChampions,
 } from '@/hooks/Queries/useRunnerLeaderboard';
-import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
-import { H, W, pad } from './runnerCanvas';
 import RunnerChampions from './components/RunnerChampions/RunnerChampions';
 import RunnerLeaderboard from './components/RunnerLeaderboard/RunnerLeaderboard';
 import { useRunnerGame } from './hooks/useRunnerGame';
+import { H, pad, W } from './runnerCanvas';
 import * as S from './RunnerGamePage.styles';
 
 const RunnerGamePage = () => {
@@ -117,9 +117,7 @@ const RunnerGamePage = () => {
             <S.NicknameDisplay>
               <S.NicknameLabel>🏃 {nickname}</S.NicknameLabel>
               {bestScore > 0 && (
-                <S.BestScoreText>
-                  {pad(bestScore)}m
-                </S.BestScoreText>
+                <S.BestScoreText>{pad(bestScore)}m</S.BestScoreText>
               )}
               <S.NicknameChangeButton onClick={startEditingNickname}>
                 변경
