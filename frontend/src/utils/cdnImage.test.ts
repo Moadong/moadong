@@ -96,8 +96,6 @@ describe('cdnImage', () => {
         const { width, height } = CDN_IMAGE_SIZES[usage];
         expect(width * height).toBeLessThanOrEqual(2_560_000);
       });
-    // 배너의 실제 출력 면적(요청 상자가 아니라 가로로 넓은 2360×632 기준)도 상한 아래다
-    expect(2360 * 632).toBeLessThanOrEqual(2_560_000);
   });
 });
 

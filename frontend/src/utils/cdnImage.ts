@@ -30,7 +30,6 @@ export const CDN_IMAGE_SIZES = {
   // 메인 배너(banner.moadong.com). 데스크톱 최대 1180 CSS px × DPR 2. 모바일 원본(1500px 이하)은
   // 2360보다 작아 크기는 그대로 두고 포맷만 바뀐다. 폰은 최대 약 430 CSS px × DPR 3 = 1290px이면 되므로
   // 한 용도로 데스크톱·모바일 웹·앱 웹뷰를 모두 맡는다.
-  // 배너는 가로로 넓어(예: 2360×632) 출력 면적이 AVIF 상한 아래다
   banner: { width: 2360, height: 2360, fit: 'scale-down' },
 } as const;
 
