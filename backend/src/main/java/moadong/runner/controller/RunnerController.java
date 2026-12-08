@@ -1,0 +1,45 @@
+package moadong.runner.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import moadong.global.payload.Response;
+import moadong.runner.payload.request.RunnerScoreSaveRequest;
+import moadong.runner.payload.response.RunnerLeaderboardEntry;
+import moadong.runner.service.RunnerService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/runner")
+@RequiredArgsConstructor
+@Tag(name = "Runner", description = "러너 게임 점수 및 리더보드 API")
+public class RunnerController {
+
+    private final RunnerService runnerService;
+
+    @PostMapping("/scores")
+    @Operation(summary = "점수 저장", description = "같은 닉네임·날짜 조합에서 기존 점수보다 높을 때만 업데이트")
+    public ResponseEntity<Response<Void>> saveScore(@Valid @RequestBody RunnerScoreSaveRequest request) {
+        runnerService.saveScore(request);
+        return Response.ok(null);
+    }
+
+    @GetMapping("/leaderboard")
+    @Operation(summary = "오늘의 랭킹 목록 (상위 10명)")
+    public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getLeaderboard() {
+        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(), 10);
+        return Response.ok(leaderboard);
+    }
+
+    @GetMapping("/leaderboard/yesterday")
+    @Operation(summary = "어제의 챔피언 목록 (상위 3명)")
+    public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getYesterdayLeaderboard() {
+        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now().minusDays(1), 3);
+        return Response.ok(leaderboard);
+    }
+}
