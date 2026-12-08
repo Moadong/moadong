@@ -10,9 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.moadong.com"><img src="https://img.shields.io/badge/모아동_바로가기-FF5414?style=for-the-badge&logoColor=white" alt="모아동 바로가기" /></a>
-  <a href="https://apps.apple.com/kr/app/%EB%AA%A8%EC%95%84%EB%8F%99-%EB%B6%80%EA%B2%BD%EB%8C%80-%EB%8F%99%EC%95%84%EB%A6%AC-%EB%AA%A8%EB%91%90-%EB%AA%A8%EC%95%84/id6755062085"><img src="https://img.shields.io/badge/App_Store-000000?style=for-the-badge&logo=apple&logoColor=white" alt="App Store" /></a>
-  <a href="https://play.google.com/store/search?q=%EB%AA%A8%EC%95%84%EB%8F%99&c=apps&hl=ko"><img src="https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play" /></a>
+  <a href="https://www.moadong.com"><b>🌐 Web</b></a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;<a href="https://play.google.com/store/search?q=%EB%AA%A8%EC%95%84%EB%8F%99&c=apps&hl=ko"><b>📱 Android</b></a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;<a href="https://apps.apple.com/kr/app/%EB%AA%A8%EC%95%84%EB%8F%99-%EB%B6%80%EA%B2%BD%EB%8C%80-%EB%8F%99%EC%95%84%EB%A6%AC-%EB%AA%A8%EB%91%90-%EB%AA%A8%EC%95%84/id6755062085"><b>🍎 iOS</b></a>
 </p>
 
 <p align="center">
