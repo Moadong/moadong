@@ -28,7 +28,7 @@ public class RunnerController {
 
     @PostMapping("/scores")
     @Operation(summary = "점수 저장", description = "같은 닉네임·날짜 조합에서 기존 점수보다 높을 때만 업데이트")
-    public ResponseEntity<Response<Void>> saveScore(@Valid @RequestBody RunnerScoreSaveRequest request) {
+    public ResponseEntity<Response<String>> saveScore(@Valid @RequestBody RunnerScoreSaveRequest request) {
         runnerService.saveScore(request);
         return Response.ok("점수가 저장되었습니다.");
     }
