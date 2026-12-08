@@ -45,7 +45,7 @@ public class AiApplicationDraftService {
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     // 스크립트 본문과 인자 설명은 resources/redis/*.lua에 있다.
-    // 경로가 틀리면 첫 실행에서 오류가 나고 incrementMonthlyUsage의 fail-open catch가 삼켜 한도가 꺼지므로,
+    // 경로가 틀리면 첫 실행에서 오류가 나고 incrementMonthlyUsage의 fail-closed catch가 받아 AI 생성이 항상 꺼지므로,
     // 테스트가 두 스크립트의 로드를 확인한다(그래서 package-private).
     static final RedisScript<Long> COUNT_SCRIPT =
             RedisScript.of(new ClassPathResource("redis/ai-draft-count.lua"), Long.class);
@@ -63,7 +63,13 @@ public class AiApplicationDraftService {
         // 증가와 환불이 같은 월 키를 쓰도록 한 번만 계산한다. AI 호출 중 월이 바뀌어도
         // 환불이 다음 달 키를 -1로 만들지 않게 하기 위함이다.
         String key = monthlyKey(club.getId());
-        long used = incrementMonthlyUsage(key);
+        Long counted = incrementMonthlyUsage(key);
+        if (counted == null) {
+            // 카운트를 못 했으니 AI를 부르지 않는다. 템플릿을 주면 작성 중인 폼을 덮어쓰고
+            // remaining도 알 수 없으므로, 503으로 알려 폼과 남은 횟수 표시를 그대로 두게 한다.
+            throw new RestApiException(ErrorCode.AI_DRAFT_UNAVAILABLE);
+        }
+        long used = counted;
         if (used > MONTHLY_LIMIT) {
             log.warn("AI 초안 생성 월 한도({}회) 초과로 차단. clubId={}, used={}",
                     MONTHLY_LIMIT, club.getId(), used);
@@ -121,18 +127,23 @@ public class AiApplicationDraftService {
 
     // 한도 미만이면 월별 카운터를 원자적으로 1 증가시키고 증가 후 값을, 한도에 도달했으면 증가 없이
     // 한도를 넘는 값을 반환한다.
-    // Redis 장애 시에는 가용성을 우선해 로그만 남기고 0을 반환하여 제한 없이 통과시킨다.
-    private long incrementMonthlyUsage(String key) {
+    // 카운트하지 못했으면(Redis 장애, 결과 없음) null을 반환해 AI 호출 없이 503으로 끝내게 한다(fail-closed).
+    // 숫자 센티널을 쓰지 않는 이유: 환불 DECR이 grantQuota의 0 클램프와 겹치면 카운터가 음수가 될 수 있어
+    // 스크립트의 정상 반환값과 구분되지 않는다.
+    private Long incrementMonthlyUsage(String key) {
         try {
             Long count = stringRedisTemplate.execute(
                     COUNT_SCRIPT,
                     List.of(key),
                     String.valueOf(KEY_TTL.getSeconds()),
                     String.valueOf(MONTHLY_LIMIT));
-            return count == null ? 0L : count;
+            if (count == null) {
+                log.warn("AI 초안 생성 카운트 결과 없음, AI 호출 없이 503 응답. key={}", key);
+            }
+            return count;
         } catch (Exception e) {
-            log.warn("AI 초안 생성 카운트 실패, 제한 없이 통과. key={}", key, e);
-            return 0L;
+            log.warn("AI 초안 생성 카운트 실패, AI 호출 없이 503 응답. key={}", key, e);
+            return null;
         }
     }
 

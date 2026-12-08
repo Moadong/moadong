@@ -96,7 +96,8 @@ public class ClubApplyAdminController {
     @PostMapping("/application/ai-draft")
     @Operation(summary = "AI 지원서 초안 생성",
             description = "동아리 상세 정보를 바탕으로 지원서 초안(제목·설명·질문 목록)을 생성합니다.<br>"
-                    + "AI 생성 실패 시에도 200으로 기본 템플릿 문항을 반환하며, aiGenerated=false로 표시됩니다.")
+                    + "AI 생성 실패 시에도 200으로 기본 템플릿 문항을 반환하며, aiGenerated=false로 표시됩니다.<br>"
+                    + "월 한도 초과 시 429, 사용 횟수를 확인할 수 없으면(Redis 장애) 503을 반환합니다.")
     @PreAuthorize("isAuthenticated()")
     @SecurityRequirement(name = "BearerAuth")
     public ResponseEntity<?> generateApplicationDraft(@CurrentUser CustomUserDetails user) {
