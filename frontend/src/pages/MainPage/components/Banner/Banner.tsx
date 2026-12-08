@@ -10,6 +10,7 @@ import { useGetBanners } from '@/hooks/Queries/useBanner';
 import useDevice from '@/hooks/useDevice';
 import useNavigator from '@/hooks/useNavigator';
 import { detectPlatform, getAppStoreLink } from '@/utils/appStoreLink';
+import cdnImage from '@/utils/cdnImage';
 import * as Styled from './Banner.styles';
 import BANNERS from './bannerData';
 
@@ -61,9 +62,16 @@ const Banner = ({ isWebview = false }: BannerProps) => {
   const handleImageError = (
     e: SyntheticEvent<HTMLImageElement>,
     index: number,
+    originalUrl: string,
   ) => {
+    const img = e.currentTarget;
+    // 변환 주소가 실패하면 원본으로 한 번 바꿔 다시 시도한다. 원본도 실패했을 때만 숨긴다
+    if (img.getAttribute('src') !== originalUrl) {
+      img.src = originalUrl;
+      return;
+    }
     if (index === 0) setIsImageLoaded(true);
-    e.currentTarget.style.display = 'none';
+    img.style.display = 'none';
   };
 
   const handleBannerClick = (
@@ -147,12 +155,12 @@ const Banner = ({ isWebview = false }: BannerProps) => {
                 }
               >
                 <img
-                  src={banner.imageUrl}
+                  src={cdnImage(banner.imageUrl, 'banner')}
                   alt={banner.alt}
                   onLoad={
                     index === 0 ? () => setIsImageLoaded(true) : undefined
                   }
-                  onError={(e) => handleImageError(e, index)}
+                  onError={(e) => handleImageError(e, index, banner.imageUrl)}
                 />
               </Styled.BannerItem>
             </SwiperSlide>
