@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
+
 public record RunnerScoreSaveRequest(
         @NotBlank
         @Size(max = 20)
@@ -16,5 +18,7 @@ public record RunnerScoreSaveRequest(
 
         @NotBlank
         @Size(max = 36)
-        String sessionId
+        String sessionId,
+
+        LocalDate gameDate
 ) {}

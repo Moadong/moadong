@@ -32,7 +32,8 @@ public class RunnerService {
 
     public void saveScore(RunnerScoreSaveRequest request) {
         LocalDate today = LocalDate.now(KST);
-        Optional<RunnerScore> existing = runnerScoreRepository.findByNicknameAndDate(request.nickname(), today);
+        LocalDate targetDate = resolveGameDate(request.gameDate(), today);
+        Optional<RunnerScore> existing = runnerScoreRepository.findByNicknameAndDate(request.nickname(), targetDate);
 
         if (existing.isPresent()) {
             if (!existing.get().getSessionId().equals(request.sessionId())) {
@@ -46,16 +47,27 @@ public class RunnerService {
                     .nickname(request.nickname())
                     .sessionId(request.sessionId())
                     .score(request.score())
-                    .date(today)
+                    .date(targetDate)
                     .build());
         } else {
             runnerScoreRepository.save(RunnerScore.builder()
                     .nickname(request.nickname())
                     .sessionId(request.sessionId())
                     .score(request.score())
-                    .date(today)
+                    .date(targetDate)
                     .build());
         }
+    }
+
+    private LocalDate resolveGameDate(LocalDate gameDate, LocalDate today) {
+        if (gameDate == null) {
+            return today;
+        }
+        LocalDate yesterday = today.minusDays(1);
+        if (gameDate.isBefore(yesterday) || gameDate.isAfter(today)) {
+            throw new RestApiException(ErrorCode.RUNNER_GAME_DATE_INVALID);
+        }
+        return gameDate;
     }
 
     public void updateNickname(RunnerNicknameUpdateRequest request) {
