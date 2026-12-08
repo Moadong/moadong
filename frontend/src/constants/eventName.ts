@@ -277,7 +277,7 @@ export const ADMIN_EVENT = {
   AI_DRAFT_GENERATED: 'AI Draft Generated',
   /** AI 지원서 초안 생성 한도 초과 */
   AI_DRAFT_LIMIT_REACHED: 'AI Draft Limit Reached',
-  /** AI 지원서 초안 생성 실패 */
+  /** AI 지원서 초안 생성 실패. error_code로 서버 오류(600-18 카운터 장애 등)를, message로 타임아웃·연결 끊김을 나눈다 */
   AI_DRAFT_GENERATION_FAILED: 'AI Draft Generation Failed',
   /** 지원서 저장 */
   APPLICATION_FORM_SAVED: 'Application Form Saved',

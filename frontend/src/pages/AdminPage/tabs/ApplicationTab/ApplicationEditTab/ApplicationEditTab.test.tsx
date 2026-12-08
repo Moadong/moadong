@@ -8,6 +8,7 @@ import {
   generateApplicationDraft,
   updateApplication,
 } from '@/apis/application';
+import { handleResponse } from '@/apis/utils/apiHelpers';
 import { NAME_QUESTION_ID } from '@/constants/applicationForm';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -406,6 +407,103 @@ describe('ApplicationEditTab', () => {
       ).not.toBeInTheDocument();
       expect(mockTrackEvent).not.toHaveBeenCalledWith(
         ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED,
+      );
+    });
+  });
+
+  describe('AI 초안 생성 실패', () => {
+    const DRAFT_FAILED = '지원서 초안 생성에 실패했습니다.';
+    const UNAVAILABLE =
+      '지금은 AI 초안을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.';
+
+    // generateApplicationDraft와 같은 기본 문구로 handleResponse를 거쳐 실제와 같은 에러를 만든다
+    const errorFromServer = (status: number, body: unknown) =>
+      handleResponse(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
+        DRAFT_FAILED,
+      ).catch((error: unknown) => error);
+
+    const clickDraftButton = () =>
+      userEvent.click(screen.getByRole('button', { name: /AI로 초안 생성/ }));
+
+    let alertSpy: jest.SpyInstance;
+    let confirmSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+      confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+      localStorage.setItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN, 'true');
+      jest.mocked(useAiDraftQuota).mockReturnValue({
+        data: { remaining: 3 },
+      } as unknown as ReturnType<typeof useAiDraftQuota>);
+      mockApplication({ data: undefined });
+    });
+
+    afterEach(() => {
+      alertSpy.mockRestore();
+      confirmSpy.mockRestore();
+    });
+
+    it('카운터 장애(503)면 서버 문구를 한 번만 띄우고 작성 중인 폼과 남은 횟수를 그대로 둔다', async () => {
+      jest.mocked(generateApplicationDraft).mockRejectedValue(
+        await errorFromServer(503, {
+          statuscode: '600-18',
+          message: UNAVAILABLE,
+          data: null,
+        }),
+      );
+      renderEditTab('/new');
+      await userEvent.type(
+        screen.getByPlaceholderText('지원서 제목을 입력하세요'),
+        '작성 중인 제목',
+      );
+
+      await clickDraftButton();
+
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(UNAVAILABLE));
+      expect(
+        screen.getByPlaceholderText('지원서 제목을 입력하세요'),
+      ).toHaveValue('작성 중인 제목');
+      expect(screen.getByText('이번 달 3회 남음')).toBeInTheDocument();
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_GENERATION_FAILED,
+        expect.objectContaining({ status: 503, error_code: '600-18' }),
+      );
+    });
+
+    it('서버가 문구를 주지 않으면 기본 문구를 한 번만 띄운다', async () => {
+      jest
+        .mocked(generateApplicationDraft)
+        .mockRejectedValue(await errorFromServer(500, {}));
+      renderEditTab('/new');
+
+      await clickDraftButton();
+
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(DRAFT_FAILED));
+    });
+
+    it('시간이 초과되면 타임아웃 안내를 그대로 띄운다', async () => {
+      const timeout = new NetworkError(
+        '요청 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.',
+      );
+      jest.mocked(generateApplicationDraft).mockRejectedValue(timeout);
+      renderEditTab('/new');
+
+      await clickDraftButton();
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(timeout.message),
+      );
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        ADMIN_EVENT.AI_DRAFT_GENERATION_FAILED,
+        expect.objectContaining({
+          status: undefined,
+          error_code: undefined,
+          message: timeout.message,
+        }),
       );
     });
   });
