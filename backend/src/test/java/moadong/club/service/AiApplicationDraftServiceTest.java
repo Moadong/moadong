@@ -248,31 +248,45 @@ class AiApplicationDraftServiceTest {
     }
 
     @Test
-    @DisplayName("Redis 장애로 카운트가 통과된 상태에서 폴백이 나가도 환불 DECR을 호출하지 않는다")
-    void generateDraft_noRefundWhenCountBypassed() {
+    @DisplayName("Redis 장애로 카운트를 못 하면 Anthropic을 호출하지 않고 503(AI_DRAFT_UNAVAILABLE)으로 막는다 (fail-closed)")
+    void generateDraft_failsClosedOnRedisFailure() {
         when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString(), anyString()))
                 .thenThrow(new RuntimeException("redis down"));
-        when(generator.generate(anyString(), anyString()))
-                .thenThrow(new IllegalStateException("api down"));
 
-        ClubApplicationDraftResponse response = service.generateDraft(user);
+        assertThatThrownBy(() -> service.generateDraft(user))
+                .isInstanceOf(RestApiException.class)
+                .satisfies(e -> assertThat(((RestApiException) e).getErrorCode())
+                        .isEqualTo(ErrorCode.AI_DRAFT_UNAVAILABLE));
 
-        assertThat(response.aiGenerated()).isFalse();
+        verify(generator, times(0)).generate(anyString(), anyString());
         verify(valueOps, times(0)).decrement(anyString());
-        assertThat(response.remaining()).isEqualTo(3);
     }
 
     @Test
-    @DisplayName("Redis 장애 시 제한을 무시하고 생성을 통과시킨다 (가용성 우선)")
-    void generateDraft_passesThroughOnRedisFailure() {
-        when(generator.generate(anyString(), anyString())).thenReturn(List.of(validQuestion("질문")));
+    @DisplayName("카운트 스크립트 결과가 null이어도 Anthropic을 호출하지 않고 503으로 막는다")
+    void generateDraft_failsClosedWhenCountIsNull() {
         when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString(), anyString()))
-                .thenThrow(new RuntimeException("redis down"));
+                .thenReturn(null);
+
+        assertThatThrownBy(() -> service.generateDraft(user))
+                .isInstanceOf(RestApiException.class)
+                .satisfies(e -> assertThat(((RestApiException) e).getErrorCode())
+                        .isEqualTo(ErrorCode.AI_DRAFT_UNAVAILABLE));
+
+        verify(generator, times(0)).generate(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("카운터가 음수가 되어 스크립트가 -1을 반환해도 정상 카운트로 보고 AI를 호출한다")
+    void generateDraft_treatsNegativeCountAsCounted() {
+        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString(), anyString()))
+                .thenReturn(-1L);
+        when(generator.generate(anyString(), anyString())).thenReturn(List.of(validQuestion("질문")));
 
         ClubApplicationDraftResponse response = service.generateDraft(user);
 
         assertThat(response.aiGenerated()).isTrue();
-        assertThat(response.remaining()).isEqualTo(3);
+        verify(generator, times(1)).generate(anyString(), anyString());
     }
 
     @Test
@@ -341,7 +355,7 @@ class AiApplicationDraftServiceTest {
     }
 
     @Test
-    @DisplayName("카운트·부여 Lua 스크립트가 classpath에서 로드된다 (경로가 틀리면 fail-open으로 한도가 꺼지므로)")
+    @DisplayName("카운트·부여 Lua 스크립트가 classpath에서 로드된다 (경로가 틀리면 fail-closed로 AI 생성이 항상 꺼지므로)")
     void luaScripts_loadFromClasspath() {
         assertThat(AiApplicationDraftService.COUNT_SCRIPT.getScriptAsString())
                 .contains("redis.call('INCR', KEYS[1])")
