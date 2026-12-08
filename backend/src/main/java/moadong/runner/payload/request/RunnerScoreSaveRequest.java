@@ -12,5 +12,9 @@ public record RunnerScoreSaveRequest(
 
         @Min(0)
         @Max(99999)
-        int score
+        int score,
+
+        @NotBlank
+        @Size(max = 36)
+        String sessionId
 ) {}
