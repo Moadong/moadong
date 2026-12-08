@@ -34,7 +34,9 @@ const RunnerChampions = ({ entries }: RunnerChampionsProps) => {
             const rank = entryIdx + 1;
             return (
               <S.PodiumItem key={rank} $rank={rank}>
-                <S.MedalEmoji $rank={rank}>{MEDAL_EMOJIS[entryIdx]}</S.MedalEmoji>
+                <S.MedalEmoji $rank={rank}>
+                  {MEDAL_EMOJIS[entryIdx]}
+                </S.MedalEmoji>
                 <S.NickName>{entry.nickname}</S.NickName>
                 <S.ScoreText $rank={rank}>{pad(entry.score)}m</S.ScoreText>
                 <S.CharWrap $rank={rank}>
