@@ -265,6 +265,10 @@ export const ADMIN_EVENT = {
   // 지원서 관리
   /** AI 지원서 초안 버튼 노출 */
   AI_DRAFT_BUTTON_VIEWED: 'AI Draft Button Viewed',
+  /** AI 지원서 초안 코치마크 노출 */
+  AI_DRAFT_COACHMARK_VIEWED: 'AI Draft Coachmark Viewed',
+  /** AI 지원서 초안 코치마크 확인 클릭 */
+  AI_DRAFT_COACHMARK_DISMISSED: 'AI Draft Coachmark Dismissed',
   /** AI 지원서 초안 생성 버튼 클릭 */
   AI_DRAFT_BUTTON_CLICKED: 'AI Draft Button Clicked',
   /** AI 지원서 초안 덮어쓰기 취소 */
@@ -273,7 +277,7 @@ export const ADMIN_EVENT = {
   AI_DRAFT_GENERATED: 'AI Draft Generated',
   /** AI 지원서 초안 생성 한도 초과 */
   AI_DRAFT_LIMIT_REACHED: 'AI Draft Limit Reached',
-  /** AI 지원서 초안 생성 실패 */
+  /** AI 지원서 초안 생성 실패. error_code로 서버 오류(600-18 카운터 장애 등)를, message로 타임아웃·연결 끊김을 나눈다 */
   AI_DRAFT_GENERATION_FAILED: 'AI Draft Generation Failed',
   /** 지원서 저장 */
   APPLICATION_FORM_SAVED: 'Application Form Saved',
@@ -298,6 +302,16 @@ export const ADMIN_EVENT = {
     'Recruitment Period Change Button Clicked',
   /** 모집 기간 변경 완료 */
   RECRUITMENT_PERIOD_CHANGED: 'Recruitment Period Changed',
+  /** 모집 기간 저장 성공. useUpdateClubDescription 성공 시 전송해 관리자 모집 정보 탭·동아리 상세 모집 기간 변경 모달을 함께 센다 (club_id, saved_by: admin | operator) */
+  RECRUITMENT_PERIOD_SAVED: 'Recruitment Period Saved',
+} as const;
+
+/** ADMIN_EVENT.RECRUITMENT_PERIOD_SAVED의 saved_by 값. 누가 저장했는지 구분한다 */
+export const RECRUITMENT_SAVED_BY = {
+  /** 동아리 관리자(CLUB_ADMIN)가 관리자 페이지·동아리 상세에서 저장 */
+  ADMIN: 'admin',
+  /** 운영자(DEVELOPER)가 백엔드 운영 페이지에서 저장. TODO: 운영 페이지(static/dev/edit.html) 계측 후 전송 */
+  OPERATOR: 'operator',
 } as const;
 
 /** ADMIN_EVENT.INPUT_CLEARED의 field 값. 어떤 입력을 지웠는지 구분한다 */

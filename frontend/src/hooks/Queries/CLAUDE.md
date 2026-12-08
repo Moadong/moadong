@@ -79,11 +79,18 @@ Google OAuth 동의 화면이 테스트 모드면 refresh token이 7일 뒤 만�
 `console.error`만 남기고 null을 그대로 돌려주니, 직접 호출하는 곳에서는 무가드 프로퍼티
 접근을 새로 추가하지 말 것.
 
+## 모집 정보 저장 이벤트 (`useUpdateClubDescription`)
+
+`Recruitment Period Saved`는 호출부의 `mutate(…, { onSuccess })`가 아니라 훅의 `onSuccess`에서 보낸다. `mutate`에 넘긴 콜백은 observer가 살아 있을 때만, 그리고 가장 마지막 `mutate`에 대해서만 불린다. 그래서 응답 전에 다시 저장하면 앞 요청의 성공이 빠지고, 저장 직후 다른 탭으로 옮겨 컴포넌트가 언마운트되면 아예 안 불린다. 훅 옵션의 `onSuccess`는 mutation이 직접 실행하므로 둘 다 영향받지 않는다.
+
+- 이 훅을 쓰는 곳(관리자 모집 정보 탭, 동아리 상세 모집 기간 변경 모달)은 모두 동아리 관리자라 `saved_by`는 `admin`으로 고정한다. 다른 주체가 이 훅을 쓰게 되면 `saved_by`를 인자로 받아야 한다
+- 토스트·초기값 갱신처럼 화면에 묶인 처리는 그대로 호출부 콜백에 둔다
+
 ## 홍보 게시글 관리 (`usePromotion`)
 
 관리자 CRUD는 목록 쿼리 하나(`queryKeys.promotion.list()`)만 쓰고 생성·수정·삭제 뮤테이션이 그 키를 무효화한다(업로드는 게시글을 건드리지 않아 저장 쪽에서 한다). 상세 조회 API가 없어 수정 화면도 목록에서 `id`로 찾는다.
 
-- 이미지는 피드·로고와 같은 presigned 방식이다. `POST /api/promotion/upload-url`(배열 요청, 항목별 `success`)로 발급받아 R2에 raw `fetch`로 PUT(`requiredHeaders` 그대로, Authorization 금지)하고, `finalUrl`을 **글 저장 요청의 `images`에 전체 목록으로** 보낸다. 키가 동아리 기준(`promotion/{clubId}/`)이라 게시글 없이도 발급되므로 순서는 **업로드 → 저장**이고, 작성은 POST 한 번으로 끝난다(`useUploadPromotionImages`, `usePromotionForm`). 한 요청에 16개 이상을 담으면 배열 전체가 거부된다
+- 이미지는 피드·로고와 같은 presigned 방식이다. `POST /api/promotion/upload-url`(배열 요청, 항목별 `success`)로 발급받아 공용 `uploadToStorage`로 R2에 PUT하고, `finalUrl`을 **글 저장 요청의 `images`에 전체 목록으로** 보낸다. 키가 동아리 기준(`promotion/{clubId}/`)이라 게시글 없이도 발급되므로 순서는 **업로드 → 저장**이고, 작성은 POST 한 번으로 끝난다(`useUploadPromotionImages`, `usePromotionForm`). 한 요청에 16개 이상을 담으면 배열 전체가 거부된다
 - 수정 PUT은 `images`가 1개 이상이어야 한다(`@NotEmpty`). 생성은 빈 배열 허용
 - 심사 전 동아리는 서버가 403(902-2)로 막는다. 화면은 요청 전에 `ClubDetail.state === 'AVAILABLE'`로 먼저 막고 같은 문구를 보여준다. 판정은 `PromotionTab/constants.ts`의 `isClubApproved`로만 한다. 상세 API가 한때 설명값(`'활성화'`)을 줬는데 백엔드 #2013에서 enum 이름으로 통일됐다
 
