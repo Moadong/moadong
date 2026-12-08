@@ -7,6 +7,7 @@ import {
   generateApplicationDraft,
   updateApplication,
 } from '@/apis/application';
+import { getServerErrorMessage } from '@/apis/utils/getServerErrorMessage';
 import Button from '@/components/common/Button/Button';
 import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import Spinner from '@/components/common/Spinner/Spinner';
@@ -18,7 +19,7 @@ import { ADMIN_EVENT } from '@/constants/eventName';
 import INITIAL_FORM_DATA from '@/constants/initialFormData';
 import { queryKeys } from '@/constants/queryKeys';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
-import { ApiError, HttpError } from '@/errors';
+import { ApiError, HttpError, NetworkError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import {
   useAiDraftQuota,
@@ -273,9 +274,19 @@ const ApplicationEditor = ({
       }
       trackEvent(ADMIN_EVENT.AI_DRAFT_GENERATION_FAILED, {
         status: err instanceof ApiError ? err.status : undefined,
+        error_code: err instanceof ApiError ? err.errorCode : undefined,
         message: err.message,
       });
-      alert(`지원서 초안 생성에 실패했습니다: ${err.message}`);
+      // err.message는 handleResponse가 기본 문구로 덮어써 서버 문구가 data에만 남는다.
+      // 60초 타임아웃·연결 끊김은 NetworkError 문구가 이유를 말해 주므로 그대로 보여 준다.
+      alert(
+        getServerErrorMessage(
+          err,
+          err instanceof NetworkError
+            ? err.message
+            : '지원서 초안 생성에 실패했습니다.',
+        ),
+      );
     },
   });
 
