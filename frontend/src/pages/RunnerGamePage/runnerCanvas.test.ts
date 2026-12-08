@@ -3,6 +3,7 @@ import {
   CHAR_W,
   CHAR_X,
   checkCollision,
+  getTimeUntilMidnightKST,
   GROUND_Y,
   makeInitialState,
   pad,
@@ -86,5 +87,38 @@ describe('checkCollision', () => {
     // 장애물은 지면 근처
     const obs = makeObs(CHAR_X + 10, 60, 80);
     expect(checkCollision(state, obs)).toBe(false);
+  });
+});
+
+describe('getTimeUntilMidnightKST', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('KST 자정 직전(23:59:59)이면 00:00:01을 반환한다', () => {
+    // KST 23:59:59 = UTC 14:59:59
+    // Date.now() UTC ms: 14h59m59s = (14*3600 + 59*60 + 59) * 1000 = 53999000
+    const utcMs = (14 * 3600 + 59 * 60 + 59) * 1000;
+    jest.spyOn(Date, 'now').mockReturnValue(utcMs);
+    expect(getTimeUntilMidnightKST()).toBe('00:00:01');
+  });
+
+  it('KST 자정 직후(00:00:01)이면 23:59:59를 반환한다', () => {
+    // KST 00:00:01 = UTC 15:00:01 전날
+    // Date.now() UTC ms: 15h0m1s = (15*3600 + 1) * 1000 = 54001000
+    const utcMs = (15 * 3600 + 1) * 1000;
+    jest.spyOn(Date, 'now').mockReturnValue(utcMs);
+    expect(getTimeUntilMidnightKST()).toBe('23:59:59');
+  });
+
+  it('KST 12:00:00이면 12:00:00을 반환한다', () => {
+    // KST 12:00:00 = UTC 03:00:00
+    const utcMs = 3 * 3600 * 1000;
+    jest.spyOn(Date, 'now').mockReturnValue(utcMs);
+    expect(getTimeUntilMidnightKST()).toBe('12:00:00');
+  });
+
+  it('HH:MM:SS 형식으로 반환한다', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(0); // UTC 00:00:00 = KST 09:00:00
+    const result = getTimeUntilMidnightKST();
+    expect(result).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   });
 });

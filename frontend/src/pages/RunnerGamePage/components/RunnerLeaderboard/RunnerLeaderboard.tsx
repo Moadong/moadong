@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RunnerLeaderboardEntry } from '@/types/game';
-import { pad } from '../../runnerCanvas';
+import { getTimeUntilMidnightKST, pad } from '../../runnerCanvas';
 import * as S from './RunnerLeaderboard.styles';
 
 const MEDAL_EMOJIS = ['🥇', '🥈', '🥉'] as const;
@@ -10,17 +10,6 @@ interface RunnerLeaderboardProps {
   isLoading: boolean;
   hasError: boolean;
   currentNickname: string;
-}
-
-function getTimeUntilMidnightKST(): string {
-  const KST_OFFSET = 9 * 60 * 60 * 1000;
-  const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  const nowKST = Date.now() + KST_OFFSET;
-  const diff = MS_PER_DAY - (nowKST % MS_PER_DAY);
-  const h = Math.floor(diff / (1000 * 60 * 60));
-  const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  const s = Math.floor((diff % (1000 * 60)) / 1000);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 const RunnerLeaderboard = ({

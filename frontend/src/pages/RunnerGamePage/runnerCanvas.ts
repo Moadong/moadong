@@ -150,6 +150,17 @@ export function pad(n: number): string {
   return String(n).padStart(5, '0');
 }
 
+export function getTimeUntilMidnightKST(): string {
+  const KST_OFFSET = 9 * 60 * 60 * 1000;
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const nowKST = Date.now() + KST_OFFSET;
+  const diff = MS_PER_DAY - (nowKST % MS_PER_DAY);
+  const h = Math.floor(diff / (1000 * 60 * 60));
+  const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  const s = Math.floor((diff % (1000 * 60)) / 1000);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 export function drawHUD(
   ctx: CanvasRenderingContext2D,
   score: number,
