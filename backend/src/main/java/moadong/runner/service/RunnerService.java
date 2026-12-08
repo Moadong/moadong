@@ -29,7 +29,7 @@ public class RunnerService {
             }
             RunnerScore updated = RunnerScore.builder()
                     .id(existing.get().getId())
-                    .nickname(existing.get().getNickname())
+                    .nickname(request.nickname())
                     .score(request.score())
                     .date(today)
                     .build();
