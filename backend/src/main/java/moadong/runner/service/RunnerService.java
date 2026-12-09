@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -45,7 +46,12 @@ public class RunnerService {
         }
     }
 
+    @Transactional
     public void updateNickname(RunnerNicknameUpdateRequest request) {
+        if (request.oldNickname().equals(request.newNickname())) {
+            return;
+        }
+
         Query ownerQuery = Query.query(
                 Criteria.where("nickname").is(request.oldNickname())
                         .and("sessionId").is(request.sessionId())
@@ -59,12 +65,17 @@ public class RunnerService {
         Query conflictQuery = Query.query(
                 Criteria.where("nickname").is(request.newNickname())
                         .and("date").in(dates)
+                        .and("sessionId").ne(request.sessionId())
         );
         if (mongoTemplate.exists(conflictQuery, RunnerScore.class)) {
             throw new RestApiException(ErrorCode.RUNNER_NICKNAME_ALREADY_TAKEN);
         }
 
-        mongoTemplate.updateMulti(ownerQuery, new Update().set("nickname", request.newNickname()), RunnerScore.class);
+        try {
+            mongoTemplate.updateMulti(ownerQuery, new Update().set("nickname", request.newNickname()), RunnerScore.class);
+        } catch (DuplicateKeyException e) {
+            throw new RestApiException(ErrorCode.RUNNER_NICKNAME_ALREADY_TAKEN);
+        }
     }
 
     public List<RunnerLeaderboardEntry> getLeaderboard(LocalDate date, int limit) {
