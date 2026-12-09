@@ -58,7 +58,7 @@ const MenuPage = () => {
             </Styled.CardChevron>
           </Styled.CardHeader>
           <Styled.CardDescription>
-            {"제 16대 총동아리\n연합회 '온'"}
+            {"제 17대 총동아리\n연합회 'we:sh'"}
           </Styled.CardDescription>
         </Styled.Card>
       </Styled.CardGrid>
