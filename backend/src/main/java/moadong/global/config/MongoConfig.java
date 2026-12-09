@@ -29,7 +29,6 @@ public class MongoConfig {
         return new MongoCustomConversions(List.of(new ApplicationFormStatusReadingConverter()));
     }
 
-
     @Bean
     public LockProvider lockProvider(MongoClient mongoClient) {
         return new MongoLockProvider(mongoClient.getDatabase("shedLock"));
