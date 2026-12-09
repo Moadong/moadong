@@ -143,7 +143,11 @@ public enum ErrorCode {
     // 980xx: 소셜 로그인 오류
     SOCIAL_OAUTH_TOKEN_FAILED(HttpStatus.BAD_REQUEST, "980-1", "소셜 로그인 토큰 교환에 실패했습니다."),
     SOCIAL_OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "980-2", "소셜 로그인 사용자 정보 조회에 실패했습니다."),
-    STUDENT_USER_NOT_FOUND(HttpStatus.UNAUTHORIZED, "980-3", "존재하지 않는 학생 사용자입니다.")
+    STUDENT_USER_NOT_FOUND(HttpStatus.UNAUTHORIZED, "980-3", "존재하지 않는 학생 사용자입니다."),
+
+    // 990xx: 러너 게임 오류
+    RUNNER_NICKNAME_ALREADY_TAKEN(HttpStatus.CONFLICT, "990-1", "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해주세요."),
+    RUNNER_SCORE_NOT_FOUND(HttpStatus.NOT_FOUND, "990-2", "해당 닉네임의 점수를 찾을 수 없습니다.")
     ;
 
     private final HttpStatus httpStatus;

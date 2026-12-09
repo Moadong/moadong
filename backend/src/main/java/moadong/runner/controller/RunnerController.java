@@ -5,11 +5,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import moadong.global.payload.Response;
+import moadong.runner.payload.request.RunnerNicknameUpdateRequest;
 import moadong.runner.payload.request.RunnerScoreSaveRequest;
 import moadong.runner.payload.response.RunnerLeaderboardEntry;
 import moadong.runner.service.RunnerService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,17 +38,22 @@ public class RunnerController {
         return Response.ok("점수가 저장되었습니다.");
     }
 
+    @PatchMapping("/scores/nickname")
+    @Operation(summary = "닉네임 변경", description = "sessionId가 일치하는 모든 기록의 닉네임을 변경")
+    public ResponseEntity<Response<String>> updateNickname(@Valid @RequestBody RunnerNicknameUpdateRequest request) {
+        runnerService.updateNickname(request);
+        return Response.ok("닉네임이 변경되었습니다.");
+    }
+
     @GetMapping("/leaderboard")
-    @Operation(summary = "오늘의 랭킹 목록 (상위 10명)")
+    @Operation(summary = "오늘의 랭킹 목록", description = "오늘 날짜 기준 상위 10명의 점수를 반환합니다.")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getLeaderboard() {
-        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(KST), 10);
-        return Response.ok(leaderboard);
+        return Response.ok(runnerService.getLeaderboard(LocalDate.now(KST), 10));
     }
 
     @GetMapping("/leaderboard/yesterday")
-    @Operation(summary = "어제의 챔피언 목록 (상위 3명)")
+    @Operation(summary = "어제의 챔피언 목록", description = "어제 날짜 기준 상위 3명의 점수를 반환합니다.")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getYesterdayLeaderboard() {
-        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(KST).minusDays(1), 3);
-        return Response.ok(leaderboard);
+        return Response.ok(runnerService.getLeaderboard(LocalDate.now(KST).minusDays(1), 3));
     }
 }

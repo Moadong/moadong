@@ -22,6 +22,7 @@ public class RunnerScore {
     private String id;
 
     private String nickname;
+    private String sessionId;
     private int score;
     private LocalDate date;
 }
