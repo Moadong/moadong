@@ -145,7 +145,8 @@ public enum ErrorCode {
     STUDENT_USER_NOT_FOUND(HttpStatus.UNAUTHORIZED, "980-3", "존재하지 않는 학생 사용자입니다."),
 
     // 990xx: 러너 게임 오류
-    RUNNER_NICKNAME_ALREADY_TAKEN(HttpStatus.CONFLICT, "990-1", "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해주세요.")
+    RUNNER_NICKNAME_ALREADY_TAKEN(HttpStatus.CONFLICT, "990-1", "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해주세요."),
+    RUNNER_SCORE_NOT_FOUND(HttpStatus.NOT_FOUND, "990-2", "해당 닉네임의 점수를 찾을 수 없습니다.")
     ;
 
     private final HttpStatus httpStatus;

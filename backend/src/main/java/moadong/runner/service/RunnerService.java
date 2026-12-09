@@ -8,6 +8,7 @@ import moadong.runner.payload.request.RunnerNicknameUpdateRequest;
 import moadong.runner.payload.request.RunnerScoreSaveRequest;
 import moadong.runner.payload.response.RunnerLeaderboardEntry;
 import moadong.runner.repository.RunnerScoreRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.IntStream;
 
 @Service
@@ -32,43 +32,39 @@ public class RunnerService {
 
     public void saveScore(RunnerScoreSaveRequest request) {
         LocalDate today = LocalDate.now(KST);
-        Optional<RunnerScore> existing = runnerScoreRepository.findByNicknameAndDate(request.nickname(), today);
-
-        if (existing.isPresent()) {
-            if (!existing.get().getSessionId().equals(request.sessionId())) {
-                throw new RestApiException(ErrorCode.RUNNER_NICKNAME_ALREADY_TAKEN);
-            }
-            if (request.score() <= existing.get().getScore()) {
-                return;
-            }
-            runnerScoreRepository.save(RunnerScore.builder()
-                    .id(existing.get().getId())
-                    .nickname(request.nickname())
-                    .sessionId(request.sessionId())
-                    .score(request.score())
-                    .date(today)
-                    .build());
-        } else {
-            runnerScoreRepository.save(RunnerScore.builder()
-                    .nickname(request.nickname())
-                    .sessionId(request.sessionId())
-                    .score(request.score())
-                    .date(today)
-                    .build());
+        Query query = Query.query(
+                Criteria.where("nickname").is(request.nickname())
+                        .and("date").is(today)
+                        .and("sessionId").is(request.sessionId())
+        );
+        Update update = new Update().max("score", request.score());
+        try {
+            mongoTemplate.upsert(query, update, RunnerScore.class);
+        } catch (DuplicateKeyException e) {
+            throw new RestApiException(ErrorCode.RUNNER_NICKNAME_ALREADY_TAKEN);
         }
     }
 
     public void updateNickname(RunnerNicknameUpdateRequest request) {
-        Query query = Query.query(
+        Query ownerQuery = Query.query(
                 Criteria.where("nickname").is(request.oldNickname())
                         .and("sessionId").is(request.sessionId())
         );
-        long matched = mongoTemplate.count(query, RunnerScore.class);
-        if (matched == 0) {
+        List<RunnerScore> userScores = mongoTemplate.find(ownerQuery, RunnerScore.class);
+        if (userScores.isEmpty()) {
+            throw new RestApiException(ErrorCode.RUNNER_SCORE_NOT_FOUND);
+        }
+
+        List<LocalDate> dates = userScores.stream().map(RunnerScore::getDate).toList();
+        Query conflictQuery = Query.query(
+                Criteria.where("nickname").is(request.newNickname())
+                        .and("date").in(dates)
+        );
+        if (mongoTemplate.exists(conflictQuery, RunnerScore.class)) {
             throw new RestApiException(ErrorCode.RUNNER_NICKNAME_ALREADY_TAKEN);
         }
-        Update update = new Update().set("nickname", request.newNickname());
-        mongoTemplate.updateMulti(query, update, RunnerScore.class);
+
+        mongoTemplate.updateMulti(ownerQuery, new Update().set("nickname", request.newNickname()), RunnerScore.class);
     }
 
     public List<RunnerLeaderboardEntry> getLeaderboard(LocalDate date, int limit) {
