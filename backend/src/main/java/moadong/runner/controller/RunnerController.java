@@ -46,16 +46,14 @@ public class RunnerController {
     }
 
     @GetMapping("/leaderboard")
-    @Operation(summary = "오늘의 랭킹 목록 (상위 10명)")
+    @Operation(summary = "오늘의 랭킹 목록", description = "오늘 날짜 기준 상위 10명의 점수를 반환합니다.")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getLeaderboard() {
-        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(KST), 10);
-        return Response.ok(leaderboard);
+        return Response.ok(runnerService.getLeaderboard(LocalDate.now(KST), 10));
     }
 
     @GetMapping("/leaderboard/yesterday")
-    @Operation(summary = "어제의 챔피언 목록 (상위 3명)")
+    @Operation(summary = "어제의 챔피언 목록", description = "어제 날짜 기준 상위 3명의 점수를 반환합니다.")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getYesterdayLeaderboard() {
-        List<RunnerLeaderboardEntry> leaderboard = runnerService.getLeaderboard(LocalDate.now(KST).minusDays(1), 3);
-        return Response.ok(leaderboard);
+        return Response.ok(runnerService.getLeaderboard(LocalDate.now(KST).minusDays(1), 3));
     }
 }
