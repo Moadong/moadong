@@ -70,6 +70,6 @@ jobs:
       - name: Build
         env:
           SKIP_DYNAMIC_SITEMAP: 'true'
-          # PR은 main 캐시만 읽는데 main에는 tsbuildinfo 캐시가 없어 전체 tsc가 돈다. 기본 힙(약 2GB)으로는 모자란다.
+          # tsbuildinfo 캐시가 없으면(예: main 대상 PR의 첫 실행) 전체 tsc가 돌아 기본 힙(약 2GB)을 넘는다.
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build
