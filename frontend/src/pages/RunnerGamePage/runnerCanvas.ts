@@ -26,12 +26,12 @@ export const MILESTONE_FLASH_TICKS = 50;
 export const ITEM_SCORE_START = 800;
 export const ITEM_W = 44;
 export const ITEM_H = 44;
+export const OBSTACLE_FLOAT_PX = 14;
 
 export const RETRO_FONT = "'Courier New', Courier, monospace";
 
-// 낮→노을→밤 전환 점수 구간 (삼각파 반복)
 export const SUNSET_SCORE = 100;
-export const CYCLE_HALF = 300; // 반주기: 낮→밤 300점, 밤→낮 300점
+export const CYCLE_HALF = 300;
 
 const SKY_H_LEFT = '#FAFEFF';
 const SKY_H_RIGHT = '#A5E8F3';
@@ -59,7 +59,6 @@ const MOON_PIXELS = [
   [0, 0, 1, 1, 1, 0, 0],
 ];
 
-// 별 위치 고정 생성 (시드 기반 의사난수)
 const STARS: [number, number, number][] = (() => {
   const f = (s: number) => {
     const x = Math.sin(s) * 10000;
@@ -68,7 +67,7 @@ const STARS: [number, number, number][] = (() => {
   return Array.from({ length: 50 }, (_, i) => [
     f(i * 7 + 1) * W,
     f(i * 7 + 2) * (GROUND_Y * 0.65),
-    f(i * 7 + 3) * Math.PI * 2, // 반짝임 위상
+    f(i * 7 + 3) * Math.PI * 2,
   ]);
 })();
 
@@ -136,7 +135,6 @@ export function makeInitialState(): GameState {
   };
 }
 
-/** 0 = 낮, 1 = 완전한 밤. SUNSET_SCORE 이전은 항상 낮, 이후는 삼각파로 반복 */
 export function getNightFactor(score: number): number {
   if (score < SUNSET_SCORE) return 0;
   const elapsed = score - SUNSET_SCORE;
@@ -196,7 +194,6 @@ export function drawBackground(
     ctx.restore();
   }
 
-  // 별 (nf > 0.35 부터 등장)
   if (nf > 0.35) {
     const starAlpha = Math.min((nf - 0.35) / 0.3, 1);
     ctx.save();
@@ -209,7 +206,6 @@ export function drawBackground(
     ctx.restore();
   }
 
-  // 달 (nf > 0.3 부터 등장, 픽셀 아트)
   if (nf > 0.3) {
     const moonAlpha = Math.min((nf - 0.3) / 0.35, 1);
     const ps = Math.round((MOON_R * 2) / MOON_PIXELS.length);
@@ -245,7 +241,6 @@ export function drawBackground(
     ctx.restore();
   }
 
-  // 구름 (밤이 될수록 사라짐)
   if (cloudImg && cloudImg.complete && cloudImg.naturalWidth > 0) {
     const cloudAlpha = nf > 0.5 ? Math.max(1 - (nf - 0.5) * 2.5, 0) : 1;
     if (cloudAlpha > 0) {
@@ -262,7 +257,6 @@ export function drawBackground(
     const tileW = bgImg.naturalWidth * (H / bgImg.naturalHeight);
     const bgOffsetY = GROUND_Y - (H - 128);
 
-    // 상단 갭(y=0~bgOffsetY)을 bg.png 최상단으로 채워 색 띠 제거
     if (bgOffsetY > 0) {
       ctx.save();
       ctx.beginPath();
@@ -316,7 +310,6 @@ export function drawCharacter(
       : Math.round(CHAR_W / cssStretchX);
     const drawH = isMobile ? Math.round(CHAR_H * scale) : CHAR_H;
     const drawX = CHAR_X + Math.round((CHAR_W - drawW) / 2);
-    // 발 위치를 charY + CHAR_H에 고정해 점프 중에도 바닥 기준이 흔들리지 않도록
     const drawY = state.charY + CHAR_H - drawH + (isMobile ? 8 : 0);
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
   }
@@ -331,7 +324,7 @@ export function drawObstacle(
 ) {
   const naturalRatio = obs.type === 'cat' ? 97 / 150 : 132 / 141;
   const drawH = Math.round(obs.w * getObsDrawScale(cssStretchX) * naturalRatio);
-  const y = GROUND_Y - drawH - 14;
+  const y = GROUND_Y - drawH - OBSTACLE_FLOAT_PX;
   const img = obs.type === 'cat' ? catImg : cardImg;
   if (img && img.complete && img.naturalWidth > 0) {
     ctx.drawImage(img, Math.round(obs.x), y, obs.w, drawH);
@@ -479,10 +472,11 @@ export function checkCollision(
 
   const naturalRatio = obs.type === 'cat' ? 97 / 150 : 132 / 141;
   const obsH = Math.round(obs.w * getObsDrawScale(cssStretchX) * naturalRatio);
+  const obsDrawY = GROUND_Y - obsH - OBSTACLE_FLOAT_PX;
   const ox1 = obs.x + obs.w * margin;
-  const oy1 = GROUND_Y - obsH + obsH * margin;
+  const oy1 = obsDrawY + obsH * margin;
   const ox2 = obs.x + obs.w * (1 - margin);
-  const oy2 = GROUND_Y - obsH * margin;
+  const oy2 = obsDrawY + obsH * (1 - margin);
 
   return cx1 < ox2 && cx2 > ox1 && cy1 < oy2 && cy2 > oy1;
 }

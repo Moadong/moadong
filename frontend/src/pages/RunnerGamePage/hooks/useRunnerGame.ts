@@ -147,11 +147,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
   } = usePatchRunnerNickname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(makeInitialState());
-  // nickname 먼저 확인 — 만료 시 SESSION_ID_KEY·BEST_SCORE_KEY도 삭제하므로
-  // sessionId·bestScore보다 앞에 와야 한다
   const [nickname, setNickname] = useState<string>(() => getStoredNickname());
-  // getStoredNickname()이 만료된 세션을 clearSession()으로 지운 뒤에 실행해야
-  // 새 UUID가 올바르게 발급된다
   const [sessionId] = useState(() => getOrCreateSessionId());
   const initialBestScore = getInitialBestScore();
   const bestScoreRef = useRef<number>(initialBestScore);
@@ -182,7 +178,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
       w: type === 'cat' ? CAT_W : CARD_W,
       h: type === 'cat' ? CAT_H : CARD_H,
     });
-    // 픽셀 간격을 현재 속도로 나눠 프레임 수 환산 → 속도가 빨라져도 체감 간격 유지
     const gapPx =
       OBS_SPAWN_MIN_PX + Math.random() * (OBS_SPAWN_MAX_PX - OBS_SPAWN_MIN_PX);
     state.nextObsIn = Math.round(gapPx / (state.speed * speedNorm));
@@ -222,7 +217,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
         canvas.clientHeight > 0
           ? (canvas.clientWidth * H) / (canvas.clientHeight * W)
           : 1;
-      // 데스크탑 기준 시각 속도로 통일 (데스크탑: 1180/800 CSS stretch)
       const speedNorm = 1180 / W / cssStretchX;
 
       if (state.status === 'running') {
@@ -251,13 +245,11 @@ export function useRunnerGame(): UseRunnerGameReturn {
         state.nextObsIn--;
         if (state.nextObsIn <= 0) spawnObstacle(state, speedNorm);
 
-        // 아이템 이동 및 화면 밖 제거
         state.items = state.items.filter((item) => item.x + ITEM_W > -10);
         state.items.forEach((item) => {
           item.x -= state.speed * speedNorm;
         });
 
-        // 아이템 수집 판정
         const collectedIds = new Set<number>();
         for (const item of state.items) {
           if (checkItemCollect(state, item)) {
@@ -290,45 +282,46 @@ export function useRunnerGame(): UseRunnerGameReturn {
           }
         }
 
-        state.scoreTick++;
-        if (state.scoreTick >= SCORE_INTERVAL) {
-          state.scoreTick = 0;
-          state.score++;
-          state.speed = Math.min(
-            INITIAL_SPEED + Math.floor(state.score / 100),
-            MAX_SPEED,
-          );
+        if (state.status === 'running') {
+          state.scoreTick++;
+          if (state.scoreTick >= SCORE_INTERVAL) {
+            state.scoreTick = 0;
+            state.score++;
+            state.speed = Math.min(
+              INITIAL_SPEED + Math.floor(state.score / 100),
+              MAX_SPEED,
+            );
 
-          // 900점 이상 100점 단위마다 아이템 1개 스폰
-          if (state.score >= ITEM_SCORE_START && state.score % 100 === 0) {
-            const milestone = state.score;
-            if (milestone > state.lastItemMilestone) {
-              state.lastItemMilestone = milestone;
-              const itemY = GROUND_Y - CHAR_H - 60;
-              const newItem: Item = {
-                id: state.itemId++,
-                x: W + 20,
-                y: itemY,
-              };
-              state.items.push(newItem);
+            if (state.score >= ITEM_SCORE_START && state.score % 100 === 0) {
+              const milestone = state.score;
+              if (milestone > state.lastItemMilestone) {
+                state.lastItemMilestone = milestone;
+                const itemY = GROUND_Y - CHAR_H - 60;
+                const newItem: Item = {
+                  id: state.itemId++,
+                  x: W + 20,
+                  y: itemY,
+                };
+                state.items.push(newItem);
+              }
+            }
+
+            if (state.score > 0 && state.score % 100 === 0) {
+              state.milestoneFlashTick = MILESTONE_FLASH_TICKS;
+              playMilestoneSound();
+            }
+            if (
+              !state.newBestSoundPlayed &&
+              bestScoreRef.current > 0 &&
+              state.score > bestScoreRef.current
+            ) {
+              state.newBestSoundPlayed = true;
+              playNewBestSound();
             }
           }
 
-          if (state.score > 0 && state.score % 100 === 0) {
-            state.milestoneFlashTick = MILESTONE_FLASH_TICKS;
-            playMilestoneSound();
-          }
-          if (
-            !state.newBestSoundPlayed &&
-            bestScoreRef.current > 0 &&
-            state.score > bestScoreRef.current
-          ) {
-            state.newBestSoundPlayed = true;
-            playNewBestSound();
-          }
+          if (state.milestoneFlashTick > 0) state.milestoneFlashTick--;
         }
-
-        if (state.milestoneFlashTick > 0) state.milestoneFlashTick--;
       }
 
       const nightFactor = getNightFactor(state.score);
@@ -367,7 +360,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
       if (stateRef.current.rafId !== null)
         cancelAnimationFrame(stateRef.current.rafId);
     };
-    // trackEvent는 useMixpanelTrack의 useCallback([]) 반환값으로 마운트 후 변하지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -382,7 +374,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-    // handleJump은 stateRef를 읽는 안정적인 함수라 의존성에 넣지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -422,7 +413,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
     setIsEditingNickname(true);
   }
 
-  // 404(기록 없음)는 로컬 변경으로 처리하므로 에러로 표시하지 않는다
   const nicknamePatchError =
     nicknamePatchRawError &&
     !(

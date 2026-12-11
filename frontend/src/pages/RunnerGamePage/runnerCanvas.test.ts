@@ -7,6 +7,7 @@ import {
   getTimeUntilMidnightKST,
   GROUND_Y,
   makeInitialState,
+  OBSTACLE_FLOAT_PX,
   pad,
   type GameState,
   type Obstacle,
@@ -82,6 +83,15 @@ describe('checkCollision', () => {
     const obs = makeObs(CHAR_X + 10, CAT_W, 0);
     expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
   });
+
+  it('충돌 판정 상단이 drawObstacle과 같은 OBSTACLE_FLOAT_PX를 반영한다', () => {
+    // 캐릭터가 장애물 바로 위에 있으면 충돌하지 않아야 한다 (FLOAT_PX 반영 전엔 충돌)
+    const charY = GROUND_Y - CHAR_H;
+    const state = makeState(charY);
+    // 장애물을 캐릭터 왼쪽에 두어 X는 겹치지 않게
+    const obs = makeObs(CHAR_X + CHAR_W * 2, CAT_W, 0);
+    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
+  });
 });
 
 describe('getTimeUntilMidnightKST', () => {
@@ -114,5 +124,12 @@ describe('getTimeUntilMidnightKST', () => {
     jest.spyOn(Date, 'now').mockReturnValue(0); // UTC 00:00:00 = KST 09:00:00
     const result = getTimeUntilMidnightKST();
     expect(result).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  });
+
+  it('KST 자정 정각(00:00:00)이면 00:00:00을 반환한다', () => {
+    // KST 00:00:00 = UTC 15:00:00
+    const utcMs = 15 * 3600 * 1000;
+    jest.spyOn(Date, 'now').mockReturnValue(utcMs);
+    expect(getTimeUntilMidnightKST()).toBe('00:00:00');
   });
 });

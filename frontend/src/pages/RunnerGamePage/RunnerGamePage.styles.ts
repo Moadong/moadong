@@ -62,7 +62,7 @@ export const GameCard = styled.div`
   width: 100%;
   background: ${({ theme }) => theme.colors.base.white};
   border-radius: 16px;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.07);
+  box-shadow: 0 2px 16px ${({ theme }) => theme.colors.base.black}12;
   overflow: hidden;
 `;
 
@@ -142,6 +142,7 @@ export const GameCanvas = styled.canvas`
   width: 100%;
   aspect-ratio: 1180 / 458;
   cursor: pointer;
+  touch-action: none;
 
   ${media.tablet} {
     aspect-ratio: 800 / 458;
@@ -166,7 +167,7 @@ export const NicknameGuide = styled.p`
   margin: 0 0 10px;
 `;
 
-export const NicknameRow = styled.div`
+export const NicknameRow = styled.form`
   display: flex;
   align-items: center;
   gap: 8px;

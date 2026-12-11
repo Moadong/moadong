@@ -40,7 +40,6 @@ const RunnerGamePage = () => {
   const { data: yesterdayChampions = [] } = useRunnerYesterdayChampions();
   const { mutate: submitScoreMutate } = usePostRunnerScore();
 
-  // 최고점 갱신 시 자동 제출. 닉네임 설정 전 로컬에 쌓인 점수도 제출하기 위해 0에서 시작한다
   const submittedScoreRef = useRef(0);
   useEffect(() => {
     if (bestScore > submittedScoreRef.current && nickname) {
@@ -56,7 +55,6 @@ const RunnerGamePage = () => {
         },
       );
     }
-    // submitScoreMutate·trackEvent는 마운트 후 변하지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bestScore, nickname]);
 
@@ -84,8 +82,9 @@ const RunnerGamePage = () => {
               ref={canvasRef}
               width={W}
               height={H}
-              onClick={handleJump}
-              onTouchStart={(e) => {
+              role='img'
+              aria-label='모아동 런너 게임 화면'
+              onPointerDown={(e) => {
                 e.preventDefault();
                 handleJump();
               }}
@@ -100,19 +99,22 @@ const RunnerGamePage = () => {
             <S.NicknameGuide>
               닉네임을 설정하면 최고 점수가 자동으로 저장됩니다
             </S.NicknameGuide>
-            <S.NicknameRow>
+            <S.NicknameRow
+              onSubmit={(e) => {
+                e.preventDefault();
+                confirmNickname();
+              }}
+            >
               <S.NicknameInput
+                aria-label='닉네임'
                 placeholder='닉네임 입력 (최대 20자)'
                 value={nicknameInput}
                 onChange={(e) => setNicknameInput(e.target.value)}
                 maxLength={20}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') confirmNickname();
-                }}
                 autoFocus={isEditingNickname}
               />
               <S.NicknameConfirmButton
-                onClick={confirmNickname}
+                type='submit'
                 disabled={!nicknameInput.trim() || isPatchingNickname}
               >
                 확인
