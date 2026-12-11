@@ -54,6 +54,8 @@ React SPA는 클라이언트 사이드 렌더링이라 카카오톡/페이스북
 
 **감지 AI 답변엔진:** GPTBot·OAI-SearchBot·ClaudeBot·PerplexityBot·bingbot·Applebot은 기존 `bot` 토큰으로 매칭된다. `bot`이 없는 실시간 브라우징 에이전트(`ChatGPT-User`, `Claude-User`, `Perplexity-User`, `Google-Extended`)는 개별 토큰으로 추가했다. 새 에이전트를 넣을 때는 UA에 `bot`/`crawl`이 이미 들어있는지 먼저 확인할 것.
 
+**감지 국내 검색로봇:** 네이버 `Yeti/1.1`, 다음 `Daum/4.1`. 둘 다 UA에 `bot`/`crawl`이 없어 개별 토큰(`yeti`, `daum/`)으로 넣었다. 다음 앱 인앱 브라우저는 UA에 `DaumApps/<버전>`을 실으므로 `daum`만 넣으면 실제 사용자가 걸린다. 그래서 슬래시까지 맞춘다.
+
 > 카카오는 인앱 브라우저(`KAKAOTALK <버전>`)와 스크랩 봇(`kakaotalk-scrap`)이 UA가 다르다. 봇만 감지해야 실제 사용자가 SPA를 받는다. ([인앱 브라우저 오탐 위험](#현재-구조의-실질적-위험) 참고)
 
 ## 새 라우트에 OG 추가 방법
