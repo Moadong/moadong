@@ -27,6 +27,7 @@ import {
   GRAVITY,
   GROUND_Y,
   H,
+  INITIAL_SPEED,
   JUMP_V,
   makeInitialState,
   MILESTONE_FLASH_TICKS,
@@ -259,6 +260,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
         if (state.scoreTick >= SCORE_INTERVAL) {
           state.scoreTick = 0;
           state.score++;
+          state.speed = INITIAL_SPEED + Math.floor(state.score / 100);
           if (state.score > 0 && state.score % 100 === 0) {
             state.milestoneFlashTick = MILESTONE_FLASH_TICKS;
             playMilestoneSound();
