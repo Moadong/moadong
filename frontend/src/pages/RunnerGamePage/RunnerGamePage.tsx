@@ -80,7 +80,7 @@ const RunnerGamePage = () => {
             </S.NicknameOverlay>
           )}
           <S.GameCard>
-            <canvas
+            <S.GameCanvas
               ref={canvasRef}
               width={W}
               height={H}
@@ -88,12 +88,6 @@ const RunnerGamePage = () => {
               onTouchStart={(e) => {
                 e.preventDefault();
                 handleJump();
-              }}
-              style={{
-                display: 'block',
-                width: '100%',
-                aspectRatio: '1180 / 458',
-                cursor: 'pointer',
               }}
             />
           </S.GameCard>

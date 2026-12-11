@@ -137,6 +137,17 @@ export const RankingRow = styled.div`
   }
 `;
 
+export const GameCanvas = styled.canvas`
+  display: block;
+  width: 100%;
+  aspect-ratio: 1180 / 458;
+  cursor: pointer;
+
+  ${media.mobile} {
+    aspect-ratio: 800 / 458;
+  }
+`;
+
 export const NicknameCard = styled.div`
   width: 100%;
   margin-top: 12px;
