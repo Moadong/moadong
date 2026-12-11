@@ -50,12 +50,53 @@ export const PageDescription = styled.p`
   margin: 0;
 `;
 
+export const GameSection = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+`;
+
 export const GameCard = styled.div`
   width: 100%;
   background: ${({ theme }) => theme.colors.base.white};
   border-radius: 16px;
   box-shadow: 0 2px 16px rgba(0, 0, 0, 0.07);
   overflow: hidden;
+`;
+
+export const NicknameOverlay = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+`;
+
+export const NicknameOverlayText = styled.span`
+  font-size: 0.8rem;
+  color: ${({ theme }) => theme.colors.gray[600]};
+  white-space: nowrap;
+`;
+
+export const NicknameOverlayButton = styled.button`
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1.5px solid ${({ theme }) => theme.colors.gray[300]};
+  background: transparent;
+  color: ${({ theme }) => theme.colors.gray[500]};
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.gray[500]};
+    color: ${({ theme }) => theme.colors.gray[700]};
+  }
 `;
 
 export const HintText = styled.p`
@@ -95,7 +136,6 @@ export const RankingRow = styled.div`
   }
 `;
 
-/* 닉네임 섹션 */
 export const NicknameCard = styled.div`
   width: 100%;
   margin-top: 12px;
@@ -168,44 +208,8 @@ export const NicknameConfirmButton = styled.button`
   }
 `;
 
-export const NicknameDisplay = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-`;
-
-export const NicknameLabel = styled.span`
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: ${({ theme }) => theme.colors.gray[800]};
-`;
-
-export const BestScoreText = styled.span`
-  font-family: ${RETRO};
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: ${({ theme }) => theme.colors.gray[600]};
-  letter-spacing: 0.05em;
-  flex: 1;
-`;
-
-export const NicknameChangeButton = styled.button`
-  flex-shrink: 0;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 6px;
-  border: 1.5px solid ${({ theme }) => theme.colors.gray[300]};
-  background: transparent;
-  color: ${({ theme }) => theme.colors.gray[500]};
+export const NicknameErrorText = styled.p`
+  margin: 8px 0 0;
   font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    color 0.15s;
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.gray[500]};
-    color: ${({ theme }) => theme.colors.gray[700]};
-  }
+  color: #e53e3e;
 `;

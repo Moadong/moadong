@@ -2,7 +2,7 @@ import { colors } from '@/styles/theme/colors';
 
 export const W = 800;
 export const H = 458;
-export const GROUND_Y = H - 128; // 330
+export const GROUND_Y = H - 128;
 export const BG_CLOUD_H = Math.round((167 / 642) * H); // ≈ 119px
 
 export const CHAR_X = 85;
@@ -27,7 +27,6 @@ export const MILESTONE_FLASH_TICKS = 50;
 
 export const RETRO_FONT = "'Courier New', Courier, monospace";
 
-// 게임 전용 색상 (테마에 없는 하늘 그라데이션)
 const CANVAS_SKY_LEFT = '#FAFEFF';
 const CANVAS_SKY_RIGHT = '#A5E8F3';
 
@@ -57,6 +56,7 @@ export interface GameState {
   score: number;
   scoreTick: number;
   milestoneFlashTick: number;
+  newBestSoundPlayed: boolean;
   rafId: number | null;
 }
 
@@ -77,11 +77,11 @@ export function makeInitialState(): GameState {
     score: 0,
     scoreTick: 0,
     milestoneFlashTick: 0,
+    newBestSoundPlayed: false,
     rafId: null,
   };
 }
 
-// 가로 타일링: scrollX 기준으로 이미지를 가로로 반복 배치
 export function tileDraw(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -154,34 +154,43 @@ export function getTimeUntilMidnightKST(): string {
   const KST_OFFSET = 9 * 60 * 60 * 1000;
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
   const nowKST = Date.now() + KST_OFFSET;
-  const diff = MS_PER_DAY - (nowKST % MS_PER_DAY);
+  const diff = (MS_PER_DAY - (nowKST % MS_PER_DAY)) % MS_PER_DAY;
   const h = Math.floor(diff / (1000 * 60 * 60));
   const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
   const s = Math.floor((diff % (1000 * 60)) / 1000);
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+const NEW_BEST_COLOR = colors.secondary[5].main;
+
 export function drawHUD(
   ctx: CanvasRenderingContext2D,
   score: number,
   bestScore: number,
   milestoneFlashTick: number,
+  isNewBest: boolean,
 ) {
   ctx.textBaseline = 'top';
   ctx.textAlign = 'right';
   ctx.font = `bold 16px ${RETRO_FONT}`;
 
-  const currentStr = pad(score);
-  const bestStr = pad(bestScore > 0 ? bestScore : score);
+  if (bestScore > 0) {
+    ctx.fillStyle = colors.gray[600];
+    ctx.fillText(`HI ${pad(bestScore)}`, W - 16 - 52, 14);
+  }
 
-  ctx.fillStyle = colors.gray[600];
-  ctx.fillText(`HI ${bestStr}`, W - 16 - 52, 14);
-
-  // 마일스톤 플래시 중엔 브랜드 컬러로 깜빡
   const isFlashing =
     milestoneFlashTick > 0 && Math.floor(milestoneFlashTick / 4) % 2 === 0;
-  ctx.fillStyle = isFlashing ? colors.primary[900] : colors.gray[800];
-  ctx.fillText(currentStr, W - 16, 14);
+
+  if (isNewBest) {
+    ctx.shadowColor = NEW_BEST_COLOR;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = NEW_BEST_COLOR;
+  } else {
+    ctx.fillStyle = isFlashing ? colors.primary[900] : colors.gray[800];
+  }
+  ctx.fillText(pad(score), W - 16, 14);
+  ctx.shadowBlur = 0;
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -233,7 +242,6 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, status: GameStatus) {
   ctx.textBaseline = 'alphabetic';
 }
 
-// 충돌 감지 (20% 여유 여백)
 export function checkCollision(state: GameState, obs: Obstacle): boolean {
   const m = 0.2;
   const cx1 = CHAR_X + CHAR_W * m;
