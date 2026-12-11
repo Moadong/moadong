@@ -18,6 +18,7 @@ export const GRAVITY = 1.1;
 export const JUMP_V = -16;
 export const FRAME_DURATION = 5;
 export const INITIAL_SPEED = 6;
+export const MAX_SPEED = 20;
 export const OBS_SPAWN_MIN_PX = 350;
 export const OBS_SPAWN_MAX_PX = 950;
 export const SCORE_INTERVAL = 10;
@@ -151,7 +152,7 @@ export function tileDraw(
   const step = Math.ceil(tileW);
   const offset = Math.floor(((scrollX % tileW) + tileW) % tileW);
   for (let x = -offset; x < W; x += step) {
-    ctx.drawImage(img, x, destY, step + 1, tileH);
+    ctx.drawImage(img, Math.round(x), destY, step + 1, tileH);
   }
 }
 
@@ -318,7 +319,7 @@ export function drawObstacle(
   const y = GROUND_Y - drawH - 14;
   const img = obs.type === 'cat' ? catImg : cardImg;
   if (img && img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, obs.x, y, obs.w, drawH);
+    ctx.drawImage(img, Math.round(obs.x), y, obs.w, drawH);
   }
 }
 

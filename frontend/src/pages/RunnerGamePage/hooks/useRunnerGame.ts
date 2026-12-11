@@ -32,6 +32,7 @@ import {
   INITIAL_SPEED,
   JUMP_V,
   makeInitialState,
+  MAX_SPEED,
   MILESTONE_FLASH_TICKS,
   OBS_SPAWN_MAX_PX,
   OBS_SPAWN_MIN_PX,
@@ -267,7 +268,10 @@ export function useRunnerGame(): UseRunnerGameReturn {
         if (state.scoreTick >= SCORE_INTERVAL) {
           state.scoreTick = 0;
           state.score++;
-          state.speed = INITIAL_SPEED + Math.floor(state.score / 100);
+          state.speed = Math.min(
+            INITIAL_SPEED + Math.floor(state.score / 100),
+            MAX_SPEED,
+          );
           if (state.score > 0 && state.score % 100 === 0) {
             state.milestoneFlashTick = MILESTONE_FLASH_TICKS;
             playMilestoneSound();
