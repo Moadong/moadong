@@ -242,7 +242,6 @@ export function drawBackground(
     }
   }
 
-  // 배경 이미지 + 야간 어둠 오버레이
   if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
     const tileW = bgImg.naturalWidth * (H / bgImg.naturalHeight);
     const bgOffsetY = GROUND_Y - (H - 128);
