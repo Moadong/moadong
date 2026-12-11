@@ -177,3 +177,4 @@ npm run codex:check      # 위 결과와 .codex/skills가 같은지 검사 (CI�
 | OG 태그 (`middleware.ts`) | [`docs/claude/og.md`](docs/claude/og.md) |
 | Figma 시안 ↔ Storybook 대조 | [`scripts/figma-story-diff/CLAUDE.md`](scripts/figma-story-diff/CLAUDE.md) |
 | 버튼 인벤토리·시안 대조·before/after | [`scripts/button-migration/CLAUDE.md`](scripts/button-migration/CLAUDE.md) |
+| 모아동 런너 게임 페이지 | [`src/pages/RunnerGamePage/CLAUDE.md`](src/pages/RunnerGamePage/CLAUDE.md) |
