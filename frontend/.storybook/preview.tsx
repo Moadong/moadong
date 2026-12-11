@@ -93,6 +93,9 @@ const preview: Preview = {
       // 위반을 패널에만 보여 주고 빌드·Chromatic은 막지 않는다.
       test: 'todo',
     },
+    // 스냅샷 한도 때문에 Chromatic은 공통 컴포넌트(src/components/common)만 찍는다.
+    // 그 스토리들이 disableSnapshot: false와 modes를 직접 켠다(modes.ts).
+    chromatic: { disableSnapshot: true },
   },
 };
 

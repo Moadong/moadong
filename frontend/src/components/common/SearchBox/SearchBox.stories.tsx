@@ -1,11 +1,13 @@
 import { MemoryRouter } from 'react-router-dom';
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import SearchBox from './SearchBox';
 
 const meta = {
   title: 'Common/SearchBox',
   component: SearchBox,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
     docs: {
       description: {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { colors } from '@/styles/theme/colors';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Button from '../Button/Button';
 import ResponsiveSheet from './ResponsiveSheet';
 
@@ -8,6 +9,7 @@ const meta = {
   title: 'Components/Common/ResponsiveSheet',
   component: ResponsiveSheet,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
   },
   tags: ['autodocs'],

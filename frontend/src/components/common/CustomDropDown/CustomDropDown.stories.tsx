@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import styled from 'styled-components';
+import { responsiveModes } from '../../../../.storybook/modes';
 import { CustomDropDown } from './CustomDropDown';
 
 const meta = {
   title: 'Components/Common/CustomDropDown',
   component: CustomDropDown,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   tags: ['autodocs'],

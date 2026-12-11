@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Meta, StoryObj } from '@storybook/react';
+import { allModes, responsiveModes } from '../../../../.storybook/modes';
 import Filter from './Filter';
 import * as Styled from './Filter.styles';
 
@@ -16,6 +17,10 @@ const meta = {
     hasNotification: false,
   },
   parameters: {
+    chromatic: {
+      disableSnapshot: false,
+      modes: { ...responsiveModes, webview: allModes.webview },
+    },
     layout: 'fullscreen',
     docs: {
       description: {

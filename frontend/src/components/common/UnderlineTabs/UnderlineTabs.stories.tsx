@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { INITIAL_VIEWPORTS } from 'storybook/viewport';
+import { responsiveModes } from '../../../../.storybook/modes';
 import UnderlineTabs from './UnderlineTabs';
 
 const SAMPLE_TABS = [
@@ -31,6 +32,7 @@ const meta = {
   title: 'Components/Common/UnderlineTabs',
   component: UnderlineTabs,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
     docs: {
       description: {
@@ -62,6 +64,8 @@ export const CenterOnMobile: Story = {
     centerOnMobile: true,
   },
   parameters: {
+    // 모바일 가운데 정렬을 보는 스토리라 데스크톱 스냅샷은 찍지 않는다.
+    chromatic: { modes: { desktop: { disable: true } } },
     viewport: {
       options: INITIAL_VIEWPORTS,
       defaultViewport: 'iphone6',

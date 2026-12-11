@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { userEvent, within } from 'storybook/test';
 import { SATISFACTION_ASK_THRESHOLD } from '@/constants/appReview';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { allModes } from '../../../../.storybook/modes';
 import SatisfactionModal from './SatisfactionModal';
 
 // 노출 조건(useSatisfactionSurvey)을 건드리는 저장소 키. 스토리가 끝나면 원래 값으로 되돌린다.
@@ -18,6 +19,7 @@ const meta = {
   title: 'Components/Common/SatisfactionModal',
   component: SatisfactionModal,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: { webview: allModes.webview } },
     layout: 'fullscreen',
     docs: {
       description: {
