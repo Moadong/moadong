@@ -71,7 +71,8 @@ export const CenterOnMobile: Story = {
       defaultViewport: 'iphone6',
     },
   },
-  // defaultViewport는 Chromatic 스냅샷 폭에 쓰이고, Storybook 10 화면은 globals.viewport를 읽는다.
+  // Storybook 10 화면은 globals.viewport를 읽는다. Chromatic 스냅샷 폭은 meta의 mobile 모드가 정한다
+  // (모드가 viewport를 정하면 Chromatic은 globals.viewport를 무시한다).
   globals: { viewport: { value: 'iphone6', isRotated: false } },
   render: () => <InteractiveTabs centerOnMobile />,
 };

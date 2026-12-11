@@ -7,7 +7,8 @@ export const allModes = {
   'webview tablet': { viewport: 'tablet', webview: 'on' },
 } as const;
 
-// 공통 컴포넌트의 미디어 쿼리는 거의 다 max-width라서 가장 좁은 폭과 넓은 폭 두 장이면 분기를 다 탄다.
+// 공통 컴포넌트의 미디어 쿼리는 거의 다 max-width라서 375px(모든 쿼리 적용)과 1280px(laptop만 적용) 두 장으로 본다.
+// 1281px 이상의 기본 스타일과 중간 폭(mobile·tablet 경계)은 찍지 않는다.
 export const responsiveModes = {
   mobile: allModes.mobile,
   desktop: allModes.desktop,
