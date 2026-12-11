@@ -155,6 +155,8 @@ export const USER_EVENT = {
   RUNNER_GAME_STARTED: 'Runner Game Started',
   /** 런너 게임 오버 (장애물 충돌) */
   RUNNER_GAME_OVER: 'Runner Game Over',
+  /** 런너 최고 기록 경신 (gameover 시점, score: 새 최고 기록) */
+  RUNNER_BEST_SCORE_ACHIEVED: 'Runner Best Score Achieved',
   /** 런너 점수 저장 성공 */
   RUNNER_SCORE_SAVED: 'Runner Score Saved',
 
