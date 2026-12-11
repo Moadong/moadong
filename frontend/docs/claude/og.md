@@ -54,7 +54,7 @@ React SPA는 클라이언트 사이드 렌더링이라 카카오톡/페이스북
 
 **감지 AI 답변엔진:** GPTBot·OAI-SearchBot·ClaudeBot·PerplexityBot·bingbot·Applebot은 기존 `bot` 토큰으로 매칭된다. `bot`이 없는 실시간 브라우징 에이전트(`ChatGPT-User`, `Claude-User`, `Perplexity-User`, `Google-Extended`)는 개별 토큰으로 추가했다. 새 에이전트를 넣을 때는 UA에 `bot`/`crawl`이 이미 들어있는지 먼저 확인할 것.
 
-**감지 국내 검색로봇:** 네이버 `Yeti/1.1`, 다음 `Daum/4.1`. 둘 다 UA에 `bot`/`crawl`이 없어 개별 토큰(`yeti`, `daum/`)으로 넣었다. 다음 앱 인앱 브라우저는 UA에 `DaumApps/<버전>`을 실으므로 `daum`만 넣으면 실제 사용자가 걸린다. 그래서 슬래시까지 맞춘다.
+**감지 국내 검색로봇:** 네이버 `Yeti/1.1`, 다음 `Daum/4.1`·`Daum-Search/1.0`·`Daum-Preview/1.0`. 모두 UA에 `bot`/`crawl`이 없어 개별 토큰(`yeti`, `daum/`, `daum-search`, `daum-preview`)으로 넣었다. 다음 앱 인앱 브라우저는 UA에 `DaumApps/<버전>`을 실으므로 `daum`만 넣으면 실제 사용자가 걸린다. 그래서 공식 문서에 나온 로봇 토큰만 맞춘다. UA 원문은 [네이버 검색로봇 확인 방법](https://searchadvisor.naver.com/guide/seo-basic-firewall), [다음 검색 도움말](https://cs.daum.net/faq/15/4118.html?faqId=28961)에 있고, 두 곳 모두 세부 형식은 예고 없이 바뀔 수 있다고 적고 있다.
 
 토큰을 넣거나 좁힐 때는 `middleware.test.ts`의 UA 표에 봇 UA와, 겹칠 수 있는 인앱 브라우저 UA를 함께 추가한다.
 

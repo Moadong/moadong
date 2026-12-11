@@ -12,9 +12,16 @@ describe('CRAWLER_PATTERN', () => {
     ],
     [
       '다음 Daum/4.1',
-      'Mozilla/5.0 (compatible; Daum/4.1; +http://cs.daum.net/faq/15/4118.html?faqId=28966)',
+      'Mozilla/5.0 (compatible; Daum/4.1; +https://cs.daum.net/faq/service/15/category/4118/detail/28966)',
     ],
-    ['다음 Daum/4.1 단독', 'Daum/4.1'],
+    [
+      '다음 Daum-Search',
+      'Mozilla/5.0 (compatible; Daum-Search/1.0; +https://cs.daum.net/faq/service/15/category/4118/detail/28961)',
+    ],
+    [
+      '다음 Daum-Preview',
+      'Mozilla/5.0 (compatible; Daum-Preview/1.0; +https://cs.daum.net/faq/service/15/category/4118/detail/28961)',
+    ],
     [
       'GPTBot',
       'Mozilla/5.0 (compatible; GPTBot/1.3; +https://openai.com/gptbot)',
