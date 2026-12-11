@@ -2,19 +2,17 @@ import { colors } from '@/styles/theme/colors';
 
 export const W = 800;
 export const H = 458;
-export const GROUND_Y = H - 128;
+export const GROUND_Y = H - 90;
 export const BG_CLOUD_H = Math.round((167 / 642) * H); // ≈ 119px
 
 export const CHAR_X = 85;
 export const CHAR_W = 100;
 export const CHAR_H = 150;
 
-export const CAT_W = 75;
-// 캔버스 내부 800px → 표시 1180px (×1.475) 가로 늘어남을 보정해 원본(150×97) 비율 유지
-export const CAT_H = Math.round(CAT_W * (1180 / 800) * (97 / 150)); // ≈ 72
-export const CARD_W = 70;
-// 캔버스 내부 800px → 표시 1180px (×1.475) 가로 늘어남을 보정해 원본(141×132) 비율 유지
-export const CARD_H = Math.round(CARD_W * (1180 / 800) * (132 / 141)); // ≈ 97
+export const CAT_W = 55;
+export const CAT_H = Math.round(CAT_W * (97 / 150)); // ≈ 36 (원본 150×97 비율)
+export const CARD_W = 50;
+export const CARD_H = Math.round(CARD_W * (132 / 141)); // ≈ 47 (원본 141×132 비율)
 
 export const GRAVITY = 0.7;
 export const JUMP_V = -15;
@@ -116,8 +114,21 @@ export function drawBackground(
 
   if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
     const tileW = bgImg.naturalWidth * (H / bgImg.naturalHeight);
-    tileDraw(ctx, bgImg, state.bgX, 0, tileW, H);
+    // bg.png는 GROUND_Y = H-128 기준으로 디자인됨 → 변경분만큼 아래로 이동
+    const bgOffsetY = GROUND_Y - (H - 128);
+    tileDraw(ctx, bgImg, state.bgX, bgOffsetY, tileW, H);
   }
+}
+
+const MOBILE_CHAR_SCALE = 1.1;
+const MOBILE_OBS_SCALE = 1.4;
+
+function getCharDrawScale(cssStretchX: number): number {
+  return cssStretchX < 1.2 ? MOBILE_CHAR_SCALE : cssStretchX;
+}
+
+function getObsDrawScale(cssStretchX: number): number {
+  return cssStretchX < 1.2 ? MOBILE_OBS_SCALE : cssStretchX;
 }
 
 export function drawCharacter(
@@ -125,11 +136,21 @@ export function drawCharacter(
   state: GameState,
   images: (HTMLImageElement | null)[],
   gameoverImg: HTMLImageElement | null,
+  cssStretchX: number,
 ) {
   const img =
     state.status === 'gameover' ? gameoverImg : images[state.frameIndex];
   if (img && img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, CHAR_X, state.charY, CHAR_W, CHAR_H);
+    const isMobile = cssStretchX < 1.2;
+    const scale = getCharDrawScale(cssStretchX);
+    const drawW = isMobile
+      ? Math.round(CHAR_W * scale)
+      : Math.round(CHAR_W / cssStretchX);
+    const drawH = isMobile ? Math.round(CHAR_H * scale) : CHAR_H;
+    const drawX = CHAR_X + Math.round((CHAR_W - drawW) / 2);
+    // 발 위치를 charY + CHAR_H에 고정해 점프 중에도 바닥 기준이 흔들리지 않도록
+    const drawY = state.charY + CHAR_H - drawH + (isMobile ? 8 : 0);
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
   }
 }
 
@@ -138,11 +159,14 @@ export function drawObstacle(
   obs: Obstacle,
   catImg: HTMLImageElement | null,
   cardImg: HTMLImageElement | null,
+  cssStretchX: number,
 ) {
-  const y = GROUND_Y - obs.h - 14;
+  const naturalRatio = obs.type === 'cat' ? 97 / 150 : 132 / 141;
+  const drawH = Math.round(obs.w * getObsDrawScale(cssStretchX) * naturalRatio);
+  const y = GROUND_Y - drawH - 14;
   const img = obs.type === 'cat' ? catImg : cardImg;
   if (img && img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, obs.x, y, obs.w, obs.h);
+    ctx.drawImage(img, obs.x, y, obs.w, drawH);
   }
 }
 
@@ -242,17 +266,23 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, status: GameStatus) {
   ctx.textBaseline = 'alphabetic';
 }
 
-export function checkCollision(state: GameState, obs: Obstacle): boolean {
+export function checkCollision(
+  state: GameState,
+  obs: Obstacle,
+  cssStretchX: number,
+): boolean {
   const m = 0.2;
   const cx1 = CHAR_X + CHAR_W * m;
   const cy1 = state.charY + CHAR_H * m;
   const cx2 = CHAR_X + CHAR_W * (1 - m);
   const cy2 = state.charY + CHAR_H * (1 - m);
 
+  const naturalRatio = obs.type === 'cat' ? 97 / 150 : 132 / 141;
+  const obsH = Math.round(obs.w * getObsDrawScale(cssStretchX) * naturalRatio);
   const ox1 = obs.x + obs.w * m;
-  const oy1 = GROUND_Y - obs.h + obs.h * m;
+  const oy1 = GROUND_Y - obsH + obsH * m;
   const ox2 = obs.x + obs.w * (1 - m);
-  const oy2 = GROUND_Y - obs.h * m;
+  const oy2 = GROUND_Y - obsH * m;
 
   return cx1 < ox2 && cx2 > ox1 && cy1 < oy2 && cy2 > oy1;
 }

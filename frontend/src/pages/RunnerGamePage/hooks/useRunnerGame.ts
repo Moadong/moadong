@@ -210,6 +210,10 @@ export function useRunnerGame(): UseRunnerGameReturn {
     const tick = () => {
       const state = stateRef.current;
       const imgs = imagesRef.current;
+      const cssStretchX =
+        canvas.clientHeight > 0
+          ? (canvas.clientWidth * H) / (canvas.clientHeight * W)
+          : 1;
 
       if (state.status === 'running') {
         state.cloudX += state.speed * 0.08;
@@ -238,7 +242,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
         if (state.nextObsIn <= 0) spawnObstacle(state);
 
         for (const obs of state.obstacles) {
-          if (checkCollision(state, obs)) {
+          if (checkCollision(state, obs, cssStretchX)) {
             state.status = 'gameover';
             state.charY = GROUND_Y - CHAR_H;
             state.charVY = 0;
@@ -281,9 +285,9 @@ export function useRunnerGame(): UseRunnerGameReturn {
       ctx.clearRect(0, 0, W, H);
       drawBackground(ctx, state, imgs.bg, imgs.bgCloud);
       state.obstacles.forEach((obs) =>
-        drawObstacle(ctx, obs, imgs.cat, imgs.card),
+        drawObstacle(ctx, obs, imgs.cat, imgs.card, cssStretchX),
       );
-      drawCharacter(ctx, state, imgs.charRun, imgs.charGameover);
+      drawCharacter(ctx, state, imgs.charRun, imgs.charGameover, cssStretchX);
       if (state.status !== 'running') drawOverlay(ctx, state.status);
       const isNewBest =
         state.status === 'running' &&

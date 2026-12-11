@@ -143,7 +143,7 @@ export const GameCanvas = styled.canvas`
   aspect-ratio: 1180 / 458;
   cursor: pointer;
 
-  ${media.mobile} {
+  ${media.tablet} {
     aspect-ratio: 800 / 458;
   }
 `;
