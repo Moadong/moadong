@@ -12,7 +12,7 @@ import {
 // (채팅 링크 미리보기 봇은 UA에 `facebookexternalhit`도 함께 실어 이미 매칭된다)
 // 네이버(`Yeti/1.1`)·다음(`Daum/4.1`) 검색로봇은 UA에 `bot`/`crawl`이 없다.
 // 다음은 앱 인앱 브라우저(`DaumApps/<버전>`) 오탐을 피하려 `daum/`까지 맞춘다.
-const CRAWLER_PATTERN =
+export const CRAWLER_PATTERN =
   /bot|crawl|facebookexternalhit|twitterbot|kakaotalk-scrap|line-poker|linespider|whatsapp|telegram|discord|slack|chatgpt-user|claude-user|perplexity-user|google-extended|yeti|daum\//i;
 
 const API_BASE = process.env.VITE_API_BASE_URL;
