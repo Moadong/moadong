@@ -2,6 +2,7 @@ import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 
 const RETRO = "'Courier New', Courier, monospace";
+const ERROR_TEXT_COLOR = '#E53E3E';
 
 export const PageContainer = styled.div`
   min-height: 100vh;
@@ -211,5 +212,5 @@ export const NicknameConfirmButton = styled.button`
 export const NicknameErrorText = styled.p`
   margin: 8px 0 0;
   font-size: 0.75rem;
-  color: #e53e3e;
+  color: ${ERROR_TEXT_COLOR};
 `;

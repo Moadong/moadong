@@ -144,11 +144,10 @@ export function useRunnerGame(): UseRunnerGameReturn {
   const [nickname, setNickname] = useState<string>(() => getStoredNickname());
   // getStoredNickname()이 만료된 세션을 clearSession()으로 지운 뒤에 실행해야
   // 새 UUID가 올바르게 발급된다
-  const sessionId = useRef(getOrCreateSessionId()).current;
-  const bestScoreRef = useRef<number>(getInitialBestScore());
-  const [bestScore, setBestScore] = useState<number>(
-    () => bestScoreRef.current,
-  );
+  const [sessionId] = useState(() => getOrCreateSessionId());
+  const initialBestScore = getInitialBestScore();
+  const bestScoreRef = useRef<number>(initialBestScore);
+  const [bestScore, setBestScore] = useState<number>(initialBestScore);
   const [nicknameInput, setNicknameInput] = useState('');
   const [isEditingNickname, setIsEditingNickname] = useState(false);
 
