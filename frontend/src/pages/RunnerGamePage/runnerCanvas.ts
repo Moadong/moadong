@@ -70,7 +70,7 @@ export function makeInitialState(): GameState {
     frameTick: 0,
     speed: INITIAL_SPEED,
     obstacles: [],
-    nextObsIn: 80,
+    nextObsIn: 200,
     obsId: 0,
     bgX: 0,
     cloudX: 0,

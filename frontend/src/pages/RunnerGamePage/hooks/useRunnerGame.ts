@@ -212,7 +212,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
 
       if (state.status === 'running') {
         state.cloudX += state.speed * 0.08;
-        state.bgX += state.speed * 0.3;
+        state.bgX += state.speed;
 
         state.charVY += GRAVITY;
         state.charY += state.charVY;
