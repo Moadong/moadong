@@ -23,7 +23,7 @@ export const OBS_SPAWN_MIN_PX = 350;
 export const OBS_SPAWN_MAX_PX = 950;
 export const SCORE_INTERVAL = 10;
 export const MILESTONE_FLASH_TICKS = 50;
-export const ITEM_SCORE_START = 900;
+export const ITEM_SCORE_START = 800;
 export const ITEM_W = 44;
 export const ITEM_H = 44;
 
