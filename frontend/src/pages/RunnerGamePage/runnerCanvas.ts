@@ -14,10 +14,10 @@ export const CAT_H = Math.round(CAT_W * (97 / 150)); // ≈ 36 (원본 150×97 �
 export const CARD_W = 50;
 export const CARD_H = Math.round(CARD_W * (132 / 141)); // ≈ 47 (원본 141×132 비율)
 
-export const GRAVITY = 0.7;
-export const JUMP_V = -15;
+export const GRAVITY = 1.1;
+export const JUMP_V = -16;
 export const FRAME_DURATION = 5;
-export const INITIAL_SPEED = 5;
+export const INITIAL_SPEED = 6;
 export const OBS_SPAWN_MIN_PX = 350;
 export const OBS_SPAWN_MAX_PX = 950;
 export const SCORE_INTERVAL = 10;
