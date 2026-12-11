@@ -1,4 +1,5 @@
 import {
+  CAT_W,
   CHAR_H,
   CHAR_W,
   CHAR_X,
@@ -52,41 +53,34 @@ function makeObs(x: number, w: number, h: number): Obstacle {
 }
 
 describe('checkCollision', () => {
-  // 캐릭터 중심 (20% 여백 적용 후):
-  //   cx1 = CHAR_X + CHAR_W * 0.2
-  //   cy1 = charY  + CHAR_H * 0.2  (charY = GROUND_Y - CHAR_H)
-  //   cx2 = CHAR_X + CHAR_W * 0.8
-  //   cy2 = charY  + CHAR_H * 0.8
+  // cssStretchX=1.0(모바일) 기준. checkCollision은 obs.w로 높이를 계산한다.
+  const CSS_STRETCH = 1.0;
 
   it('장애물이 캐릭터 히트박스 안에 있으면 충돌로 판정한다', () => {
     const charY = GROUND_Y - CHAR_H;
     const state = makeState(charY);
-    // 캐릭터 히트박스 중앙에 장애물 배치
     const obsX = CHAR_X + CHAR_W * 0.3;
-    const obsH = CHAR_H * 0.5;
-    const obs = makeObs(obsX, CHAR_W * 0.3, obsH);
-    expect(checkCollision(state, obs)).toBe(true);
+    const obs = makeObs(obsX, CAT_W, 0);
+    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(true);
   });
 
   it('장애물이 캐릭터 오른쪽에 있으면 충돌하지 않는다', () => {
     const state = makeState(GROUND_Y - CHAR_H);
-    const obs = makeObs(CHAR_X + CHAR_W * 2, 60, 80);
-    expect(checkCollision(state, obs)).toBe(false);
+    const obs = makeObs(CHAR_X + CHAR_W * 2, CAT_W, 0);
+    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
   });
 
   it('장애물이 캐릭터 왼쪽을 완전히 지나쳤으면 충돌하지 않는다', () => {
     const state = makeState(GROUND_Y - CHAR_H);
-    const obs = makeObs(CHAR_X - 200, 60, 80);
-    expect(checkCollision(state, obs)).toBe(false);
+    const obs = makeObs(CHAR_X - 200, CAT_W, 0);
+    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
   });
 
   it('캐릭터가 점프해서 장애물 위를 넘으면 충돌하지 않는다', () => {
-    // 캐릭터를 충분히 높이 올린다 (히트박스가 장애물 위에 있도록)
     const highCharY = GROUND_Y - CHAR_H - 200;
     const state = makeState(highCharY);
-    // 장애물은 지면 근처
-    const obs = makeObs(CHAR_X + 10, 60, 80);
-    expect(checkCollision(state, obs)).toBe(false);
+    const obs = makeObs(CHAR_X + 10, CAT_W, 0);
+    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
   });
 });
 

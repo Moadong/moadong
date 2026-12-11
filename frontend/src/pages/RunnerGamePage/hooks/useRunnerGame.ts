@@ -165,7 +165,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
     bgCloud: loadAsset('bg_cloud.png'),
   });
 
-  function spawnObstacle(state: GameState) {
+  function spawnObstacle(state: GameState, speedNorm: number) {
     const type: Obstacle['type'] = Math.random() < 0.5 ? 'cat' : 'card';
     state.obstacles.push({
       id: state.obsId++,
@@ -177,7 +177,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
     // 픽셀 간격을 현재 속도로 나눠 프레임 수 환산 → 속도가 빨라져도 체감 간격 유지
     const gapPx =
       OBS_SPAWN_MIN_PX + Math.random() * (OBS_SPAWN_MAX_PX - OBS_SPAWN_MIN_PX);
-    state.nextObsIn = Math.round(gapPx / state.speed);
+    state.nextObsIn = Math.round(gapPx / (state.speed * speedNorm));
   }
 
   function startGame() {
@@ -214,10 +214,12 @@ export function useRunnerGame(): UseRunnerGameReturn {
         canvas.clientHeight > 0
           ? (canvas.clientWidth * H) / (canvas.clientHeight * W)
           : 1;
+      // 데스크탑 기준 시각 속도로 통일 (데스크탑: 1180/800 CSS stretch)
+      const speedNorm = (1180 / W) / cssStretchX;
 
       if (state.status === 'running') {
-        state.cloudX += state.speed * 0.08;
-        state.bgX += state.speed;
+        state.cloudX += state.speed * speedNorm * 0.08;
+        state.bgX += state.speed * speedNorm;
 
         state.charVY += GRAVITY;
         state.charY += state.charVY;
@@ -236,10 +238,10 @@ export function useRunnerGame(): UseRunnerGameReturn {
 
         state.obstacles = state.obstacles.filter((o) => o.x + o.w > -10);
         state.obstacles.forEach((o) => {
-          o.x -= state.speed;
+          o.x -= state.speed * speedNorm;
         });
         state.nextObsIn--;
-        if (state.nextObsIn <= 0) spawnObstacle(state);
+        if (state.nextObsIn <= 0) spawnObstacle(state, speedNorm);
 
         for (const obs of state.obstacles) {
           if (checkCollision(state, obs, cssStretchX)) {
