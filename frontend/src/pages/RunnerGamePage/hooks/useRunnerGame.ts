@@ -21,6 +21,7 @@ import {
   drawCharacter,
   drawHUD,
   drawMilestoneText,
+  drawNightTint,
   drawObstacle,
   drawOverlay,
   FRAME_DURATION,
@@ -292,6 +293,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
         drawObstacle(ctx, obs, imgs.cat, imgs.card, cssStretchX),
       );
       drawCharacter(ctx, state, imgs.charRun, imgs.charGameover, cssStretchX);
+      drawNightTint(ctx, nightFactor);
       if (state.status !== 'running') drawOverlay(ctx, state.status);
       const isNewBest =
         state.status === 'running' &&

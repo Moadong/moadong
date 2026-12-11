@@ -258,14 +258,19 @@ export function drawBackground(
     }
 
     tileDraw(ctx, bgImg, state.bgX, bgOffsetY, tileW, H);
-    if (nf > 0) {
-      ctx.save();
-      ctx.globalAlpha = nf * 0.65;
-      ctx.fillStyle = '#050B1F';
-      ctx.fillRect(0, 0, W, H);
-      ctx.restore();
-    }
   }
+}
+
+export function drawNightTint(
+  ctx: CanvasRenderingContext2D,
+  nightFactor: number,
+) {
+  if (nightFactor <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = nightFactor * 0.5;
+  ctx.fillStyle = '#050B1F';
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
 }
 
 const MOBILE_CHAR_SCALE = 1.1;
