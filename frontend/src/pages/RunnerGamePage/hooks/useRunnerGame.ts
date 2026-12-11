@@ -215,7 +215,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
           ? (canvas.clientWidth * H) / (canvas.clientHeight * W)
           : 1;
       // 데스크탑 기준 시각 속도로 통일 (데스크탑: 1180/800 CSS stretch)
-      const speedNorm = (1180 / W) / cssStretchX;
+      const speedNorm = 1180 / W / cssStretchX;
 
       if (state.status === 'running') {
         state.cloudX += state.speed * speedNorm * 0.08;
