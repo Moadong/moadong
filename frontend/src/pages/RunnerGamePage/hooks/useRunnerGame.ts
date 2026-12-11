@@ -17,9 +17,11 @@ import {
   CAT_W,
   CHAR_H,
   checkCollision,
+  checkItemCollect,
   drawBackground,
   drawCharacter,
   drawHUD,
+  drawItem,
   drawMilestoneText,
   drawNightTint,
   drawObstacle,
@@ -30,6 +32,8 @@ import {
   GROUND_Y,
   H,
   INITIAL_SPEED,
+  ITEM_SCORE_START,
+  ITEM_W,
   JUMP_V,
   makeInitialState,
   MAX_SPEED,
@@ -39,6 +43,7 @@ import {
   SCORE_INTERVAL,
   W,
   type GameState,
+  type Item,
   type Obstacle,
 } from '../runnerCanvas';
 
@@ -162,9 +167,10 @@ export function useRunnerGame(): UseRunnerGameReturn {
     ],
     charGameover: loadAsset('char_gameover.png'),
     cat: loadAsset('obstacle_cat.png'),
-    card: loadAsset('obstacle_card.png'),
+    card: loadAsset('obstacle_card_F.png'),
     bg: loadAsset('bg.png'),
     bgCloud: loadAsset('bg_cloud.png'),
+    itemCardA: loadAsset('item_card_A.png'),
   });
 
   function spawnObstacle(state: GameState, speedNorm: number) {
@@ -245,6 +251,26 @@ export function useRunnerGame(): UseRunnerGameReturn {
         state.nextObsIn--;
         if (state.nextObsIn <= 0) spawnObstacle(state, speedNorm);
 
+        // 아이템 이동 및 화면 밖 제거
+        state.items = state.items.filter((item) => item.x + ITEM_W > -10);
+        state.items.forEach((item) => {
+          item.x -= state.speed * speedNorm;
+        });
+
+        // 아이템 수집 판정
+        const collectedIds = new Set<number>();
+        for (const item of state.items) {
+          if (checkItemCollect(state, item)) {
+            collectedIds.add(item.id);
+            state.speed = Math.max(state.speed - 1, INITIAL_SPEED);
+          }
+        }
+        if (collectedIds.size > 0) {
+          state.items = state.items.filter(
+            (item) => !collectedIds.has(item.id),
+          );
+        }
+
         for (const obs of state.obstacles) {
           if (checkCollision(state, obs, cssStretchX)) {
             state.status = 'gameover';
@@ -272,6 +298,22 @@ export function useRunnerGame(): UseRunnerGameReturn {
             INITIAL_SPEED + Math.floor(state.score / 100),
             MAX_SPEED,
           );
+
+          // 900점 이상 100점 단위마다 아이템 1개 스폰
+          if (state.score >= ITEM_SCORE_START && state.score % 100 === 0) {
+            const milestone = state.score;
+            if (milestone > state.lastItemMilestone) {
+              state.lastItemMilestone = milestone;
+              const itemY = GROUND_Y - CHAR_H - 60;
+              const newItem: Item = {
+                id: state.itemId++,
+                x: W + 20,
+                y: itemY,
+              };
+              state.items.push(newItem);
+            }
+          }
+
           if (state.score > 0 && state.score % 100 === 0) {
             state.milestoneFlashTick = MILESTONE_FLASH_TICKS;
             playMilestoneSound();
@@ -293,6 +335,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
 
       ctx.clearRect(0, 0, W, H);
       drawBackground(ctx, state, imgs.bg, imgs.bgCloud);
+      state.items.forEach((item) => drawItem(ctx, item, imgs.itemCardA));
       state.obstacles.forEach((obs) =>
         drawObstacle(ctx, obs, imgs.cat, imgs.card, cssStretchX),
       );

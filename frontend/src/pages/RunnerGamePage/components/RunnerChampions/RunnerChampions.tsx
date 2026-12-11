@@ -1,5 +1,5 @@
 import charRun0 from '@/assets/images/runner/char_run_0.png';
-import obstacleCard from '@/assets/images/runner/obstacle_card.png';
+import obstacleCard from '@/assets/images/runner/obstacle_card_F.png';
 import obstacleCat from '@/assets/images/runner/obstacle_cat.png';
 import { RunnerLeaderboardEntry } from '@/types/game';
 import { pad } from '../../runnerCanvas';

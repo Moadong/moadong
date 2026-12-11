@@ -23,6 +23,9 @@ export const OBS_SPAWN_MIN_PX = 350;
 export const OBS_SPAWN_MAX_PX = 950;
 export const SCORE_INTERVAL = 10;
 export const MILESTONE_FLASH_TICKS = 50;
+export const ITEM_SCORE_START = 900;
+export const ITEM_W = 44;
+export const ITEM_H = 44;
 
 export const RETRO_FONT = "'Courier New', Courier, monospace";
 
@@ -79,6 +82,12 @@ export interface Obstacle {
   h: number;
 }
 
+export interface Item {
+  id: number;
+  x: number;
+  y: number;
+}
+
 export interface GameState {
   status: GameStatus;
   charY: number;
@@ -90,6 +99,9 @@ export interface GameState {
   obstacles: Obstacle[];
   nextObsIn: number;
   obsId: number;
+  items: Item[];
+  itemId: number;
+  lastItemMilestone: number;
   bgX: number;
   cloudX: number;
   score: number;
@@ -111,6 +123,9 @@ export function makeInitialState(): GameState {
     obstacles: [],
     nextObsIn: 200,
     obsId: 0,
+    items: [],
+    itemId: 0,
+    lastItemMilestone: 0,
     bgX: 0,
     cloudX: 0,
     score: 0,
@@ -321,6 +336,30 @@ export function drawObstacle(
   if (img && img.complete && img.naturalWidth > 0) {
     ctx.drawImage(img, Math.round(obs.x), y, obs.w, drawH);
   }
+}
+
+export function drawItem(
+  ctx: CanvasRenderingContext2D,
+  item: Item,
+  img: HTMLImageElement | null,
+) {
+  if (!img || !img.complete || img.naturalWidth === 0) return;
+  ctx.drawImage(img, Math.round(item.x), Math.round(item.y), ITEM_W, ITEM_H);
+}
+
+export function checkItemCollect(state: GameState, item: Item): boolean {
+  const margin = 0.2;
+  const cx1 = CHAR_X + CHAR_W * margin;
+  const cy1 = state.charY + CHAR_H * margin;
+  const cx2 = CHAR_X + CHAR_W * (1 - margin);
+  const cy2 = state.charY + CHAR_H * (1 - margin);
+
+  const ix1 = item.x + ITEM_W * margin;
+  const iy1 = item.y + ITEM_H * margin;
+  const ix2 = item.x + ITEM_W * (1 - margin);
+  const iy2 = item.y + ITEM_H * (1 - margin);
+
+  return cx1 < ix2 && cx2 > ix1 && cy1 < iy2 && cy2 > iy1;
 }
 
 export function pad(n: number): string {

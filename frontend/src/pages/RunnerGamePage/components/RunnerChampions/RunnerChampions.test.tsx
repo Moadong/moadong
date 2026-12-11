@@ -7,8 +7,8 @@ import RunnerChampions from './RunnerChampions';
 
 jest.mock('@/assets/images/runner/char_run_0.png', () => 'char_run_0.png');
 jest.mock(
-  '@/assets/images/runner/obstacle_card.png',
-  () => 'obstacle_card.png',
+  '@/assets/images/runner/obstacle_card_F.png',
+  () => 'obstacle_card_F.png',
 );
 jest.mock('@/assets/images/runner/obstacle_cat.png', () => 'obstacle_cat.png');
 
