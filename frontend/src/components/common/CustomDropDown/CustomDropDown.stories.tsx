@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import isChromatic from 'chromatic/isChromatic';
 import styled from 'styled-components';
 import { responsiveModes } from '../../../../.storybook/modes';
 import { CustomDropDown } from './CustomDropDown';
@@ -59,7 +60,8 @@ const OPTIONS = [
 
 export const Default: Story = {
   args: {
-    open: false,
+    // Chromatic에서는 열린 상태를 찍는다. 닫힌 채면 열기 버튼만 찍힌다.
+    open: isChromatic(),
     selected: 'option1',
     options: OPTIONS,
     onToggle: () => {},
