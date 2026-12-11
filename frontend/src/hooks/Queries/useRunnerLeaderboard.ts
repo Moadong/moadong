@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getRunnerLeaderboard,
   getRunnerYesterdayChampions,
+  patchRunnerNickname,
   postRunnerScore,
 } from '@/apis/runner';
 import { queryKeys } from '@/constants/queryKeys';
@@ -26,6 +27,18 @@ export const usePostRunnerScore = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: postRunnerScore,
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.runner.leaderboard(),
+      });
+    },
+  });
+};
+
+export const usePatchRunnerNickname = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: patchRunnerNickname,
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.runner.leaderboard(),

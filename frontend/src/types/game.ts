@@ -7,6 +7,13 @@ export interface RunnerLeaderboardEntry {
 export interface RunnerScoreRequest {
   nickname: string;
   score: number;
+  sessionId: string;
+}
+
+export interface RunnerNicknamePatchRequest {
+  oldNickname: string;
+  newNickname: string;
+  sessionId: string;
 }
 
 export interface GameRankingEntry {
