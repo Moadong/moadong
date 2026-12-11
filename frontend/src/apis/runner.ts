@@ -1,5 +1,9 @@
 import API_BASE_URL from '@/constants/api';
-import { RunnerLeaderboardEntry, RunnerScoreRequest } from '@/types/game';
+import {
+  RunnerLeaderboardEntry,
+  RunnerNicknamePatchRequest,
+  RunnerScoreRequest,
+} from '@/types/game';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
 
@@ -12,6 +16,20 @@ export const postRunnerScore = async (
     body: JSON.stringify(data),
   });
   await handleResponse(response, '점수 저장에 실패했습니다.');
+};
+
+export const patchRunnerNickname = async (
+  data: RunnerNicknamePatchRequest,
+): Promise<void> => {
+  const response = await fetchWithTimeout(
+    `${API_BASE_URL}/api/runner/scores/nickname`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    },
+  );
+  await handleResponse(response, '닉네임 변경에 실패했습니다.');
 };
 
 export const getRunnerLeaderboard = async (): Promise<

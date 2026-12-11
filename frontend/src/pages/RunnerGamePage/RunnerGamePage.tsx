@@ -10,7 +10,7 @@ import {
 import RunnerChampions from './components/RunnerChampions/RunnerChampions';
 import RunnerLeaderboard from './components/RunnerLeaderboard/RunnerLeaderboard';
 import { useRunnerGame } from './hooks/useRunnerGame';
-import { H, pad, W } from './runnerCanvas';
+import { H, W } from './runnerCanvas';
 import * as S from './RunnerGamePage.styles';
 
 const RunnerGamePage = () => {
@@ -20,9 +20,12 @@ const RunnerGamePage = () => {
   const {
     canvasRef,
     bestScore,
+    sessionId,
     nickname,
     nicknameInput,
     isEditingNickname,
+    isPatchingNickname,
+    nicknamePatchError,
     setNicknameInput,
     handleJump,
     confirmNickname,
@@ -37,13 +40,13 @@ const RunnerGamePage = () => {
   const { data: yesterdayChampions = [] } = useRunnerYesterdayChampions();
   const { mutate: submitScoreMutate } = usePostRunnerScore();
 
-  // 최고점 갱신 시 자동 제출. 세션 시작 시점의 최고점보다 높아진 경우에만 제출한다
-  const submittedScoreRef = useRef(bestScore);
+  // 최고점 갱신 시 자동 제출. 닉네임 설정 전 로컬에 쌓인 점수도 제출하기 위해 0에서 시작한다
+  const submittedScoreRef = useRef(0);
   useEffect(() => {
     if (bestScore > submittedScoreRef.current && nickname) {
       submittedScoreRef.current = bestScore;
       submitScoreMutate(
-        { nickname, score: bestScore },
+        { nickname, score: bestScore, sessionId },
         {
           onSuccess: () =>
             trackEvent(USER_EVENT.RUNNER_SCORE_SAVED, {
@@ -67,64 +70,59 @@ const RunnerGamePage = () => {
           </S.PageDescription>
         </S.TitleArea>
 
-        <S.GameCard>
-          <canvas
-            ref={canvasRef}
-            width={W}
-            height={H}
-            onClick={handleJump}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              handleJump();
-            }}
-            style={{
-              display: 'block',
-              width: '100%',
-              aspectRatio: '1180 / 458',
-              cursor: 'pointer',
-            }}
-          />
-        </S.GameCard>
+        <S.GameSection>
+          {nickname && !isEditingNickname && (
+            <S.NicknameOverlay>
+              <S.NicknameOverlayText>🏃 {nickname}</S.NicknameOverlayText>
+              <S.NicknameOverlayButton onClick={startEditingNickname}>
+                변경
+              </S.NicknameOverlayButton>
+            </S.NicknameOverlay>
+          )}
+          <S.GameCard>
+            <S.GameCanvas
+              ref={canvasRef}
+              width={W}
+              height={H}
+              onClick={handleJump}
+              onTouchStart={(e) => {
+                e.preventDefault();
+                handleJump();
+              }}
+            />
+          </S.GameCard>
+        </S.GameSection>
 
         <S.HintText>PRESS ANY KEY / CLICK / TAP TO JUMP</S.HintText>
 
-        <S.NicknameCard>
-          {!nickname || isEditingNickname ? (
-            <>
-              <S.NicknameGuide>
-                닉네임을 설정하면 최고 점수가 자동으로 저장됩니다
-              </S.NicknameGuide>
-              <S.NicknameRow>
-                <S.NicknameInput
-                  placeholder='닉네임 입력 (최대 12자)'
-                  value={nicknameInput}
-                  onChange={(e) => setNicknameInput(e.target.value)}
-                  maxLength={12}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') confirmNickname();
-                  }}
-                  autoFocus={isEditingNickname}
-                />
-                <S.NicknameConfirmButton
-                  onClick={confirmNickname}
-                  disabled={!nicknameInput.trim()}
-                >
-                  확인
-                </S.NicknameConfirmButton>
-              </S.NicknameRow>
-            </>
-          ) : (
-            <S.NicknameDisplay>
-              <S.NicknameLabel>🏃 {nickname}</S.NicknameLabel>
-              {bestScore > 0 && (
-                <S.BestScoreText>{pad(bestScore)}m</S.BestScoreText>
-              )}
-              <S.NicknameChangeButton onClick={startEditingNickname}>
-                변경
-              </S.NicknameChangeButton>
-            </S.NicknameDisplay>
-          )}
-        </S.NicknameCard>
+        {(!nickname || isEditingNickname) && (
+          <S.NicknameCard>
+            <S.NicknameGuide>
+              닉네임을 설정하면 최고 점수가 자동으로 저장됩니다
+            </S.NicknameGuide>
+            <S.NicknameRow>
+              <S.NicknameInput
+                placeholder='닉네임 입력 (최대 20자)'
+                value={nicknameInput}
+                onChange={(e) => setNicknameInput(e.target.value)}
+                maxLength={20}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') confirmNickname();
+                }}
+                autoFocus={isEditingNickname}
+              />
+              <S.NicknameConfirmButton
+                onClick={confirmNickname}
+                disabled={!nicknameInput.trim() || isPatchingNickname}
+              >
+                확인
+              </S.NicknameConfirmButton>
+            </S.NicknameRow>
+            {nicknamePatchError && (
+              <S.NicknameErrorText>{nicknamePatchError}</S.NicknameErrorText>
+            )}
+          </S.NicknameCard>
+        )}
 
         <S.RankingRow>
           {yesterdayChampions.length > 0 && (

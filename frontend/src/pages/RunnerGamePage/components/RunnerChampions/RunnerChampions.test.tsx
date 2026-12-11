@@ -2,11 +2,14 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { theme } from '@/styles/theme';
-import RunnerChampions from './RunnerChampions';
 import type { RunnerLeaderboardEntry } from '@/types/game';
+import RunnerChampions from './RunnerChampions';
 
 jest.mock('@/assets/images/runner/char_run_0.png', () => 'char_run_0.png');
-jest.mock('@/assets/images/runner/obstacle_card.png', () => 'obstacle_card.png');
+jest.mock(
+  '@/assets/images/runner/obstacle_card.png',
+  () => 'obstacle_card.png',
+);
 jest.mock('@/assets/images/runner/obstacle_cat.png', () => 'obstacle_cat.png');
 
 const makeEntry = (rank: number): RunnerLeaderboardEntry => ({

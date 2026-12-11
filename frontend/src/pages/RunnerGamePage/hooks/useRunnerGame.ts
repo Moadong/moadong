@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { getServerErrorMessage } from '@/apis/utils/getServerErrorMessage';
 import { USER_EVENT } from '@/constants/eventName';
+import { ApiError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
+import { usePatchRunnerNickname } from '@/hooks/Queries/useRunnerLeaderboard';
 import {
   playDeathSound,
   playJumpSound,
   playMilestoneSound,
+  playNewBestSound,
 } from '../runnerAudio';
 import {
   CARD_H,
@@ -20,9 +24,11 @@ import {
   drawObstacle,
   drawOverlay,
   FRAME_DURATION,
+  getNightFactor,
   GRAVITY,
   GROUND_Y,
   H,
+  INITIAL_SPEED,
   JUMP_V,
   makeInitialState,
   MILESTONE_FLASH_TICKS,
@@ -34,8 +40,68 @@ import {
   type Obstacle,
 } from '../runnerCanvas';
 
-const BEST_SCORE_KEY = 'runner_best_score';
+const BEST_SCORE_KEY = 'bestScore';
+const LEGACY_BEST_SCORE_KEY = 'runner_best_score';
 const NICKNAME_KEY = 'runner_nickname';
+const SESSION_ID_KEY = 'sessionId';
+const SESSION_EXPIRES_KEY = 'sessionExpiresAt';
+
+function getInitialBestScore(): number {
+  const newVal = parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0;
+  const oldVal =
+    parseInt(localStorage.getItem(LEGACY_BEST_SCORE_KEY) ?? '0', 10) || 0;
+  const best = Math.max(newVal, oldVal);
+  if (oldVal > 0) {
+    localStorage.setItem(BEST_SCORE_KEY, String(best));
+    localStorage.removeItem(LEGACY_BEST_SCORE_KEY);
+  }
+  return best;
+}
+
+function clearSession() {
+  localStorage.removeItem(NICKNAME_KEY);
+  localStorage.removeItem(SESSION_ID_KEY);
+  localStorage.removeItem(SESSION_EXPIRES_KEY);
+  localStorage.removeItem(BEST_SCORE_KEY);
+  localStorage.removeItem(LEGACY_BEST_SCORE_KEY);
+}
+
+function getStoredNickname(): string {
+  const nickname = localStorage.getItem(NICKNAME_KEY) ?? '';
+  if (!nickname) return '';
+
+  const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_KEY);
+  if (!expiresAtStr) {
+    clearSession();
+    return '';
+  }
+
+  if (Date.now() > parseInt(expiresAtStr, 10)) {
+    clearSession();
+    return '';
+  }
+
+  return nickname;
+}
+
+function refreshSessionExpiry() {
+  const KST_OFFSET = 9 * 60 * 60 * 1000;
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const nowKST = Date.now() + KST_OFFSET;
+  const msUntilMidnight = MS_PER_DAY - (nowKST % MS_PER_DAY);
+  localStorage.setItem(
+    SESSION_EXPIRES_KEY,
+    String(Date.now() + msUntilMidnight),
+  );
+}
+
+function getOrCreateSessionId(): string {
+  const stored = localStorage.getItem(SESSION_ID_KEY);
+  if (stored) return stored;
+  const id = crypto.randomUUID();
+  localStorage.setItem(SESSION_ID_KEY, id);
+  return id;
+}
 
 const assetGlob = import.meta.glob<string>(
   '../../../assets/images/runner/*.png',
@@ -53,9 +119,12 @@ function loadAsset(filename: string): HTMLImageElement | null {
 interface UseRunnerGameReturn {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   bestScore: number;
+  sessionId: string;
   nickname: string;
   nicknameInput: string;
   isEditingNickname: boolean;
+  isPatchingNickname: boolean;
+  nicknamePatchError: string | null;
   setNicknameInput: (v: string) => void;
   handleJump: () => void;
   confirmNickname: () => void;
@@ -64,18 +133,22 @@ interface UseRunnerGameReturn {
 
 export function useRunnerGame(): UseRunnerGameReturn {
   const trackEvent = useMixpanelTrack();
+  const {
+    mutate: patchNickname,
+    isPending: isPatchingNickname,
+    error: nicknamePatchRawError,
+  } = usePatchRunnerNickname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(makeInitialState());
-  const bestScoreRef = useRef<number>(
-    parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0,
-  );
-
-  const [bestScore, setBestScore] = useState<number>(
-    parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0,
-  );
-  const [nickname, setNickname] = useState<string>(
-    localStorage.getItem(NICKNAME_KEY) ?? '',
-  );
+  // nickname 먼저 확인 — 만료 시 SESSION_ID_KEY·BEST_SCORE_KEY도 삭제하므로
+  // sessionId·bestScore보다 앞에 와야 한다
+  const [nickname, setNickname] = useState<string>(() => getStoredNickname());
+  // getStoredNickname()이 만료된 세션을 clearSession()으로 지운 뒤에 실행해야
+  // 새 UUID가 올바르게 발급된다
+  const [sessionId] = useState(() => getOrCreateSessionId());
+  const initialBestScore = getInitialBestScore();
+  const bestScoreRef = useRef<number>(initialBestScore);
+  const [bestScore, setBestScore] = useState<number>(initialBestScore);
   const [nicknameInput, setNicknameInput] = useState('');
   const [isEditingNickname, setIsEditingNickname] = useState(false);
 
@@ -92,7 +165,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
     bgCloud: loadAsset('bg_cloud.png'),
   });
 
-  function spawnObstacle(state: GameState) {
+  function spawnObstacle(state: GameState, speedNorm: number) {
     const type: Obstacle['type'] = Math.random() < 0.5 ? 'cat' : 'card';
     state.obstacles.push({
       id: state.obsId++,
@@ -104,7 +177,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
     // 픽셀 간격을 현재 속도로 나눠 프레임 수 환산 → 속도가 빨라져도 체감 간격 유지
     const gapPx =
       OBS_SPAWN_MIN_PX + Math.random() * (OBS_SPAWN_MAX_PX - OBS_SPAWN_MIN_PX);
-    state.nextObsIn = Math.round(gapPx / state.speed);
+    state.nextObsIn = Math.round(gapPx / (state.speed * speedNorm));
   }
 
   function startGame() {
@@ -128,7 +201,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
     }
   }
 
-  // 게임 루프
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -138,10 +210,16 @@ export function useRunnerGame(): UseRunnerGameReturn {
     const tick = () => {
       const state = stateRef.current;
       const imgs = imagesRef.current;
+      const cssStretchX =
+        canvas.clientHeight > 0
+          ? (canvas.clientWidth * H) / (canvas.clientHeight * W)
+          : 1;
+      // 데스크탑 기준 시각 속도로 통일 (데스크탑: 1180/800 CSS stretch)
+      const speedNorm = 1180 / W / cssStretchX;
 
       if (state.status === 'running') {
-        state.cloudX += state.speed * 0.08;
-        state.bgX += state.speed * 0.3;
+        state.cloudX += state.speed * speedNorm * 0.08;
+        state.bgX += state.speed * speedNorm;
 
         state.charVY += GRAVITY;
         state.charY += state.charVY;
@@ -160,13 +238,13 @@ export function useRunnerGame(): UseRunnerGameReturn {
 
         state.obstacles = state.obstacles.filter((o) => o.x + o.w > -10);
         state.obstacles.forEach((o) => {
-          o.x -= state.speed;
+          o.x -= state.speed * speedNorm;
         });
         state.nextObsIn--;
-        if (state.nextObsIn <= 0) spawnObstacle(state);
+        if (state.nextObsIn <= 0) spawnObstacle(state, speedNorm);
 
         for (const obs of state.obstacles) {
-          if (checkCollision(state, obs)) {
+          if (checkCollision(state, obs, cssStretchX)) {
             state.status = 'gameover';
             state.charY = GROUND_Y - CHAR_H;
             state.charVY = 0;
@@ -174,6 +252,9 @@ export function useRunnerGame(): UseRunnerGameReturn {
               bestScoreRef.current = state.score;
               localStorage.setItem(BEST_SCORE_KEY, String(state.score));
               setBestScore(state.score);
+              trackEvent(USER_EVENT.RUNNER_BEST_SCORE_ACHIEVED, {
+                score: state.score,
+              });
             }
             playDeathSound();
             trackEvent(USER_EVENT.RUNNER_GAME_OVER, { score: state.score });
@@ -185,23 +266,45 @@ export function useRunnerGame(): UseRunnerGameReturn {
         if (state.scoreTick >= SCORE_INTERVAL) {
           state.scoreTick = 0;
           state.score++;
+          state.speed = INITIAL_SPEED + Math.floor(state.score / 100);
           if (state.score > 0 && state.score % 100 === 0) {
             state.milestoneFlashTick = MILESTONE_FLASH_TICKS;
             playMilestoneSound();
+          }
+          if (
+            !state.newBestSoundPlayed &&
+            bestScoreRef.current > 0 &&
+            state.score > bestScoreRef.current
+          ) {
+            state.newBestSoundPlayed = true;
+            playNewBestSound();
           }
         }
 
         if (state.milestoneFlashTick > 0) state.milestoneFlashTick--;
       }
 
+      const nightFactor = getNightFactor(state.score);
+
       ctx.clearRect(0, 0, W, H);
       drawBackground(ctx, state, imgs.bg, imgs.bgCloud);
       state.obstacles.forEach((obs) =>
-        drawObstacle(ctx, obs, imgs.cat, imgs.card),
+        drawObstacle(ctx, obs, imgs.cat, imgs.card, cssStretchX),
       );
-      drawCharacter(ctx, state, imgs.charRun, imgs.charGameover);
+      drawCharacter(ctx, state, imgs.charRun, imgs.charGameover, cssStretchX);
       if (state.status !== 'running') drawOverlay(ctx, state.status);
-      drawHUD(ctx, state.score, bestScoreRef.current, state.milestoneFlashTick);
+      const isNewBest =
+        state.status === 'running' &&
+        bestScoreRef.current > 0 &&
+        state.score > bestScoreRef.current;
+      drawHUD(
+        ctx,
+        state.score,
+        bestScoreRef.current,
+        state.milestoneFlashTick,
+        isNewBest,
+        nightFactor,
+      );
       if (state.status === 'running') {
         drawMilestoneText(ctx, state.score, state.milestoneFlashTick);
       }
@@ -234,13 +337,35 @@ export function useRunnerGame(): UseRunnerGameReturn {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function applyNickname(value: string) {
+    localStorage.setItem(NICKNAME_KEY, value);
+    refreshSessionExpiry();
+    setNickname(value);
+    setIsEditingNickname(false);
+    setNicknameInput('');
+  }
+
   function confirmNickname() {
     const trimmed = nicknameInput.trim();
     if (!trimmed) return;
-    localStorage.setItem(NICKNAME_KEY, trimmed);
-    setNickname(trimmed);
-    setIsEditingNickname(false);
-    setNicknameInput('');
+    if (nickname) {
+      patchNickname(
+        { oldNickname: nickname, newNickname: trimmed, sessionId },
+        {
+          onSuccess: () => {
+            applyNickname(trimmed);
+          },
+          onError: (error) => {
+            // BE에 점수 레코드가 없으면(404) 로컬만 변경 — 다음 게임 제출 시 새 닉네임으로 등록됨
+            if (error instanceof ApiError && error.isNotFound()) {
+              applyNickname(trimmed);
+            }
+          },
+        },
+      );
+    } else {
+      applyNickname(trimmed);
+    }
   }
 
   function startEditingNickname() {
@@ -248,12 +373,28 @@ export function useRunnerGame(): UseRunnerGameReturn {
     setIsEditingNickname(true);
   }
 
+  // 404(기록 없음)는 로컬 변경으로 처리하므로 에러로 표시하지 않는다
+  const nicknamePatchError =
+    nicknamePatchRawError &&
+    !(
+      nicknamePatchRawError instanceof ApiError &&
+      nicknamePatchRawError.isNotFound()
+    )
+      ? getServerErrorMessage(
+          nicknamePatchRawError,
+          '닉네임 변경에 실패했습니다. 다시 시도해주세요.',
+        )
+      : null;
+
   return {
     canvasRef,
     bestScore,
+    sessionId,
     nickname,
     nicknameInput,
     isEditingNickname,
+    isPatchingNickname,
+    nicknamePatchError,
     setNicknameInput,
     handleJump,
     confirmNickname,
