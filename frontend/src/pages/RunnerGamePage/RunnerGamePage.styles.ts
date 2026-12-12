@@ -1,6 +1,5 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
-import { colors } from '@/styles/theme/colors';
 
 const RETRO = "'Courier New', Courier, monospace";
 const ERROR_TEXT_COLOR = '#E53E3E';
@@ -60,10 +59,11 @@ export const SoundToggleButton = styled.button<{ $enabled: boolean }>`
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1.5px solid ${colors.gray[300]};
-  background: ${({ $enabled }) =>
-    $enabled ? colors.base.white : colors.gray[100]};
-  color: ${({ $enabled }) => ($enabled ? colors.gray[600] : colors.gray[400])};
+  border: 1.5px solid ${({ theme }) => theme.colors.gray[300]};
+  background: ${({ $enabled, theme }) =>
+    $enabled ? theme.colors.base.white : theme.colors.gray[100]};
+  color: ${({ $enabled, theme }) =>
+    $enabled ? theme.colors.gray[600] : theme.colors.gray[400]};
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
@@ -73,8 +73,8 @@ export const SoundToggleButton = styled.button<{ $enabled: boolean }>`
     background 0.15s;
 
   &:hover {
-    border-color: ${colors.gray[400]};
-    color: ${colors.gray[700]};
+    border-color: ${({ theme }) => theme.colors.gray[400]};
+    color: ${({ theme }) => theme.colors.gray[700]};
   }
 `;
 
