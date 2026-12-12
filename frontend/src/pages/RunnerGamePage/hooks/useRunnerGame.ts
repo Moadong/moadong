@@ -402,7 +402,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^F\d+$/.test(e.key)) return;
-      const status = stateRef.current.status;
       if (SCROLL_KEYS.has(e.code)) {
         e.preventDefault();
       }
