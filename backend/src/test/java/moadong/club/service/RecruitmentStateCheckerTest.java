@@ -2,6 +2,7 @@ package moadong.club.service;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -20,6 +21,7 @@ import moadong.fcm.model.PushPayload;
 import moadong.fcm.port.PushNotificationPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -77,7 +79,8 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(start), eq(end));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
@@ -97,7 +100,8 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(start), eq(end));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
@@ -117,7 +121,8 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(start), eq(end));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
@@ -134,11 +139,12 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(null), eq(null));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
-    void 모집상태가_변경되면_알림을_전송한다() {
+    void 모집상태가_변경되면_저장하고_알림을_전송한다() {
         Club club = mock(Club.class);
         ClubRecruitmentInformation info = mock(ClubRecruitmentInformation.class);
         ZonedDateTime start = NOW.minusDays(1);
@@ -155,7 +161,8 @@ public class RecruitmentStateCheckerTest {
 
         recruitmentStateChecker.performTask();
 
-        verify(pushNotificationPort).send(payload);
-        verify(clubRepository).save(club);
+        InOrder inOrder = inOrder(clubRepository, pushNotificationPort);
+        inOrder.verify(clubRepository).save(club);
+        inOrder.verify(pushNotificationPort).send(payload);
     }
 }
