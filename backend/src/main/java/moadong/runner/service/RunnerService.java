@@ -28,10 +28,28 @@ public class RunnerService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
+    // 프론트는 초당 60스텝 고정이고 10스텝마다 1m를 올리므로(SCORE_INTERVAL) 실제 시간 기준 초당 6m다.
+    // 토큰 발급 요청이 게임 시작보다 늦게 도착하는 만큼과 반올림을 감안해 10%와 30m를 더 허용한다.
+    static final double METERS_PER_SECOND = 6.0;
+    static final double RATE_SLACK = 1.1;
+    static final int SCORE_SLACK = 30;
+    static final long MAX_RUN_TOKEN_AGE_MS = 24L * 60 * 60 * 1000;
+
     private final RunnerScoreRepository runnerScoreRepository;
     private final MongoTemplate mongoTemplate;
+    private final RunnerRunTokenProvider runTokenProvider;
+
+    public String startRun() {
+        return runTokenProvider.issue();
+    }
 
     public void saveScore(RunnerScoreSaveRequest request) {
+        // 배포 1단계: runToken을 보내지 않는 기존 프론트가 남아 있는 동안은 토큰이 없으면 검증 없이 받는다.
+        // 2단계(토큰을 보내는 프론트 배포 후 충분히 지나서): 이 조건을 지워 항상 validatePlausible을 부른다.
+        // 그러면 토큰이 없을 때 issuedAt(null)이 empty라 990-3으로 거부된다.
+        if (request.runToken() != null && !request.runToken().isBlank()) {
+            validatePlausible(request.score(), request.runToken());
+        }
         LocalDate today = LocalDate.now(KST);
         Query query = Query.query(
                 Criteria.where("nickname").is(request.nickname())
@@ -44,6 +62,24 @@ public class RunnerService {
         } catch (DuplicateKeyException e) {
             throw new RestApiException(ErrorCode.RUNNER_NICKNAME_ALREADY_TAKEN);
         }
+    }
+
+    // 점수는 클라이언트가 계산하므로 서버가 검증할 수 있는 건 토큰 발급 이후 흐른 시간뿐이다.
+    // 이 시간 동안 낼 수 없는 점수는 거부한다.
+    private void validatePlausible(int score, String runToken) {
+        long issuedAt = runTokenProvider.issuedAt(runToken)
+                .orElseThrow(() -> new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID));
+        long elapsedMs = Math.max(0, runTokenProvider.nowMillis() - issuedAt);
+        if (elapsedMs > MAX_RUN_TOKEN_AGE_MS) {
+            throw new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
+        }
+        if (score > maxPlausibleScore(elapsedMs)) {
+            throw new RestApiException(ErrorCode.RUNNER_SCORE_NOT_PLAUSIBLE);
+        }
+    }
+
+    static long maxPlausibleScore(long elapsedMs) {
+        return (long) Math.floor(elapsedMs / 1000.0 * METERS_PER_SECOND * RATE_SLACK) + SCORE_SLACK;
     }
 
     @Transactional
