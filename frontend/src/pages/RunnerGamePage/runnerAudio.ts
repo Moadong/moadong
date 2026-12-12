@@ -1,4 +1,9 @@
 let _audioCtx: AudioContext | null = null;
+let _soundEnabled = true;
+
+export function setSoundEnabled(enabled: boolean) {
+  _soundEnabled = enabled;
+}
 
 export function getAudioCtx(): AudioContext | null {
   try {
@@ -11,6 +16,7 @@ export function getAudioCtx(): AudioContext | null {
 }
 
 export function playJumpSound() {
+  if (!_soundEnabled) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
   const osc = ctx.createOscillator();
@@ -27,6 +33,7 @@ export function playJumpSound() {
 }
 
 export function playDeathSound() {
+  if (!_soundEnabled) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
   [0, 0.12, 0.24].forEach((offset, i) => {
@@ -52,6 +59,7 @@ export function playDeathSound() {
 }
 
 export function playNewBestSound() {
+  if (!_soundEnabled) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
   [392, 523, 659, 784, 1047].forEach((freq, i) => {
@@ -70,6 +78,7 @@ export function playNewBestSound() {
 }
 
 export function playItemCollectSound() {
+  if (!_soundEnabled) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
   [880, 660, 440, 330].forEach((freq, i) => {
@@ -88,6 +97,7 @@ export function playItemCollectSound() {
 }
 
 export function playMilestoneSound() {
+  if (!_soundEnabled) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
   [523, 659, 784, 1047].forEach((freq, i) => {
