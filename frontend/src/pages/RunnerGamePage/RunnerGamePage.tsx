@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
@@ -10,12 +10,25 @@ import {
 import RunnerChampions from './components/RunnerChampions/RunnerChampions';
 import RunnerLeaderboard from './components/RunnerLeaderboard/RunnerLeaderboard';
 import { useRunnerGame } from './hooks/useRunnerGame';
+import { setSoundEnabled } from './runnerAudio';
 import { H, W } from './runnerCanvas';
 import * as S from './RunnerGamePage.styles';
+
+const SOUND_KEY = 'runner_sound_enabled';
 
 const RunnerGamePage = () => {
   useTrackPageView(PAGE_VIEW.RUNNER_GAME_PAGE);
   const trackEvent = useMixpanelTrack();
+
+  const [soundEnabled, setSoundEnabledState] = useState(() => {
+    const stored = localStorage.getItem(SOUND_KEY);
+    return stored === 'true';
+  });
+
+  useEffect(() => {
+    setSoundEnabled(soundEnabled);
+    localStorage.setItem(SOUND_KEY, String(soundEnabled));
+  }, [soundEnabled]);
 
   const {
     canvasRef,
@@ -62,7 +75,18 @@ const RunnerGamePage = () => {
     <S.PageContainer>
       <S.Content>
         <S.TitleArea>
-          <S.PageTitle>모아동 런너</S.PageTitle>
+          <S.TitleRow>
+            <S.PageTitle>모아동 런너</S.PageTitle>
+            <S.SoundToggleButton
+              $enabled={soundEnabled}
+              onClick={() => setSoundEnabledState((prev) => !prev)}
+              aria-label={soundEnabled ? '효과음 끄기' : '효과음 켜기'}
+              aria-pressed={soundEnabled}
+            >
+              {soundEnabled ? '🔊' : '🔇'}
+              {soundEnabled ? '효과음 ON' : '효과음 OFF'}
+            </S.SoundToggleButton>
+          </S.TitleRow>
           <S.PageDescription>
             장애물을 피하고 최고 기록을 달성하세요
           </S.PageDescription>
