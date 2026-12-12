@@ -34,14 +34,47 @@ export const TitleArea = styled.div`
   }
 `;
 
+export const TitleRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+`;
+
 export const PageTitle = styled.h1`
   font-size: 1.5rem;
   font-weight: 800;
   color: ${({ theme }) => theme.colors.gray[900]};
-  margin: 0 0 6px;
+  margin: 0;
 
   ${media.mobile} {
     font-size: 1.15rem;
+  }
+`;
+
+export const SoundToggleButton = styled.button<{ $enabled: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1.5px solid ${({ theme }) => theme.colors.gray[300]};
+  background: ${({ $enabled, theme }) =>
+    $enabled ? theme.colors.base.white : theme.colors.gray[100]};
+  color: ${({ $enabled, theme }) =>
+    $enabled ? theme.colors.gray[600] : theme.colors.gray[400]};
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.gray[400]};
+    color: ${({ theme }) => theme.colors.gray[700]};
   }
 `;
 
