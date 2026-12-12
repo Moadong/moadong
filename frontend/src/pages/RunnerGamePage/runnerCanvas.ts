@@ -22,7 +22,7 @@ export const MAX_SPEED = 15;
 export const OBS_SPAWN_MIN_PX = 350;
 export const OBS_SPAWN_MAX_PX = 950;
 export const SCORE_INTERVAL = 10;
-export const MILESTONE_FLASH_TICKS = 50;
+export const MILESTONE_FLASH_TICKS = 90;
 export const ITEM_SCORE_START = 800;
 export const ITEM_W = 44;
 export const ITEM_H = 44;
@@ -456,7 +456,7 @@ export function drawSpeedText(
   ctx.globalAlpha = alpha;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(18 + (1 - alpha) * 6)}px ${RETRO_FONT}`;
+  ctx.font = `bold ${Math.round(22 + (1 - alpha) * 8)}px ${RETRO_FONT}`;
   ctx.fillStyle = color;
   ctx.fillText(label, W / 2, H / 2);
   ctx.restore();
