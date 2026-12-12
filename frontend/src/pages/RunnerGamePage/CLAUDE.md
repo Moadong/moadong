@@ -27,8 +27,12 @@ RunnerGamePage/
 | `GROUND_Y`                    | 368       | 지면 Y 좌표 (H - 90)                                              |
 | `CHAR_X`                      | 85        | 캐릭터 고정 X 위치                                                 |
 | `CHAR_W` / `CHAR_H`           | 100 / 150 | 캐릭터 드로잉 크기                                                 |
-| `CAT_W` / `CAT_H`             | 55 / 36   | 고양이 장애물 내부 크기. 실제 drawH는 프레임마다 `cssStretchX` 반영해 재계산 |
-| `CARD_W` / `CARD_H`           | 50 / 47   | 카드 장애물 내부 크기. 실제 drawH는 프레임마다 `cssStretchX` 반영해 재계산 |
+| `CAT_W` / `CAT_H`             | 55 / 36   | 고양이 장애물 내부 크기                                            |
+| `CARD_W` / `CARD_H`           | 50 / 47   | 카드 장애물 내부 크기                                              |
+| `CAT_NATURAL_RATIO`           | 97/150    | 고양이 이미지 자연 비율 (naturalHeight/naturalWidth)               |
+| `CARD_NATURAL_RATIO`          | 132/141   | 카드 이미지 자연 비율 (naturalHeight/naturalWidth)                 |
+| `MOBILE_OBS_SCALE`            | 1.4       | 모바일(`cssStretchX < 1.2`)에서 장애물 drawH 고정 스케일          |
+| `COLLISION_MARGIN`            | 0.2       | 충돌·아이템 수집 히트박스 margin (20%)                            |
 | `GRAVITY`                     | 1.1       | 중력 가속도 (px/frame²)                                            |
 | `JUMP_V`                      | -16       | 점프 초속도 (음수 = 위)                                            |
 | `INITIAL_SPEED`               | 6         | 초기 스크롤 속도 (px/frame)                                        |
@@ -38,6 +42,8 @@ RunnerGamePage/
 | `MILESTONE_FLASH_TICKS`       | 50        | 100점 단위 달성 시 플래시 지속 프레임                              |
 | `ITEM_SCORE_START`            | 800       | 속도 감소 아이템 출몰 시작 점수                                    |
 | `ITEM_W` / `ITEM_H`           | 44 / 44   | 아이템 드로잉 크기(px)                                             |
+| `ITEM_Y`                      | `GROUND_Y - CHAR_H - 60` | 아이템 Y 좌표 — 점프해야 닿는 공중 높이          |
+| `ITEM_SPAWN_BUFFER_FRAMES`    | 80        | 아이템 스폰 후 장애물 금지 프레임 수                               |
 
 ## 속도 공식
 
@@ -46,21 +52,19 @@ speed = min(INITIAL_SPEED + floor(score / 100), MAX_SPEED)
 ```
 
 점수 100마다 1씩 증가, 점수 900(=INITIAL_SPEED + 9 = 15)에서 MAX_SPEED에 도달한다.  
-아이템 수집 시 `speed = max(speed - 1, INITIAL_SPEED)`로 1 감소.
+아이템 수집 시 `speed = max(speed - 2, INITIAL_SPEED)`로 2 감소.
 
 ## 가로 늘어남 보정
 
 캔버스 내부는 800×458이지만 CSS로 1180px까지 늘어난다(비율 ×1.475).  
-장애물·아이템의 실제 drawH는 `drawObstacle` 안에서 매 프레임 아래 식으로 계산한다.
+장애물·아이템의 `drawH`는 **스폰 시 한 번** 계산해 `Obstacle.drawH`에 저장한다(매 프레임 재계산 없음 — 모바일 떨림 방지).
 
 ```
 drawH = round(obs.w × getObsDrawScale(cssStretchX) × naturalRatio)
 ```
 
 - 데스크탑(`cssStretchX ≥ 1.2`): `getObsDrawScale = cssStretchX` → 화면에서 원본 비율로 보임
-- 모바일(`cssStretchX < 1.2`): `getObsDrawScale = 1.4` (고정 스케일)
-
-`Obstacle.h`(`CAT_H` / `CARD_H`)는 `spawnObstacle`에서 세팅되지만 drawH·충돌 판정 모두 위 식으로 재계산하므로 렌더링에 영향을 주지 않는다.
+- 모바일(`cssStretchX < 1.2`): `getObsDrawScale = MOBILE_OBS_SCALE(1.4)` (고정 스케일)
 
 ## 속도 감소 아이템 (`item_card_A.png`)
 
@@ -68,7 +72,9 @@ drawH = round(obs.w × getObsDrawScale(cssStretchX) × naturalRatio)
 - **위치**: 화면 오른쪽 끝에서 등장, Y = `GROUND_Y - CHAR_H - 60` (지면 위 공중 — 점프해야 닿는 높이)
 - **이동**: 장애물과 동일한 속도로 왼쪽으로 이동
 - **수집 판정**: `checkItemCollect` — 20% margin hitbox
-- **효과**: `state.speed = max(state.speed - 1, INITIAL_SPEED)`
+- **효과**: `state.speed = max(state.speed - 2, INITIAL_SPEED)` (2 감소)
+- **스폰 방식**: 마일스톤 도달 시 `GameState.pendingItem = true`로 플래그 설정 → 다음 자연스러운 장애물 간격에 스폰됨 (장애물 돌발 소멸 없음)
+- **스폰 후 버퍼**: `ITEM_SPAWN_BUFFER_FRAMES(80)` 프레임 동안 장애물 스폰 금지 (안전하게 점프해서 수집 가능)
 - **중복 방지**: `GameState.lastItemMilestone`으로 같은 마일스톤에 두 번 스폰되지 않도록 관리
 
 ## 그리기 순서 (`useRunnerGame.ts` tick)
@@ -80,9 +86,10 @@ drawItem            ← 속도 감소 아이템 (배경 위, 캐릭터 아래)
 drawObstacle        ← 장애물
 drawCharacter       ← 캐릭터
 drawNightTint       ← 어두운 오버레이 (캔버스 전체, nightFactor * 0.5 alpha)
-drawOverlay         ← idle/gameover 반투명 패널 (running이면 생략)
+drawOverlay         ← idle/gameover/paused 반투명 패널 (running이면 생략)
 drawHUD             ← 점수·HI 텍스트
 drawMilestoneText   ← 100점 단위 달성 텍스트 (running일 때만)
+drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" (speedFlashTick > 0일 때)
 ```
 
 `drawNightTint`가 배경뿐 아니라 캐릭터·장애물·아이템도 함께 어둡게 처리한다.
@@ -102,6 +109,23 @@ drawMilestoneText   ← 100점 단위 달성 텍스트 (running일 때만)
 - 배경: 원본 수평 그라데이션 위에 수직 오버레이를 `globalAlpha = nf`로 블렌딩
 - 별·픽셀아트 달: `nf`에 비례해 나타남/사라짐
 - `drawNightTint`: 캔버스 전체에 `#050B1F` 색상을 `nf * 0.5` alpha로 덮어 캐릭터·장애물까지 어둡게
+
+## 일시정지 (`useRunnerGame.ts`)
+
+- `GameStatus`는 `'idle' | 'running' | 'gameover' | 'paused'` 4가지.
+- **일시정지 트리거**: `visibilitychange`(탭 전환) + `window blur`(분할 화면에서 다른 창 클릭)
+- **재개**: 아무 키 입력 또는 캔버스 클릭/터치 (`handleJump`에서 `paused → running`)
+- **overlay**: `drawOverlay`의 `'paused'` 케이스 — "PAUSED / PRESS ANY KEY / CLICK TO RESUME"
+
+## 키보드 스크롤 차단
+
+- 게임 `running`/`paused` 중 Space·ArrowUp/Down/Left/Right·PageUp/Down 키는 `e.preventDefault()`로 페이지 스크롤 차단
+
+## 속도 변화 오버레이 (`GameState.speedFlashTick / speedFlashDelta`)
+
+- `speedFlashTick`: 남은 표시 프레임 수. `MILESTONE_FLASH_TICKS`와 동일한 50 프레임
+- `speedFlashDelta`: 양수면 속도 증가(SPEED UP), 음수면 속도 감소(SPEED DOWN)
+- 아이템 수집 또는 100점 마일스톤 속도 증가 시 세팅됨
 
 ## 세션 관리 (`useRunnerGame.ts`)
 

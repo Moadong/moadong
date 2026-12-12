@@ -6,16 +6,18 @@ import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { usePatchRunnerNickname } from '@/hooks/Queries/useRunnerLeaderboard';
 import {
   playDeathSound,
+  playItemCollectSound,
   playJumpSound,
   playMilestoneSound,
   playNewBestSound,
 } from '../runnerAudio';
 import {
-  CARD_H,
+  CARD_NATURAL_RATIO,
   CARD_W,
-  CAT_H,
+  CAT_NATURAL_RATIO,
   CAT_W,
   CHAR_H,
+  CHAR_X,
   checkCollision,
   checkItemCollect,
   drawBackground,
@@ -26,14 +28,18 @@ import {
   drawNightTint,
   drawObstacle,
   drawOverlay,
+  drawSpeedText,
   FRAME_DURATION,
   getNightFactor,
+  getObsDrawScale,
   GRAVITY,
   GROUND_Y,
   H,
   INITIAL_SPEED,
   ITEM_SCORE_START,
+  ITEM_SPAWN_BUFFER_FRAMES,
   ITEM_W,
+  ITEM_Y,
   JUMP_V,
   makeInitialState,
   MAX_SPEED,
@@ -43,11 +49,19 @@ import {
   SCORE_INTERVAL,
   W,
   type GameState,
-  type Item,
   type Obstacle,
 } from '../runnerCanvas';
 
 const BEST_SCORE_KEY = 'bestScore';
+const SCROLL_KEYS = new Set([
+  'Space',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'PageUp',
+  'PageDown',
+]);
 const LEGACY_BEST_SCORE_KEY = 'runner_best_score';
 const NICKNAME_KEY = 'runner_nickname';
 const SESSION_ID_KEY = 'sessionId';
@@ -169,15 +183,21 @@ export function useRunnerGame(): UseRunnerGameReturn {
     itemCardA: loadAsset('item_card_A.png'),
   });
 
-  function spawnObstacle(state: GameState, speedNorm: number) {
+  function spawnObstacle(state: GameState, speedNorm: number, cssStretchX: number) {
+    if (state.pendingItem) {
+      state.pendingItem = false;
+      state.items.push({ id: state.itemId++, x: W + 20, y: ITEM_Y });
+      const travelFrames = Math.round(
+        (W + 20 - CHAR_X) / (state.speed * speedNorm),
+      );
+      state.nextObsIn = travelFrames + ITEM_SPAWN_BUFFER_FRAMES;
+      return;
+    }
     const type: Obstacle['type'] = Math.random() < 0.5 ? 'cat' : 'card';
-    state.obstacles.push({
-      id: state.obsId++,
-      x: W + 20,
-      type,
-      w: type === 'cat' ? CAT_W : CARD_W,
-      h: type === 'cat' ? CAT_H : CARD_H,
-    });
+    const obsW = type === 'cat' ? CAT_W : CARD_W;
+    const naturalRatio = type === 'cat' ? CAT_NATURAL_RATIO : CARD_NATURAL_RATIO;
+    const drawH = Math.round(obsW * getObsDrawScale(cssStretchX) * naturalRatio);
+    state.obstacles.push({ id: state.obsId++, x: W + 20, type, w: obsW, drawH });
     const gapPx =
       OBS_SPAWN_MIN_PX + Math.random() * (OBS_SPAWN_MAX_PX - OBS_SPAWN_MIN_PX);
     state.nextObsIn = Math.round(gapPx / (state.speed * speedNorm));
@@ -197,6 +217,10 @@ export function useRunnerGame(): UseRunnerGameReturn {
       startGame();
       return;
     }
+    if (state.status === 'paused') {
+      state.status = 'running';
+      return;
+    }
     if (!state.isJumping) {
       state.charVY = JUMP_V;
       state.isJumping = true;
@@ -214,7 +238,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
       const state = stateRef.current;
       const imgs = imagesRef.current;
       const cssStretchX =
-        canvas.clientHeight > 0
+        canvas.clientWidth > 0 && canvas.clientHeight > 0
           ? (canvas.clientWidth * H) / (canvas.clientHeight * W)
           : 1;
       const speedNorm = 1180 / W / cssStretchX;
@@ -243,7 +267,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
           o.x -= state.speed * speedNorm;
         });
         state.nextObsIn--;
-        if (state.nextObsIn <= 0) spawnObstacle(state, speedNorm);
+        if (state.nextObsIn <= 0) spawnObstacle(state, speedNorm, cssStretchX);
 
         state.items = state.items.filter((item) => item.x + ITEM_W > -10);
         state.items.forEach((item) => {
@@ -254,7 +278,14 @@ export function useRunnerGame(): UseRunnerGameReturn {
         for (const item of state.items) {
           if (checkItemCollect(state, item)) {
             collectedIds.add(item.id);
-            state.speed = Math.max(state.speed - 1, INITIAL_SPEED);
+            const prevSpeed = state.speed;
+            state.speed = Math.max(state.speed - 2, INITIAL_SPEED);
+            const delta = state.speed - prevSpeed;
+            if (delta !== 0) {
+              state.speedFlashTick = MILESTONE_FLASH_TICKS;
+              state.speedFlashDelta = delta;
+            }
+            playItemCollectSound();
           }
         }
         if (collectedIds.size > 0) {
@@ -264,7 +295,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
         }
 
         for (const obs of state.obstacles) {
-          if (checkCollision(state, obs, cssStretchX)) {
+          if (checkCollision(state, obs)) {
             state.status = 'gameover';
             state.charY = GROUND_Y - CHAR_H;
             state.charVY = 0;
@@ -287,23 +318,23 @@ export function useRunnerGame(): UseRunnerGameReturn {
           if (state.scoreTick >= SCORE_INTERVAL) {
             state.scoreTick = 0;
             state.score++;
+            const prevSpeedMilestone = state.speed;
             state.speed = Math.min(
               INITIAL_SPEED + Math.floor(state.score / 100),
               MAX_SPEED,
             );
+            if (state.speed > prevSpeedMilestone) {
+              state.speedFlashTick = MILESTONE_FLASH_TICKS;
+              state.speedFlashDelta = state.speed - prevSpeedMilestone;
+            }
 
-            if (state.score >= ITEM_SCORE_START && state.score % 100 === 0) {
-              const milestone = state.score;
-              if (milestone > state.lastItemMilestone) {
-                state.lastItemMilestone = milestone;
-                const itemY = GROUND_Y - CHAR_H - 60;
-                const newItem: Item = {
-                  id: state.itemId++,
-                  x: W + 20,
-                  y: itemY,
-                };
-                state.items.push(newItem);
-              }
+            if (
+              state.score >= ITEM_SCORE_START &&
+              state.score % 100 === 0 &&
+              state.score > state.lastItemMilestone
+            ) {
+              state.lastItemMilestone = state.score;
+              state.pendingItem = true;
             }
 
             if (state.score > 0 && state.score % 100 === 0) {
@@ -321,6 +352,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
           }
 
           if (state.milestoneFlashTick > 0) state.milestoneFlashTick--;
+          if (state.speedFlashTick > 0) state.speedFlashTick--;
         }
       }
 
@@ -330,7 +362,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
       drawBackground(ctx, state, imgs.bg, imgs.bgCloud);
       state.items.forEach((item) => drawItem(ctx, item, imgs.itemCardA));
       state.obstacles.forEach((obs) =>
-        drawObstacle(ctx, obs, imgs.cat, imgs.card, cssStretchX),
+        drawObstacle(ctx, obs, imgs.cat, imgs.card),
       );
       drawCharacter(ctx, state, imgs.charRun, imgs.charGameover, cssStretchX);
       drawNightTint(ctx, nightFactor);
@@ -349,6 +381,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
       );
       if (state.status === 'running') {
         drawMilestoneText(ctx, state.score, state.milestoneFlashTick);
+        drawSpeedText(ctx, state.speedFlashTick, state.speedFlashDelta);
       }
 
       state.rafId = requestAnimationFrame(tick);
@@ -369,11 +402,27 @@ export function useRunnerGame(): UseRunnerGameReturn {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^F\d+$/.test(e.key)) return;
-      if (e.code === 'Space') e.preventDefault();
+      const status = stateRef.current.status;
+      if ((status === 'running' || status === 'paused') && SCROLL_KEYS.has(e.code)) {
+        e.preventDefault();
+      }
       handleJump();
     };
+
+    const pauseIfRunning = () => {
+      if (stateRef.current.status === 'running') {
+        stateRef.current.status = 'paused';
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('visibilitychange', pauseIfRunning);
+    window.addEventListener('blur', pauseIfRunning);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('visibilitychange', pauseIfRunning);
+      window.removeEventListener('blur', pauseIfRunning);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

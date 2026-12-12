@@ -49,48 +49,43 @@ function makeState(charY: number): GameState {
   return { ...makeInitialState(), charY };
 }
 
-function makeObs(x: number, w: number, h: number): Obstacle {
-  return { id: 0, x, type: 'cat', w, h };
+function makeObs(x: number, w: number, drawH: number): Obstacle {
+  return { id: 0, x, type: 'cat', w, drawH };
 }
 
 describe('checkCollision', () => {
-  // cssStretchX=1.0(모바일) 기준. checkCollision은 obs.w로 높이를 계산한다.
-  const CSS_STRETCH = 1.0;
-
   it('장애물이 캐릭터 히트박스 안에 있으면 충돌로 판정한다', () => {
     const charY = GROUND_Y - CHAR_H;
     const state = makeState(charY);
     const obsX = CHAR_X + CHAR_W * 0.3;
-    const obs = makeObs(obsX, CAT_W, 0);
-    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(true);
+    const obs = makeObs(obsX, CAT_W, 50);
+    expect(checkCollision(state, obs)).toBe(true);
   });
 
   it('장애물이 캐릭터 오른쪽에 있으면 충돌하지 않는다', () => {
     const state = makeState(GROUND_Y - CHAR_H);
-    const obs = makeObs(CHAR_X + CHAR_W * 2, CAT_W, 0);
-    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
+    const obs = makeObs(CHAR_X + CHAR_W * 2, CAT_W, 50);
+    expect(checkCollision(state, obs)).toBe(false);
   });
 
   it('장애물이 캐릭터 왼쪽을 완전히 지나쳤으면 충돌하지 않는다', () => {
     const state = makeState(GROUND_Y - CHAR_H);
-    const obs = makeObs(CHAR_X - 200, CAT_W, 0);
-    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
+    const obs = makeObs(CHAR_X - 200, CAT_W, 50);
+    expect(checkCollision(state, obs)).toBe(false);
   });
 
   it('캐릭터가 점프해서 장애물 위를 넘으면 충돌하지 않는다', () => {
     const highCharY = GROUND_Y - CHAR_H - 200;
     const state = makeState(highCharY);
-    const obs = makeObs(CHAR_X + 10, CAT_W, 0);
-    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
+    const obs = makeObs(CHAR_X + 10, CAT_W, 50);
+    expect(checkCollision(state, obs)).toBe(false);
   });
 
   it('충돌 판정 상단이 drawObstacle과 같은 OBSTACLE_FLOAT_PX를 반영한다', () => {
-    // 캐릭터가 장애물 바로 위에 있으면 충돌하지 않아야 한다 (FLOAT_PX 반영 전엔 충돌)
     const charY = GROUND_Y - CHAR_H;
     const state = makeState(charY);
-    // 장애물을 캐릭터 왼쪽에 두어 X는 겹치지 않게
-    const obs = makeObs(CHAR_X + CHAR_W * 2, CAT_W, 0);
-    expect(checkCollision(state, obs, CSS_STRETCH)).toBe(false);
+    const obs = makeObs(CHAR_X + CHAR_W * 2, CAT_W, 50);
+    expect(checkCollision(state, obs)).toBe(false);
   });
 });
 
