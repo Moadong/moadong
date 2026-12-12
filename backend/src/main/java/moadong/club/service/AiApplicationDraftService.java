@@ -1,5 +1,7 @@
 package moadong.club.service;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
 import java.time.Duration;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -10,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import moadong.anthropic.dto.DraftQuestion;
 import moadong.anthropic.service.AnthropicQuestionGenerator;
+import moadong.anthropic.tracing.MixpanelAiTracing;
 import moadong.club.entity.Club;
 import moadong.club.payload.response.ClubAiDraftQuotaResponse;
 import moadong.club.payload.response.ClubApplicationDraftResponse;
@@ -55,6 +58,7 @@ public class AiApplicationDraftService {
     private final ClubRepository clubRepository;
     private final AnthropicQuestionGenerator generator;
     private final StringRedisTemplate stringRedisTemplate;
+    private final MixpanelAiTracing tracing;
 
     public ClubApplicationDraftResponse generateDraft(CustomUserDetails user) {
         Club club = clubRepository.findClubByUserId(user.getId())
@@ -77,13 +81,17 @@ public class AiApplicationDraftService {
         }
 
         List<DraftQuestion> aiQuestions = List.of();
-        try {
+        Span agentSpan = tracing.startAgentSpan(user.getId());
+        try (Scope ignored = MixpanelAiTracing.makeCurrent(agentSpan)) {
             aiQuestions = generator.generate(AiDraftPrompts.SYSTEM, AiDraftPrompts.buildUserPrompt(club))
                     .stream()
                     .filter(this::isValid)
                     .toList();
         } catch (Exception e) {
+            MixpanelAiTracing.recordError(agentSpan, e);
             log.error("AI 지원서 초안 생성 실패, 템플릿으로 폴백. clubName={}", club.getName(), e);
+        } finally {
+            MixpanelAiTracing.end(agentSpan);
         }
 
         boolean aiGenerated = !aiQuestions.isEmpty();

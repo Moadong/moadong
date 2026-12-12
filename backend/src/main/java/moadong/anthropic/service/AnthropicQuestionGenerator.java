@@ -3,11 +3,14 @@ package moadong.anthropic.service;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.core.JsonSchemaLocalValidation;
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.StructuredMessage;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
+import io.opentelemetry.api.trace.Span;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import moadong.anthropic.dto.DraftQuestion;
 import moadong.anthropic.dto.DraftQuestions;
+import moadong.anthropic.tracing.MixpanelAiTracing;
 import moadong.global.config.properties.AnthropicProperties;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +20,7 @@ public class AnthropicQuestionGenerator {
 
     private final AnthropicClient anthropicClient;
     private final AnthropicProperties anthropicProperties;
+    private final MixpanelAiTracing tracing;
 
     /**
      * structured output으로 스키마가 강제된 질문 목록을 생성한다.
@@ -31,7 +35,19 @@ public class AnthropicQuestionGenerator {
                 .addUserMessage(userPrompt)
                 .build();
 
-        return anthropicClient.messages().create(params).content().stream()
+        StructuredMessage<DraftQuestions> message;
+        Span span = tracing.startChatSpan(anthropicProperties.model());
+        try {
+            message = anthropicClient.messages().create(params);
+            MixpanelAiTracing.recordResponse(span, message);
+        } catch (RuntimeException e) {
+            MixpanelAiTracing.recordError(span, e);
+            throw e;
+        } finally {
+            MixpanelAiTracing.end(span);
+        }
+
+        return message.content().stream()
                 .flatMap(block -> block.text().stream())
                 .findFirst()
                 .map(typed -> typed.text().questions())

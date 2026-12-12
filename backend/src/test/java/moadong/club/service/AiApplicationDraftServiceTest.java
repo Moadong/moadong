@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import moadong.anthropic.dto.DraftQuestion;
 import moadong.anthropic.service.AnthropicQuestionGenerator;
+import moadong.anthropic.tracing.MixpanelAiTracing;
 import moadong.club.entity.Club;
 import moadong.club.payload.response.ClubAiDraftQuotaResponse;
 import moadong.club.payload.response.ClubApplicationDraftResponse;
@@ -53,7 +54,8 @@ class AiApplicationDraftServiceTest {
         clubRepository = mock(ClubRepository.class);
         generator = mock(AnthropicQuestionGenerator.class);
         stringRedisTemplate = mock(StringRedisTemplate.class);
-        service = new AiApplicationDraftService(clubRepository, generator, stringRedisTemplate);
+        service = new AiApplicationDraftService(clubRepository, generator, stringRedisTemplate,
+                MixpanelAiTracing.disabled());
 
         user = mock(CustomUserDetails.class);
         club = mock(Club.class);
