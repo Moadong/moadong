@@ -69,6 +69,24 @@ export function playNewBestSound() {
   });
 }
 
+export function playItemCollectSound() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  [880, 660, 440, 330].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';
+    const t = ctx.currentTime + i * 0.07;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.1, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.start(t);
+    osc.stop(t + 0.1);
+  });
+}
+
 export function playMilestoneSound() {
   const ctx = getAudioCtx();
   if (!ctx) return;

@@ -22,11 +22,15 @@ export const MAX_SPEED = 15;
 export const OBS_SPAWN_MIN_PX = 350;
 export const OBS_SPAWN_MAX_PX = 950;
 export const SCORE_INTERVAL = 10;
-export const MILESTONE_FLASH_TICKS = 50;
+export const MILESTONE_FLASH_TICKS = 90;
 export const ITEM_SCORE_START = 800;
 export const ITEM_W = 44;
 export const ITEM_H = 44;
 export const OBSTACLE_FLOAT_PX = 14;
+export const ITEM_Y = GROUND_Y - CHAR_H - 60;
+export const ITEM_SPAWN_BUFFER_FRAMES = 80;
+export const CAT_NATURAL_RATIO = 97 / 150;
+export const CARD_NATURAL_RATIO = 132 / 141;
 
 export const RETRO_FONT = "'Courier New', Courier, monospace";
 
@@ -71,14 +75,16 @@ const STARS: [number, number, number][] = (() => {
   ]);
 })();
 
-export type GameStatus = 'idle' | 'running' | 'gameover';
+const COLLISION_MARGIN = 0.2;
+
+export type GameStatus = 'idle' | 'running' | 'gameover' | 'paused';
 
 export interface Obstacle {
   id: number;
   x: number;
   type: 'cat' | 'card';
   w: number;
-  h: number;
+  drawH: number;
 }
 
 export interface Item {
@@ -101,11 +107,14 @@ export interface GameState {
   items: Item[];
   itemId: number;
   lastItemMilestone: number;
+  pendingItem: boolean;
   bgX: number;
   cloudX: number;
   score: number;
   scoreTick: number;
   milestoneFlashTick: number;
+  speedFlashTick: number;
+  speedFlashDelta: number;
   newBestSoundPlayed: boolean;
   rafId: number | null;
 }
@@ -125,11 +134,14 @@ export function makeInitialState(): GameState {
     items: [],
     itemId: 0,
     lastItemMilestone: 0,
+    pendingItem: false,
     bgX: 0,
     cloudX: 0,
     score: 0,
     scoreTick: 0,
     milestoneFlashTick: 0,
+    speedFlashTick: 0,
+    speedFlashDelta: 0,
     newBestSoundPlayed: false,
     rafId: null,
   };
@@ -283,14 +295,19 @@ export function drawNightTint(
 }
 
 const MOBILE_CHAR_SCALE = 1.1;
-const MOBILE_OBS_SCALE = 1.4;
+export const MOBILE_OBS_SCALE = 1.4;
+const MOBILE_STRETCH_THRESHOLD = 1.2;
 
 function getCharDrawScale(cssStretchX: number): number {
-  return cssStretchX < 1.2 ? MOBILE_CHAR_SCALE : cssStretchX;
+  return cssStretchX < MOBILE_STRETCH_THRESHOLD
+    ? MOBILE_CHAR_SCALE
+    : cssStretchX;
 }
 
-function getObsDrawScale(cssStretchX: number): number {
-  return cssStretchX < 1.2 ? MOBILE_OBS_SCALE : cssStretchX;
+export function getObsDrawScale(cssStretchX: number): number {
+  return cssStretchX < MOBILE_STRETCH_THRESHOLD
+    ? MOBILE_OBS_SCALE
+    : cssStretchX;
 }
 
 export function drawCharacter(
@@ -320,14 +337,11 @@ export function drawObstacle(
   obs: Obstacle,
   catImg: HTMLImageElement | null,
   cardImg: HTMLImageElement | null,
-  cssStretchX: number,
 ) {
-  const naturalRatio = obs.type === 'cat' ? 97 / 150 : 132 / 141;
-  const drawH = Math.round(obs.w * getObsDrawScale(cssStretchX) * naturalRatio);
-  const y = GROUND_Y - drawH - OBSTACLE_FLOAT_PX;
+  const y = GROUND_Y - obs.drawH - OBSTACLE_FLOAT_PX;
   const img = obs.type === 'cat' ? catImg : cardImg;
   if (img && img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, Math.round(obs.x), y, obs.w, drawH);
+    ctx.drawImage(img, obs.x, y, obs.w, obs.drawH);
   }
 }
 
@@ -337,20 +351,19 @@ export function drawItem(
   img: HTMLImageElement | null,
 ) {
   if (!img || !img.complete || img.naturalWidth === 0) return;
-  ctx.drawImage(img, Math.round(item.x), Math.round(item.y), ITEM_W, ITEM_H);
+  ctx.drawImage(img, item.x, item.y, ITEM_W, ITEM_H);
 }
 
 export function checkItemCollect(state: GameState, item: Item): boolean {
-  const margin = 0.2;
-  const cx1 = CHAR_X + CHAR_W * margin;
-  const cy1 = state.charY + CHAR_H * margin;
-  const cx2 = CHAR_X + CHAR_W * (1 - margin);
-  const cy2 = state.charY + CHAR_H * (1 - margin);
+  const cx1 = CHAR_X + CHAR_W * COLLISION_MARGIN;
+  const cy1 = state.charY + CHAR_H * COLLISION_MARGIN;
+  const cx2 = CHAR_X + CHAR_W * (1 - COLLISION_MARGIN);
+  const cy2 = state.charY + CHAR_H * (1 - COLLISION_MARGIN);
 
-  const ix1 = item.x + ITEM_W * margin;
-  const iy1 = item.y + ITEM_H * margin;
-  const ix2 = item.x + ITEM_W * (1 - margin);
-  const iy2 = item.y + ITEM_H * (1 - margin);
+  const ix1 = item.x + ITEM_W * COLLISION_MARGIN;
+  const iy1 = item.y + ITEM_H * COLLISION_MARGIN;
+  const ix2 = item.x + ITEM_W * (1 - COLLISION_MARGIN);
+  const iy2 = item.y + ITEM_H * (1 - COLLISION_MARGIN);
 
   return cx1 < ix2 && cx2 > ix1 && cy1 < iy2 && cy2 > iy1;
 }
@@ -432,6 +445,27 @@ export function drawMilestoneText(
   ctx.restore();
 }
 
+export function drawSpeedText(
+  ctx: CanvasRenderingContext2D,
+  flashTick: number,
+  delta: number,
+) {
+  if (flashTick <= 0) return;
+  const alpha = flashTick / MILESTONE_FLASH_TICKS;
+  const isUp = delta > 0;
+  const label = isUp ? `SPEED UP +${delta}` : `SPEED DOWN ${delta}`;
+  const color = isUp ? colors.secondary[5].main : colors.primary[900];
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(22 + (1 - alpha) * 8)}px ${RETRO_FONT}`;
+  ctx.fillStyle = color;
+  ctx.fillText(label, W / 2, H / 2);
+  ctx.restore();
+}
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, status: GameStatus) {
   ctx.fillStyle = `${colors.base.black}85`;
   ctx.fillRect(0, 0, W, H);
@@ -446,6 +480,13 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, status: GameStatus) {
     ctx.font = `15px ${RETRO_FONT}`;
     ctx.fillStyle = `${colors.base.white}BF`;
     ctx.fillText('PRESS ANY KEY / CLICK TO START', W / 2, H / 2 + 18);
+  } else if (status === 'paused') {
+    ctx.fillStyle = colors.base.white;
+    ctx.font = `bold 32px ${RETRO_FONT}`;
+    ctx.fillText('PAUSED', W / 2, H / 2 - 22);
+    ctx.font = `15px ${RETRO_FONT}`;
+    ctx.fillStyle = `${colors.base.white}BF`;
+    ctx.fillText('PRESS ANY KEY / CLICK TO RESUME', W / 2, H / 2 + 18);
   } else {
     ctx.fillStyle = colors.base.white;
     ctx.font = `bold 36px ${RETRO_FONT}`;
@@ -459,24 +500,17 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, status: GameStatus) {
   ctx.textBaseline = 'alphabetic';
 }
 
-export function checkCollision(
-  state: GameState,
-  obs: Obstacle,
-  cssStretchX: number,
-): boolean {
-  const margin = 0.2;
-  const cx1 = CHAR_X + CHAR_W * margin;
-  const cy1 = state.charY + CHAR_H * margin;
-  const cx2 = CHAR_X + CHAR_W * (1 - margin);
-  const cy2 = state.charY + CHAR_H * (1 - margin);
+export function checkCollision(state: GameState, obs: Obstacle): boolean {
+  const cx1 = CHAR_X + CHAR_W * COLLISION_MARGIN;
+  const cy1 = state.charY + CHAR_H * COLLISION_MARGIN;
+  const cx2 = CHAR_X + CHAR_W * (1 - COLLISION_MARGIN);
+  const cy2 = state.charY + CHAR_H * (1 - COLLISION_MARGIN);
 
-  const naturalRatio = obs.type === 'cat' ? 97 / 150 : 132 / 141;
-  const obsH = Math.round(obs.w * getObsDrawScale(cssStretchX) * naturalRatio);
-  const obsDrawY = GROUND_Y - obsH - OBSTACLE_FLOAT_PX;
-  const ox1 = obs.x + obs.w * margin;
-  const oy1 = obsDrawY + obsH * margin;
-  const ox2 = obs.x + obs.w * (1 - margin);
-  const oy2 = obsDrawY + obsH * (1 - margin);
+  const obsDrawY = GROUND_Y - obs.drawH - OBSTACLE_FLOAT_PX;
+  const ox1 = obs.x + obs.w * COLLISION_MARGIN;
+  const oy1 = obsDrawY + obs.drawH * COLLISION_MARGIN;
+  const ox2 = obs.x + obs.w * (1 - COLLISION_MARGIN);
+  const oy2 = obsDrawY + obs.drawH * (1 - COLLISION_MARGIN);
 
   return cx1 < ox2 && cx2 > ox1 && cy1 < oy2 && cy2 > oy1;
 }
