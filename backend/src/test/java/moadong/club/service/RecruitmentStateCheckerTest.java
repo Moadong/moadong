@@ -2,6 +2,7 @@ package moadong.club.service;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -20,6 +21,7 @@ import moadong.fcm.model.PushPayload;
 import moadong.fcm.port.PushNotificationPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -159,7 +161,8 @@ public class RecruitmentStateCheckerTest {
 
         recruitmentStateChecker.performTask();
 
-        verify(clubRepository).save(club);
-        verify(pushNotificationPort).send(payload);
+        InOrder inOrder = inOrder(clubRepository, pushNotificationPort);
+        inOrder.verify(clubRepository).save(club);
+        inOrder.verify(pushNotificationPort).send(payload);
     }
 }
