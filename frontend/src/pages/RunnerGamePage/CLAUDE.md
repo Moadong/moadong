@@ -39,7 +39,7 @@ RunnerGamePage/
 | `MAX_SPEED`                   | 15        | 최대 스크롤 속도. 점수 900에서 도달                                |
 | `OBS_SPAWN_MIN_PX` / `MAX_PX` | 350 / 950 | 장애물 간격 범위(px). 프레임 수로 환산해 속도와 무관하게 체감 유지 |
 | `SCORE_INTERVAL`              | 10        | N 프레임마다 점수 1 증가                                           |
-| `MILESTONE_FLASH_TICKS`       | 50        | 100점 단위 달성 시 플래시 지속 프레임                              |
+| `MILESTONE_FLASH_TICKS`       | 90        | 100점 단위 달성 시 플래시 지속 프레임 (속도 변화 텍스트도 동일)   |
 | `ITEM_SCORE_START`            | 800       | 속도 감소 아이템 출몰 시작 점수                                    |
 | `ITEM_W` / `ITEM_H`           | 44 / 44   | 아이템 드로잉 크기(px)                                             |
 | `ITEM_Y`                      | `GROUND_Y - CHAR_H - 60` | 아이템 Y 좌표 — 점프해야 닿는 공중 높이          |
@@ -123,7 +123,7 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 
 ## 속도 변화 오버레이 (`GameState.speedFlashTick / speedFlashDelta`)
 
-- `speedFlashTick`: 남은 표시 프레임 수. `MILESTONE_FLASH_TICKS`와 동일한 50 프레임
+- `speedFlashTick`: 남은 표시 프레임 수. `MILESTONE_FLASH_TICKS`와 동일한 90 프레임
 - `speedFlashDelta`: 양수면 속도 증가(SPEED UP), 음수면 속도 감소(SPEED DOWN)
 - 아이템 수집 또는 100점 마일스톤 속도 증가 시 세팅됨
 
