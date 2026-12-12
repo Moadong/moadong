@@ -3,6 +3,7 @@ import {
   getRunnerLeaderboard,
   getRunnerYesterdayChampions,
   patchRunnerNickname,
+  postRunnerRun,
   postRunnerScore,
 } from '@/apis/runner';
 import { queryKeys } from '@/constants/queryKeys';
@@ -21,6 +22,10 @@ export const useRunnerYesterdayChampions = () => {
     queryFn: getRunnerYesterdayChampions,
     staleTime: 60 * 60 * 1000, // 어제 데이터는 변하지 않으므로 1시간 캐시
   });
+};
+
+export const usePostRunnerRun = () => {
+  return useMutation({ mutationFn: postRunnerRun });
 };
 
 export const usePostRunnerScore = () => {

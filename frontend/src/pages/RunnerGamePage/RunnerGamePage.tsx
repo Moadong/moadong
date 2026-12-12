@@ -33,6 +33,7 @@ const RunnerGamePage = () => {
   const {
     canvasRef,
     bestScore,
+    bestScoreRunToken,
     sessionId,
     nickname,
     nicknameInput,
@@ -58,7 +59,12 @@ const RunnerGamePage = () => {
     if (bestScore > submittedScoreRef.current && nickname) {
       submittedScoreRef.current = bestScore;
       submitScoreMutate(
-        { nickname, score: bestScore, sessionId },
+        {
+          nickname,
+          score: bestScore,
+          sessionId,
+          runToken: bestScoreRunToken ?? undefined,
+        },
         {
           onSuccess: () =>
             trackEvent(USER_EVENT.RUNNER_SCORE_SAVED, {
