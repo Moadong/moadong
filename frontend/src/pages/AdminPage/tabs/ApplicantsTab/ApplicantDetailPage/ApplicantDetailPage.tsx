@@ -2,14 +2,15 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import NextApplicantButton from '@/assets/images/icons/next_applicant.svg';
 import PrevApplicantButton from '@/assets/images/icons/prev_applicant.svg';
+import QuestionAnswerer from '@/components/application/QuestionAnswerer/QuestionAnswerer';
+import QuestionContainer from '@/components/application/QuestionContainer/QuestionContainer';
 import Header from '@/components/common/Header/Header';
 import Spinner from '@/components/common/Spinner/Spinner';
 import { AVAILABLE_STATUSES } from '@/constants/status';
 import useDevice from '@/hooks/useDevice';
-import QuestionAnswerer from '@/pages/ApplicationFormPage/components/QuestionAnswerer/QuestionAnswerer';
-import QuestionContainer from '@/pages/ApplicationFormPage/components/QuestionContainer/QuestionContainer';
 import { ApplicationStatus } from '@/types/applicants';
 import { Question } from '@/types/application';
+import { getApplicantName } from '@/utils/getApplicantName';
 import mapStatusToGroup from '@/utils/mapStatusToGroup';
 import * as Styled from './ApplicantDetailPage.styles';
 import ApplicantDetailPageMobile from './ApplicantDetailPageMobile';
@@ -136,7 +137,7 @@ const ApplicantDetailPage = () => {
             >
               {applicantsData.applicants.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.answers[0].value}
+                  {getApplicantName(a.answers)}
                 </option>
               ))}
             </select>

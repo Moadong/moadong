@@ -1,12 +1,12 @@
 import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { uploadToStorage } from '@/apis/image';
 import {
   createPromotionArticle,
   deletePromotionArticle,
   getPromotionArticles,
   getPromotionImageUploadUrls,
   updatePromotionArticle,
-  uploadPromotionImageToStorage,
 } from '@/apis/promotion';
 import { queryKeys } from '@/constants/queryKeys';
 import { ALLOWED_IMAGE_TYPES } from '@/constants/uploadLimit';
@@ -16,7 +16,8 @@ import {
   UpdatePromotionArticleRequest,
 } from '@/types/promotion';
 
-export const useGetPromotionArticles = () => {
+/** poll=false면 주기적으로 다시 받지 않는다 (소개 페이지처럼 목록을 장식으로만 쓰는 곳) */
+export const useGetPromotionArticles = ({ poll = true } = {}) => {
   const location = useLocation();
   const isPromotionPage = location.pathname.startsWith('/promotions');
 
@@ -25,7 +26,7 @@ export const useGetPromotionArticles = () => {
     queryFn: getPromotionArticles,
     staleTime: 60 * 1000,
     refetchOnWindowFocus: true,
-    refetchInterval: isPromotionPage ? 180000 : 300000,
+    refetchInterval: poll ? (isPromotionPage ? 180000 : 300000) : false,
     refetchIntervalInBackground: false,
   });
 };
@@ -114,11 +115,22 @@ export const useUploadPromotionImages = () =>
         throw new Error('홍보 이미지 업로드 URL 생성 실패');
       }
 
-      // 발급 자체가 실패한 항목(success=false)은 PUT을 건너뛰고 실패로 센다
+      // 발급이 실패했거나 응답이 짧아 presignedUrl이 없는 항목은 PUT을 건너뛰고 실패로 센다.
+      // 콜백이 async여야 throw가 map 밖으로 새지 않고 그 파일의 rejection으로만 잡힌다.
       const results = await Promise.allSettled(
-        files.map((file, i) =>
-          uploadPromotionImageToStorage(presignedList[i], file),
-        ),
+        files.map(async (file, i) => {
+          const presigned = presignedList[i];
+          if (!presigned?.presignedUrl) {
+            throw new Error(
+              presigned?.failureReason ?? 'presigned URL 생성 실패',
+            );
+          }
+          await uploadToStorage(
+            presigned.presignedUrl,
+            file,
+            presigned.requiredHeaders,
+          );
+        }),
       );
 
       const uploaded: PromotionImageUploadResult['uploaded'] = [];

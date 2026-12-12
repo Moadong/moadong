@@ -16,6 +16,8 @@ export const Disabled: Story = {
     enabled: false,
     onStatusChange: () => {},
     onDelete: () => {},
+    onExport: () => {},
+    exportEnabled: false,
     isStatusMenuOpen: false,
     onToggleStatusMenu: () => {},
   },
@@ -26,6 +28,20 @@ export const Enabled: Story = {
     enabled: true,
     onStatusChange: () => {},
     onDelete: () => {},
+    onExport: () => {},
+    exportEnabled: true,
+    isStatusMenuOpen: false,
+    onToggleStatusMenu: () => {},
+  },
+};
+
+/** 폰 폭: onExport를 넘기지 않아 내보내기 버튼이 없다(모바일 시안과 같다) */
+export const Phone: Story = {
+  args: {
+    enabled: true,
+    onStatusChange: () => {},
+    onDelete: () => {},
+    exportEnabled: false,
     isStatusMenuOpen: false,
     onToggleStatusMenu: () => {},
   },

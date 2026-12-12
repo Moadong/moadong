@@ -2,6 +2,10 @@ import styled from 'styled-components';
 import disabledDeleteIcon from '@/assets/images/icons/applicant_delete_disabled.svg';
 import hoverDeleteIcon from '@/assets/images/icons/applicant_delete_hover.svg';
 import checkIcon from '@/assets/images/icons/checkBox.svg';
+import CsvSvg from '@/assets/images/icons/csv.svg?react';
+import { colors } from '@/styles/theme/colors';
+
+const checkIconUrl = `url("${checkIcon}")`;
 
 // 지원현황
 export const SummaryWrapper = styled.div`
@@ -10,9 +14,9 @@ export const SummaryWrapper = styled.div`
   margin-bottom: 40px;
 `;
 
-export const SummaryCard = styled.div<{ bgColor: string }>`
+export const SummaryCard = styled.div<{ $bgColor: string }>`
   flex: 1;
-  background: ${({ bgColor }) => bgColor};
+  background: ${({ $bgColor }) => $bgColor};
   border-radius: 10px;
   padding: 32px 0;
   text-align: center;
@@ -42,6 +46,12 @@ export const ApplicantListTitle = styled.h2`
   font-size: 28px;
   font-weight: 700;
   margin-bottom: 24px;
+`;
+
+export const TableFooter = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 `;
 
 export const ApplicantListHeader = styled.div`
@@ -82,7 +92,7 @@ export const VerticalLine = styled.div`
   margin: 8px 4px;
 `;
 
-export const StatusSelect = styled.p<{ disabled: boolean }>`
+export const StatusSelect = styled.p<{ $disabled: boolean }>`
   height: 30px;
   border: 1px solid #dcdcdc;
   background: #fff;
@@ -90,8 +100,8 @@ export const StatusSelect = styled.p<{ disabled: boolean }>`
   padding: 0 22px 0 8px;
   margin: 5px 0;
 
-  ${({ disabled }) =>
-    disabled
+  ${({ $disabled }) =>
+    $disabled
       ? 'color: #DCDCDC'
       : 'color: #000; &:hover { background: #f5f5f5; }'};
 
@@ -126,24 +136,15 @@ export const ApplicantFilterSelect = styled.div`
   }
 `;
 
-export const DeleteButton = styled.img<{ disabled?: boolean }>`
-  ${({ disabled }) =>
-    disabled
+export const DeleteButton = styled.img<{ $disabled?: boolean }>`
+  ${({ $disabled }) =>
+    $disabled
       ? `content: url("${disabledDeleteIcon}");`
       : `
         &:hover {
           content: url("${hoverDeleteIcon}");
         }
     `};
-`;
-
-export const ApplicantSearchBox = styled.input`
-  margin-left: auto;
-  padding: 8px 16px;
-  border-radius: 8px;
-  border: 1px solid #ddd;
-  width: 240px;
-  font-size: 16px;
 `;
 
 export const ApplicantTable = styled.table`
@@ -160,8 +161,8 @@ export const ApplicantTableHeaderWrapper = styled.thead`
 
 export const ApplicantTableHeader = styled.th<{
   width?: number | string;
-  borderLeft?: boolean;
-  isMemo?: boolean;
+  $borderLeft?: boolean;
+  $isMemo?: boolean;
 }>`
   position: relative;
   background: #fafafa;
@@ -171,11 +172,11 @@ export const ApplicantTableHeader = styled.th<{
   font-weight: 600;
   color: var(--78, #787878);
   width: ${({ width }) => (width ? `${width}px` : 'auto')};
-  text-align: ${({ isMemo }) => (isMemo ? 'left' : 'center')};
-  padding-left: ${({ isMemo }) => (isMemo ? '30px' : '8px')};
+  text-align: ${({ $isMemo }) => ($isMemo ? 'left' : 'center')};
+  padding-left: ${({ $isMemo }) => ($isMemo ? '30px' : '8px')};
 
-  ${({ borderLeft }) =>
-    borderLeft &&
+  ${({ $borderLeft }) =>
+    $borderLeft &&
     `
     &::before {
       content: '';
@@ -198,14 +199,14 @@ export const ApplicantTableRow = styled.tr`
   }
 `;
 
-export const ApplicantTableCol = styled.td<{ isMemo?: boolean }>`
+export const ApplicantTableCol = styled.td<{ $isMemo?: boolean }>`
   padding: 12px 8px;
   font-size: 16px;
-  text-align: ${({ isMemo }) => (isMemo ? 'left' : 'center')};
-  padding-left: ${({ isMemo }) => (isMemo ? '30px' : '8px')};
+  text-align: ${({ $isMemo }) => ($isMemo ? 'left' : 'center')};
+  padding-left: ${({ $isMemo }) => ($isMemo ? '30px' : '8px')};
 
-  ${({ isMemo }) =>
-    isMemo &&
+  ${({ $isMemo }) =>
+    $isMemo &&
     `
     white-space: nowrap;
     overflow: hidden;
@@ -226,7 +227,7 @@ export const ApplicantTableCheckbox = styled.input.attrs({ type: 'checkbox' })`
 
   &:checked {
     border: 0px;
-    background: #ffe7de url('${checkIcon}') center/24px 24px no-repeat;
+    background: #ffe7de ${checkIconUrl} center/24px 24px no-repeat;
   }
 `;
 
@@ -260,25 +261,57 @@ export const ApplicantTableAllSelectCheckbox = styled.input.attrs({
 
   &:checked {
     border: 0px;
-    background: #ffe7de url('${checkIcon}') center/24px 24px no-repeat;
+    background: #ffe7de ${checkIconUrl} center/24px 24px no-repeat;
   }
 `;
 
-export const ApplicantStatusBadge = styled.span<{ status: string }>`
+export const CsvButton = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid ${colors.gray[400]};
+  border-radius: 8px;
+  background: ${colors.base.white};
+  font-size: 13px;
+  font-weight: 600;
+  color: ${colors.gray[400]};
+  cursor: default;
+
+  &:not(:disabled) {
+    border-color: #2d9e5e;
+    color: #2d9e5e;
+    cursor: pointer;
+
+    &:hover {
+      background: #f0f7f3;
+    }
+  }
+`;
+
+export const CsvIcon = styled(CsvSvg)<{ $disabled: boolean }>`
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  filter: ${({ $disabled }) =>
+    $disabled ? 'brightness(0) invert(86%)' : 'none'};
+`;
+
+export const ApplicantStatusBadge = styled.span<{ $status: string }>`
   display: inline-block;
   border-radius: 8px;
   padding: 4px 12px;
   font-weight: 500;
   font-size: 15px;
-  background: ${({ status }) =>
-    status === '서류검토'
+  background: ${({ $status }) =>
+    $status === '서류검토'
       ? '#E6F4FB'
-      : status === '면접예정'
+      : $status === '면접예정'
         ? '#E6FBF0'
-        : status === '합격'
+        : $status === '합격'
           ? '#F5F5F5'
-          : status === '불합'
+          : $status === '불합'
             ? '#FFE8E8'
             : '#eee'};
-  color: ${({ status }) => (status === '합격' ? '#888' : '#222')};
+  color: ${({ $status }) => ($status === '합격' ? '#888' : '#222')};
 `;

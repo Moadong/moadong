@@ -33,6 +33,7 @@ common/Toast/
 | 반응형    | `media.*` (`@/styles/mediaQuery`)                             |
 | 헤더 높이 | `HEADER_HEIGHT` (`common/Header/Header.styles`)               |
 
+- `*.styles.ts`에 hex를 새로 쓰면 `local/no-hex-in-styles`가 경고한다. 기존 hex는 `scripts/eslint-rules/hex-in-styles-baseline.json`만큼 허용하고, hex를 토큰으로 바꿔 줄였으면 `npm run lint:hex-baseline`으로 기준선을 좁힌다. `src/pages` 아래에서만 쓰는 색은 파일 위 `UPPER_SNAKE_CASE` 상수에 두면 허용된다.
 - 반투명 색상은 예외다. 알파 색상 토큰이나 변환 유틸이 없어서 `rgba()` 리터럴을 그대로 쓴다 (`Modal`, `Toast` 동일).
 - 브레이크포인트는 **max-width 기준**이라 데스크탑 스타일을 먼저 쓰고 `media.tablet` → `media.mobile` 순으로 좁혀간다.
 
@@ -41,7 +42,7 @@ common/Toast/
 화면 위에 띄우는 컴포넌트는 아래 규약을 공유한다.
 
 - **제어형**: `isOpen` + `onClose`를 받고 상태는 호출부가 소유한다. 컴포넌트가 스스로 열림 상태를 들지 않는다.
-- **Portal**: `common/Portal/Portal.tsx`로 `#modal-root`(`index.html`)에 렌더한다. 조상의 `transform`·`overflow`로 인한 stacking context 문제를 피한다. Storybook에서는 `.storybook/preview.tsx`가 `#modal-root`를 만들어 준다.
+- **Portal**: `common/Portal/Portal.tsx`로 `#modal-root`(`index.html`)에 렌더한다. 조상의 `transform`·`overflow`로 인한 stacking context 문제를 피한다. Storybook에서는 `.storybook/preview-body.html`이 `#modal-root`를 처음부터 둔다.
 - **z-index**: `Z_INDEX`에 정의된 값만 사용 (`overlay: 1100` < `modal: 1200` < `toast: 1300`).
 
 ## Toast

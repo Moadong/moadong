@@ -1,19 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import default_profile_image from '@/assets/images/logos/default_profile_image.svg';
 import ClubStateBox from '@/components/ClubStateBox/ClubStateBox';
 import ClubTag from '@/components/ClubTag/ClubTag';
-import { USER_EVENT } from '@/constants/eventName';
+import { PageName, USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import ClubLogo from '@/pages/MainPage/components/ClubLogo/ClubLogo';
 import { Club } from '@/types/club';
+import cdnImage from '@/utils/cdnImage';
 import getDeviceType from '@/utils/getDeviceType';
 import * as Styled from './ClubCard.styles';
 
 interface ClubCardProps {
   club: Club;
   index?: number;
-  page?: string;
+  page?: PageName;
   children?: React.ReactNode;
   onCardClick?: (club: Club) => void;
 }
@@ -31,7 +32,6 @@ const ClubCard = ({
 }: ClubCardProps) => {
   const navigate = useNavigate();
   const trackEvent = useMixpanelTrack();
-  const [isClicked, setIsClicked] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const SS_LAST_KEY = `clubcard_last_${page ?? 'default'}_${club.id}`;
@@ -59,6 +59,8 @@ const ClubCard = ({
         club_name: club.name,
         recruitment_status: club.recruitmentStatus,
         has_logo: Boolean(club.logo),
+        page_name: page,
+        // page는 page_name으로 옮기는 전환기 동안만 같이 보낸다. 리포트 이전이 끝나면 지운다
         page,
         scroll_y: capturedScrollY,
         card_top_in_viewport: capturedTop,
@@ -102,12 +104,13 @@ const ClubCard = ({
   }, [club.id, club.name, club.recruitmentStatus, page]);
 
   const handleClick = () => {
-    setIsClicked(true);
     trackEvent(USER_EVENT.CLUB_CARD_CLICKED, {
       club_id: club.id,
       club_name: club.name,
       recruitment_status: club.recruitmentStatus,
       has_logo: Boolean(club.logo),
+      page_name: page,
+      // page는 page_name으로 옮기는 전환기 동안만 같이 보낸다. 리포트 이전이 끝나면 지운다
       page,
       card_index: index,
       scroll_y: Math.round(window.scrollY),
@@ -118,26 +121,24 @@ const ClubCard = ({
       device_type: getDeviceType(),
     });
 
-    setTimeout(() => {
-      setIsClicked(false);
-      if (onCardClick) {
-        onCardClick(club);
-      } else {
-        navigate(`/clubDetail/@${encodeURIComponent(club.name)}`);
-      }
-    }, 150);
+    if (onCardClick) {
+      onCardClick(club);
+    } else {
+      navigate(`/clubDetail/@${encodeURIComponent(club.name)}`);
+    }
   };
 
   return (
     <Styled.CardContainer
       ref={containerRef}
       $state={club.recruitmentStatus}
-      $isClicked={isClicked}
       onClick={handleClick}
     >
       <Styled.CardHeader>
         <Styled.ClubProfile>
-          <ClubLogo $imageSrc={club.logo || default_profile_image} />
+          <ClubLogo
+            $imageSrc={cdnImage(club.logo || default_profile_image, 'logo')}
+          />
           <Styled.ClubInfo>
             <Styled.ClubName>{club.name}</Styled.ClubName>
             <Styled.Introduction>{club.introduction}</Styled.Introduction>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { logoutStudentOAuth } from '@/apis/studentAuth';
 import MobileMainIcon from '@/assets/images/logos/moadong_mobile_logo.svg';
 import DesktopMainIcon from '@/assets/images/moadong_name_logo.svg';
@@ -20,6 +20,7 @@ interface HeaderProps {
 
 const Header = ({ showOn, hideOn }: HeaderProps) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const isScrolled = useScrollDetection();
   const isVisible = useHeaderVisibility(showOn, hideOn);
   const {
@@ -39,16 +40,16 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
   const shouldShowHeaderControls = !isAdminPage;
 
   const navLinks = [
-    { label: '모아동 소개', handler: handleIntroduceClick, path: '/introduce' },
-    {
-      label: '총동아리연합회 소개',
-      handler: handleClubUnionClick,
-      path: '/club-union',
-    },
+    { label: '서비스 소개', handler: handleIntroduceClick, path: '/introduce' },
     {
       label: '홍보•이벤트',
       handler: handlePromotionClick,
       path: '/promotions',
+    },
+    {
+      label: '총동아리연합회',
+      handler: handleClubUnionClick,
+      path: '/club-union',
     },
   ];
 
@@ -61,6 +62,7 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
       localStorage.removeItem(STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN);
       setIsStudentLoggedIn(false);
       setShowLogoutToast(true);
+      navigate('/', { replace: true });
     }
   };
 
@@ -70,7 +72,7 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
 
   return (
     <>
-      <Styled.Header isScrolled={isScrolled}>
+      <Styled.Header $isScrolled={isScrolled}>
         <Styled.Container>
           <Styled.LeftSection>
             <Styled.LogoButton

@@ -41,8 +41,12 @@ export const USER_EVENT = {
   SATISFACTION_MODAL_VIEWED: 'Satisfaction Modal Viewed',
   /** 만족도 응답 (satisfied로 긍정/부정 구분) */
   SATISFACTION_ANSWERED: 'Satisfaction Answered',
-  /** 만족도 응답 미룸 */
+  /** 만족도 미룸·넘김 (step: question 첫 질문 미룸, review·feedback 답한 뒤 안내 넘김) */
   SATISFACTION_SNOOZED: 'Satisfaction Snoozed',
+  /** 만족도 리뷰 이동 */
+  SATISFACTION_REVIEW_CLICKED: 'Satisfaction Review Clicked',
+  /** 만족도 피드백 이동 */
+  SATISFACTION_FEEDBACK_CLICKED: 'Satisfaction Feedback Clicked',
 
   // 배너
   /** 메인 배너 클릭 */
@@ -73,8 +77,6 @@ export const USER_EVENT = {
   CLUB_CARD_VIEWED: 'Club Card Viewed',
   /** 스크롤 깊이 마일스톤 도달 */
   SCROLL_DEPTH_REACHED: 'Scroll Depth Reached',
-  /** 모집중만 보기 토글 클릭 */
-  STATUS_RADIO_BUTTON_CLICKED: 'Status Radio Button Clicked',
   /** 필터칩 클릭 */
   FILTER_OPTION_CLICKED: 'Filter Option Clicked',
   /** 하단 탭 클릭 */
@@ -83,6 +85,8 @@ export const USER_EVENT = {
   // 동아리 상세
   /** 동아리 상세 탭 클릭 (tab: intro | photos | schedule) */
   CLUB_DETAIL_TAB_CLICKED: 'Club Detail Tab Clicked',
+  /** 활동사진을 눌러 모달 열기 (photo_index: 누른 사진 순서, 0부터 / photo_count: 활동사진 수) */
+  CLUB_PHOTO_OPENED: 'Club Photo Opened',
   /** 동아리 행사일정 캘린더 노출 */
   CLUB_SCHEDULE_CALENDAR_VIEWED: 'Club Schedule Calendar Viewed',
   /** 동아리 행사일정 캘린더 월 이동 */
@@ -114,6 +118,10 @@ export const USER_EVENT = {
   /** 구독 페이지 앱 다운로드 버튼 클릭 */
   APP_DOWNLOAD_SUBSCRIPTIONS_CLICKED: 'App Download Subscriptions Clicked',
 
+  // 소개 페이지
+  /** 소개 페이지 앱 다운로드 버튼 클릭. location: 버튼 위치(hero·feature·footer·qr), action: open(스토어 새 탭)·redirect(QR로 들어와 스토어로 이동)·qr(PC에서 설치 QR 열기) */
+  APP_DOWNLOAD_INTRODUCE_CLICKED: 'App Download Introduce Clicked',
+
   // 동소한 (동아리 소개 한마당)
   /** 동소한 탭 클릭 */
   FESTIVAL_TAB_CLICKED: 'Festival Tab Clicked',
@@ -141,6 +149,16 @@ export const USER_EVENT = {
   PROMOTION_MAP_CLICKED: 'Promotion Map Clicked',
   /** 홍보 상세 이미지 더보기 클릭 */
   PROMOTION_IMAGE_MORE_CLICKED: 'Promotion Image More Clicked',
+
+  // 모아동 런너
+  /** 런너 게임 시작 (idle·gameover 상태에서 첫 점프) */
+  RUNNER_GAME_STARTED: 'Runner Game Started',
+  /** 런너 게임 오버 (장애물 충돌) */
+  RUNNER_GAME_OVER: 'Runner Game Over',
+  /** 런너 최고 기록 경신 (gameover 시점, score: 새 최고 기록) */
+  RUNNER_BEST_SCORE_ACHIEVED: 'Runner Best Score Achieved',
+  /** 런너 점수 저장 성공 */
+  RUNNER_SCORE_SAVED: 'Runner Score Saved',
 
   // 퀴즈 (festival로 행사 구분. 평화축제는 2026-10 행사 종료 후 제거 대상)
   /** 퀴즈 시작 */
@@ -204,10 +222,6 @@ export const ADMIN_EVENT = {
   /** 상시모집 버튼 클릭 */
   ALWAYS_OPEN_RECRUITMENT_BUTTON_CLICKED:
     'Always Open Recruitment Button Clicked',
-  /** 모집 시작 날짜 변경 */
-  RECRUITMENT_START_CHANGED: 'Recruitment Start Changed',
-  /** 모집 종료 날짜 변경 */
-  RECRUITMENT_END_CHANGED: 'Recruitment End Changed',
   /** 소개글 미리보기/편집 전환 */
   MARKDOWN_PREVIEW_BUTTON_CLICKED: 'Markdown Preview Button Clicked',
 
@@ -261,6 +275,10 @@ export const ADMIN_EVENT = {
   // 지원서 관리
   /** AI 지원서 초안 버튼 노출 */
   AI_DRAFT_BUTTON_VIEWED: 'AI Draft Button Viewed',
+  /** AI 지원서 초안 코치마크 노출 */
+  AI_DRAFT_COACHMARK_VIEWED: 'AI Draft Coachmark Viewed',
+  /** AI 지원서 초안 코치마크 확인 클릭 */
+  AI_DRAFT_COACHMARK_DISMISSED: 'AI Draft Coachmark Dismissed',
   /** AI 지원서 초안 생성 버튼 클릭 */
   AI_DRAFT_BUTTON_CLICKED: 'AI Draft Button Clicked',
   /** AI 지원서 초안 덮어쓰기 취소 */
@@ -269,10 +287,12 @@ export const ADMIN_EVENT = {
   AI_DRAFT_GENERATED: 'AI Draft Generated',
   /** AI 지원서 초안 생성 한도 초과 */
   AI_DRAFT_LIMIT_REACHED: 'AI Draft Limit Reached',
-  /** AI 지원서 초안 생성 실패 */
+  /** AI 지원서 초안 생성 실패. error_code로 서버 오류(600-18 카운터 장애 등)를, message로 타임아웃·연결 끊김을 나눈다 */
   AI_DRAFT_GENERATION_FAILED: 'AI Draft Generation Failed',
   /** 지원서 저장 */
   APPLICATION_FORM_SAVED: 'Application Form Saved',
+  /** 지원서 저장 실패. error_type으로 네트워크·세션 만료·서버 오류를 나눈다 */
+  APPLICATION_FORM_SAVE_FAILED: 'Application Form Save Failed',
 
   // 홍보 게시글 관리
   /** 홍보 게시글 작성 버튼 클릭 */
@@ -292,6 +312,16 @@ export const ADMIN_EVENT = {
     'Recruitment Period Change Button Clicked',
   /** 모집 기간 변경 완료 */
   RECRUITMENT_PERIOD_CHANGED: 'Recruitment Period Changed',
+  /** 모집 기간 저장 성공. useUpdateClubDescription 성공 시 전송해 관리자 모집 정보 탭·동아리 상세 모집 기간 변경 모달을 함께 센다 (club_id, saved_by: admin | operator) */
+  RECRUITMENT_PERIOD_SAVED: 'Recruitment Period Saved',
+} as const;
+
+/** ADMIN_EVENT.RECRUITMENT_PERIOD_SAVED의 saved_by 값. 누가 저장했는지 구분한다 */
+export const RECRUITMENT_SAVED_BY = {
+  /** 동아리 관리자(CLUB_ADMIN)가 관리자 페이지·동아리 상세에서 저장 */
+  ADMIN: 'admin',
+  /** 운영자(DEVELOPER)가 백엔드 운영 페이지에서 저장. TODO: 운영 페이지(static/dev/edit.html) 계측 후 전송 */
+  OPERATOR: 'operator',
 } as const;
 
 /** ADMIN_EVENT.INPUT_CLEARED의 field 값. 어떤 입력을 지웠는지 구분한다 */
@@ -328,6 +358,10 @@ export const PAGE_VIEW = {
   MENU_PAGE: 'menu',
   /** 모아동 소개 */
   INTRODUCE_PAGE: 'introduce',
+  /** 모아동 업데이트 기록 */
+  INTRODUCE_UPDATES_PAGE: 'introduce_updates',
+  /** 모아동 만드는 사람들 */
+  INTRODUCE_TEAM_PAGE: 'introduce_team',
   /** 모아동 팀원 모집 */
   RECRUIT_PAGE: 'recruit',
   /** 모아동 팀원 모집 포지션 상세 */
@@ -344,6 +378,8 @@ export const PAGE_VIEW = {
   PROMOTION_DETAIL_PAGE: 'promotion_detail',
   /** 게임 */
   GAME_PAGE: 'game',
+  /** 모아동 런너 */
+  RUNNER_GAME_PAGE: 'runner_game',
   /** 평화축제 퀴즈 소개 */
   PEACE_INTRO_PAGE: 'peace_intro',
   /** 평화축제 퀴즈 문항 */
@@ -390,7 +426,7 @@ export const PAGE_VIEW = {
 
 export type PageViewName = (typeof PAGE_VIEW)[keyof typeof PAGE_VIEW];
 
-/** 카드·스크롤·구독 이벤트의 page/source 값. page_name과 같은 값을 써서 페이지뷰와 이어 본다 */
+/** 카드·구독 이벤트의 page_name/source 값. 페이지뷰의 page_name과 같은 값을 써서 이어 본다 */
 export const PAGE_NAME = {
   MAIN: PAGE_VIEW.MAIN_PAGE,
   INTRODUCE: PAGE_VIEW.INTRODUCE_PAGE,
