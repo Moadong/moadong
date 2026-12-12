@@ -2,10 +2,23 @@ import API_BASE_URL from '@/constants/api';
 import {
   RunnerLeaderboardEntry,
   RunnerNicknamePatchRequest,
+  RunnerRunResponse,
   RunnerScoreRequest,
 } from '@/types/game';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
+
+export const postRunnerRun = async (): Promise<RunnerRunResponse> => {
+  const response = await fetchWithTimeout(`${API_BASE_URL}/api/runner/runs`, {
+    method: 'POST',
+  });
+  const data = await handleResponse<RunnerRunResponse>(
+    response,
+    '게임 시작 토큰 발급에 실패했습니다.',
+  );
+  if (!data) throw new Error('게임 시작 토큰 발급에 실패했습니다.');
+  return data;
+};
 
 export const postRunnerScore = async (
   data: RunnerScoreRequest,

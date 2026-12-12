@@ -3,7 +3,10 @@ import { getServerErrorMessage } from '@/apis/utils/getServerErrorMessage';
 import { USER_EVENT } from '@/constants/eventName';
 import { ApiError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
-import { usePatchRunnerNickname } from '@/hooks/Queries/useRunnerLeaderboard';
+import {
+  usePatchRunnerNickname,
+  usePostRunnerRun,
+} from '@/hooks/Queries/useRunnerLeaderboard';
 import {
   playDeathSound,
   playItemCollectSound,
@@ -54,6 +57,7 @@ import {
 } from '../runnerCanvas';
 
 const BEST_SCORE_KEY = 'bestScore';
+const BEST_SCORE_RUN_TOKEN_KEY = 'bestScoreRunToken';
 const SCROLL_KEYS = new Set([
   'Space',
   'ArrowUp',
@@ -85,25 +89,30 @@ function clearSession() {
   localStorage.removeItem(SESSION_ID_KEY);
   localStorage.removeItem(SESSION_EXPIRES_KEY);
   localStorage.removeItem(BEST_SCORE_KEY);
+  localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
   localStorage.removeItem(LEGACY_BEST_SCORE_KEY);
 }
 
-function getStoredNickname(): string {
-  const nickname = localStorage.getItem(NICKNAME_KEY) ?? '';
-  if (!nickname) return '';
-
+/**
+ * 세션(닉네임·sessionId·최고점·런 토큰)은 KST 자정에 만료된다. 닉네임이 없어도 마찬가지다.
+ * BE가 그날 발급한 runToken만 받으므로, 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수는 제출되지 않는다.
+ */
+function expireSession() {
   const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_KEY);
-  if (!expiresAtStr) {
-    clearSession();
-    return '';
+  if (expiresAtStr) {
+    if (Date.now() > parseInt(expiresAtStr, 10)) clearSession();
+    return;
   }
+  // 만료 시각 없이 남은 기록은 언제 것인지 알 수 없어 지운다 (예전 버전에서 닉네임 없이 쌓인 최고점 등)
+  const hasRecord = [NICKNAME_KEY, BEST_SCORE_KEY, LEGACY_BEST_SCORE_KEY].some(
+    (key) => localStorage.getItem(key) !== null,
+  );
+  if (hasRecord) clearSession();
+}
 
-  if (Date.now() > parseInt(expiresAtStr, 10)) {
-    clearSession();
-    return '';
-  }
-
-  return nickname;
+function getStoredNickname(): string {
+  expireSession();
+  return localStorage.getItem(NICKNAME_KEY) ?? '';
 }
 
 function refreshSessionExpiry() {
@@ -141,6 +150,7 @@ function loadAsset(filename: string): HTMLImageElement | null {
 interface UseRunnerGameReturn {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   bestScore: number;
+  bestScoreRunToken: string | null;
   sessionId: string;
   nickname: string;
   nicknameInput: string;
@@ -160,6 +170,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
     isPending: isPatchingNickname,
     error: nicknamePatchRawError,
   } = usePatchRunnerNickname();
+  const { mutate: requestRunToken } = usePostRunnerRun();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(makeInitialState());
   const [nickname, setNickname] = useState<string>(() => getStoredNickname());
@@ -167,6 +178,14 @@ export function useRunnerGame(): UseRunnerGameReturn {
   const initialBestScore = getInitialBestScore();
   const bestScoreRef = useRef<number>(initialBestScore);
   const [bestScore, setBestScore] = useState<number>(initialBestScore);
+  const [bestScoreRunToken, setBestScoreRunToken] = useState<string | null>(
+    () =>
+      initialBestScore > 0
+        ? localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)
+        : null,
+  );
+  const runSeqRef = useRef(0);
+  const currentRunTokenRef = useRef<string | null>(null);
   const [nicknameInput, setNicknameInput] = useState('');
   const [isEditingNickname, setIsEditingNickname] = useState(false);
 
@@ -222,6 +241,14 @@ export function useRunnerGame(): UseRunnerGameReturn {
     const next = makeInitialState();
     next.status = 'running';
     stateRef.current = next;
+    currentRunTokenRef.current = null;
+    const runSeq = ++runSeqRef.current;
+    // 토큰 발급 실패 시에도 게임은 진행한다. 그 판의 점수만 제출할 수 없다.
+    requestRunToken(undefined, {
+      onSuccess: ({ runToken }) => {
+        if (runSeq === runSeqRef.current) currentRunTokenRef.current = runToken;
+      },
+    });
     trackEvent(USER_EVENT.RUNNER_GAME_STARTED);
   }
 
@@ -330,6 +357,16 @@ export function useRunnerGame(): UseRunnerGameReturn {
             if (state.score > bestScoreRef.current) {
               bestScoreRef.current = state.score;
               localStorage.setItem(BEST_SCORE_KEY, String(state.score));
+              // 닉네임이 없어도 이 기록이 오늘 자정에 만료되도록 한다
+              refreshSessionExpiry();
+              // 토큰 없는 판이면 이전 최고 기록의 토큰이 남지 않게 함께 지운다
+              const runToken = currentRunTokenRef.current;
+              if (runToken) {
+                localStorage.setItem(BEST_SCORE_RUN_TOKEN_KEY, runToken);
+              } else {
+                localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
+              }
+              setBestScoreRunToken(runToken);
               setBestScore(state.score);
               trackEvent(USER_EVENT.RUNNER_BEST_SCORE_ACHIEVED, {
                 score: state.score,
@@ -504,6 +541,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
   return {
     canvasRef,
     bestScore,
+    bestScoreRunToken,
     sessionId,
     nickname,
     nicknameInput,

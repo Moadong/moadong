@@ -140,16 +140,27 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 
 ## 세션 관리 (`useRunnerGame.ts`)
 
-- 세션은 KST 자정(00:00:00)에 만료된다. 만료 시 닉네임·sessionId·bestScore·sessionExpiresAt 모두 초기화.
+- 세션은 KST 자정(00:00:00)에 만료된다. 만료 시 닉네임·sessionId·bestScore·bestScoreRunToken·sessionExpiresAt 모두 초기화. 닉네임이 없어도 만료된다.
+- 만료 시각(`sessionExpiresAt`)은 닉네임을 설정할 때와 신기록을 저장할 때 다음 KST 자정으로 정한다. 만료 시각 없이 닉네임·최고점이 남아 있으면(예전 버전 데이터) 날짜를 알 수 없어 지운다.
+- 닉네임 없는 최고점도 자정에 지우는 이유: BE가 KST 오늘 0시 이후 발급된 runToken만 받는다(990-3). 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수는 신기록이 아니라서 제출되지 않고, 어제 기록은 990-3으로 거절된다.
 - **초기화 순서 중요**: `nickname` state → `sessionId` ref → `bestScore` ref 순으로 초기화해야 한다. `getStoredNickname()`이 만료된 세션을 `clearSession()`으로 지운 뒤 `getOrCreateSessionId()`가 새 UUID를 발급하기 때문이다.
-- 닉네임 없이도 bestScore는 localStorage에 계속 누적된다. 닉네임을 설정하는 순간 현재 bestScore가 BE에 제출된다.
+- 닉네임 없이도 그날의 bestScore는 localStorage에 누적된다. 닉네임을 설정하는 순간 현재 bestScore가 BE에 제출된다.
+- 페이지를 연 채 자정을 넘기면 만료는 다음 로드 때 일어난다. 그 사이 메모리의 어제 최고점보다 낮은 오늘 점수는 제출되지 않는다.
 - 닉네임 변경 시 PATCH가 404를 반환하면(기록 없음) 로컬만 변경하고 에러를 표시하지 않는다. 다음 게임 종료 시 새 닉네임으로 등록된다.
+
+## 런 토큰과 점수 제출
+
+- `startGame()`이 `POST /api/runner/runs`로 그 판의 `runToken`을 받아 ref에 둔다(응답이 늦어 더 새 판이 시작됐다면 무시). 발급이 실패해도 게임은 진행되고, 그 판이 신기록이면 토큰 없이 제출된다.
+- 신기록으로 끝난 판의 토큰을 `bestScoreRunToken`으로 기억하고 localStorage에도 저장한다(토큰 없는 판이 신기록이면 기존 토큰도 지운다).
+- `RunnerGamePage`의 제출 effect는 `{ nickname, score, sessionId, runToken }`을 보내고, 토큰이 없으면 `runToken`을 뺀다. BE 1단계(토큰 선택)에서는 토큰 없는 제출도 저장되고, 2단계(토큰 필수)부터는 `990-3`으로 거절된다. 그래서 FE가 BE보다 먼저 배포돼 `/runs`가 404여도 점수 제출은 멈추지 않는다.
+- 제출 실패(990-3·990-4 포함)는 화면에 알리지 않고, 같은 점수를 다시 보내지 않는다(`submittedScoreRef`).
 
 ## 로컬스토리지 키
 
 | 키                 | 용도                                                      |
 | ------------------ | --------------------------------------------------------- |
 | `bestScore`        | 개인 최고 점수. 세션 만료 시 삭제                         |
+| `bestScoreRunToken` | `bestScore`를 낸 판의 BE 발급 런 토큰. 세션 만료 시 삭제 |
 | `runner_nickname`  | 랭킹 등록 닉네임. 세션 만료 시 삭제                       |
 | `sessionId`        | BE 닉네임 소유권 증명용 UUID. 세션 만료 시 삭제 후 재발급 |
 | `sessionExpiresAt` | 세션 만료 UTC 타임스탬프(ms). 다음 KST 자정 기준          |
@@ -160,3 +171,5 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 | ------- | ---- | ------------------------------------------------------------------------- |
 | `990-1` | 409  | 이미 사용 중인 닉네임 (닉네임 설정·변경 시)                               |
 | `990-2` | 404  | sessionId가 일치하는 기록 없음 (닉네임 변경 시) — FE에서 로컬만 변경 처리 |
+| `990-3` | 400  | runToken 무효·KST 오늘 0시 이전 발급, 2단계부터는 없음도 (점수 제출 시)              |
+| `990-4` | 400  | 점수가 경과 시간 대비 상한(`floor(경과초 × 6 × 1.1) + 30`) 초과 (점수 제출 시) |
