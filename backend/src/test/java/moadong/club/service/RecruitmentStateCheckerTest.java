@@ -77,7 +77,8 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(start), eq(end));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
@@ -97,7 +98,8 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(start), eq(end));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
@@ -117,7 +119,8 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(start), eq(end));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
@@ -134,11 +137,12 @@ public class RecruitmentStateCheckerTest {
         recruitmentStateChecker.performTask();
 
         verify(recruitmentStateCalculator).calculate(eq(club), eq(null), eq(null));
-        verify(clubRepository).save(club);
+        verify(clubRepository, never()).save(club);
+        verify(pushNotificationPort, never()).send(any());
     }
 
     @Test
-    void 모집상태가_변경되면_알림을_전송한다() {
+    void 모집상태가_변경되면_저장하고_알림을_전송한다() {
         Club club = mock(Club.class);
         ClubRecruitmentInformation info = mock(ClubRecruitmentInformation.class);
         ZonedDateTime start = NOW.minusDays(1);
@@ -155,7 +159,7 @@ public class RecruitmentStateCheckerTest {
 
         recruitmentStateChecker.performTask();
 
-        verify(pushNotificationPort).send(payload);
         verify(clubRepository).save(club);
+        verify(pushNotificationPort).send(payload);
     }
 }

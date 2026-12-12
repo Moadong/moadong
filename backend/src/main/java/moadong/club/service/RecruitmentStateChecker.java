@@ -28,8 +28,8 @@ public class RecruitmentStateChecker {
     private final RecruitmentStateNotificationBuilder recruitmentStateNotificationBuilder;
     private final PushNotificationPort pushNotificationPort;
 
-    @Scheduled(fixedRate = 10 * 60 * 1000) // 10분마다 실행
-    @SchedulerLock(name="RecruitmentStateChecker", lockAtMostFor = "1m", lockAtLeastFor = "1s")
+    @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Seoul")
+    @SchedulerLock(name = "RecruitmentStateChecker", lockAtMostFor = "1m", lockAtLeastFor = "10s")
     public void performTask() {
         List<Club> clubs = clubRepository.findAll();
         for (Club club : clubs) {
@@ -40,16 +40,17 @@ public class RecruitmentStateChecker {
                 continue;
             }
             boolean changed = recruitmentStateCalculator.calculate(club, recruitmentStartDate, recruitmentEndDate);
-            if (changed) {
-                pushNotificationPort.send(
-                        recruitmentStateNotificationBuilder.build(
-                                club,
-                                club.getClubRecruitmentInformation().getClubRecruitmentStatus()
-                        )
-                );
+            if (!changed) {
+                continue;
             }
 
             clubRepository.save(club);
+            pushNotificationPort.send(
+                    recruitmentStateNotificationBuilder.build(
+                            club,
+                            club.getClubRecruitmentInformation().getClubRecruitmentStatus()
+                    )
+            );
         }
     }
 }
