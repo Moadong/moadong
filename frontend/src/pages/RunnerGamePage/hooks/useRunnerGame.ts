@@ -403,7 +403,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^F\d+$/.test(e.key)) return;
       const status = stateRef.current.status;
-      if ((status === 'running' || status === 'paused') && SCROLL_KEYS.has(e.code)) {
+      if (SCROLL_KEYS.has(e.code)) {
         e.preventDefault();
       }
       handleJump();
