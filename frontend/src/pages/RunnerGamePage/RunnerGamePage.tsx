@@ -22,7 +22,7 @@ const RunnerGamePage = () => {
 
   const [soundEnabled, setSoundEnabledState] = useState(() => {
     const stored = localStorage.getItem(SOUND_KEY);
-    return stored !== 'false';
+    return stored === 'true';
   });
 
   useEffect(() => {
