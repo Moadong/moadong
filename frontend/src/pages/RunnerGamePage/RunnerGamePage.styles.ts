@@ -1,5 +1,6 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
+import { colors } from '@/styles/theme/colors';
 
 const RETRO = "'Courier New', Courier, monospace";
 const ERROR_TEXT_COLOR = '#E53E3E';
@@ -34,14 +35,46 @@ export const TitleArea = styled.div`
   }
 `;
 
+export const TitleRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+`;
+
 export const PageTitle = styled.h1`
   font-size: 1.5rem;
   font-weight: 800;
   color: ${({ theme }) => theme.colors.gray[900]};
-  margin: 0 0 6px;
+  margin: 0;
 
   ${media.mobile} {
     font-size: 1.15rem;
+  }
+`;
+
+export const SoundToggleButton = styled.button<{ $enabled: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1.5px solid ${colors.gray[300]};
+  background: ${({ $enabled }) =>
+    $enabled ? colors.base.white : colors.gray[100]};
+  color: ${({ $enabled }) => ($enabled ? colors.gray[600] : colors.gray[400])};
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+
+  &:hover {
+    border-color: ${colors.gray[400]};
+    color: ${colors.gray[700]};
   }
 `;
 
