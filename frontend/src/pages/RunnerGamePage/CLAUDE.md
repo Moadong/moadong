@@ -33,17 +33,28 @@ RunnerGamePage/
 | `CARD_NATURAL_RATIO`          | 132/141   | 카드 이미지 자연 비율 (naturalHeight/naturalWidth)                 |
 | `MOBILE_OBS_SCALE`            | 1.4       | 모바일(`cssStretchX < 1.2`)에서 장애물 drawH 고정 스케일          |
 | `COLLISION_MARGIN`            | 0.2       | 충돌·아이템 수집 히트박스 margin (20%)                            |
-| `GRAVITY`                     | 1.1       | 중력 가속도 (px/frame²)                                            |
+| `GRAVITY`                     | 1.1       | 중력 가속도 (px/step²)                                             |
 | `JUMP_V`                      | -16       | 점프 초속도 (음수 = 위)                                            |
-| `INITIAL_SPEED`               | 6         | 초기 스크롤 속도 (px/frame)                                        |
+| `INITIAL_SPEED`               | 6         | 초기 스크롤 속도 (px/step)                                        |
 | `MAX_SPEED`                   | 15        | 최대 스크롤 속도. 점수 900에서 도달                                |
 | `OBS_SPAWN_MIN_PX` / `MAX_PX` | 350 / 950 | 장애물 간격 범위(px). 프레임 수로 환산해 속도와 무관하게 체감 유지 |
-| `SCORE_INTERVAL`              | 10        | N 프레임마다 점수 1 증가                                           |
+| `STEP_MS`                     | 1000/60   | 시뮬레이션 1스텝 길이(ms). 60스텝/초 고정                                         |
+| `MAX_FRAME_DELTA_MS`          | 100       | 한 프레임에서 인정하는 최대 경과 시간(ms)                          |
+| `STEP_TOLERANCE_MS`           | 2         | 스텝 경계 허용 오차(ms). 60Hz 타임스탬프 흔들림 흡수               |
+| `SCORE_INTERVAL`              | 10        | N 스텝마다 점수 1 증가 (60스텝/초 → 6점/초)                        |
 | `MILESTONE_FLASH_TICKS`       | 90        | 100점 단위 달성 시 플래시 지속 프레임 (속도 변화 텍스트도 동일)   |
 | `ITEM_SCORE_START`            | 800       | 속도 감소 아이템 출몰 시작 점수                                    |
 | `ITEM_W` / `ITEM_H`           | 44 / 44   | 아이템 드로잉 크기(px)                                             |
 | `ITEM_Y`                      | `GROUND_Y - CHAR_H - 60` | 아이템 Y 좌표 — 점프해야 닿는 공중 높이          |
 | `ITEM_SPAWN_BUFFER_FRAMES`    | 80        | 아이템 스폰 후 장애물 금지 프레임 수                               |
+
+## 고정 타임스텝 게임 루프 (`useRunnerGame.ts`, `consumeFixedSteps`)
+
+- 렌더링은 매 rAF마다 하지만 시뮬레이션(물리·스폰·점수)은 `STEP_MS`(1000/60ms)의 정수 배 스텝으로만 진행한다. 주사율(120/144/240Hz)과 무관하게 게임 속도·점수 증가가 실시간 기준 60스텝/초로 같다. 상수의 `frame`은 모두 `step`을 뜻한다.
+- `consumeFixedSteps(accumulatorMs, deltaMs)`가 `{ steps, accumulatorMs }`를 돌려준다. `deltaMs`는 `[0, MAX_FRAME_DELTA_MS]`로 제한해 탭 복귀 시 몰아치지 않는다.
+- 스텝 경계는 `STEP_TOLERANCE_MS`만큼 앞당겨 판정한다. 허용 오차가 없으면 60Hz에서 누적값이 경계에 붙어, rAF 타임스탬프가 0.05ms만 흔들려도 프레임 약 25%가 0스텝·2스텝으로 갈라진다(화면 끊김). 이월값은 `[-허용 오차, STEP_MS - 허용 오차)`에 머물러 장기 스텝 수는 실시간과 같다.
+- `running`일 때만 누적하고, 그 외 상태에서는 누적값을 0으로 되돌린다(재개·재시작 시 몰아치기 방지). 한 프레임 안에서도 `running`을 벗어나면(게임오버) 남은 스텝을 돌리지 않는다.
+- BE가 점수 상한을 `6점/초`(= 60스텝/초 ÷ `SCORE_INTERVAL`)로 검증하므로, 이 루프 속도를 바꾸면 BE 상한도 함께 바꿔야 한다.
 
 ## 속도 공식
 

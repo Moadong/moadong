@@ -20,6 +20,7 @@ import {
   CHAR_X,
   checkCollision,
   checkItemCollect,
+  consumeFixedSteps,
   drawBackground,
   drawCharacter,
   drawHUD,
@@ -247,7 +248,12 @@ export function useRunnerGame(): UseRunnerGameReturn {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const tick = () => {
+    let lastTime: number | null = null;
+    let accumulatorMs = 0;
+
+    const tick = (now: number) => {
+      const deltaMs = lastTime === null ? 0 : now - lastTime;
+      lastTime = now;
       const state = stateRef.current;
       const imgs = imagesRef.current;
       const cssStretchX =
@@ -256,7 +262,16 @@ export function useRunnerGame(): UseRunnerGameReturn {
           : 1;
       const speedNorm = 1180 / W / cssStretchX;
 
+      let steps = 0;
       if (state.status === 'running') {
+        const consumed = consumeFixedSteps(accumulatorMs, deltaMs);
+        steps = consumed.steps;
+        accumulatorMs = consumed.accumulatorMs;
+      } else {
+        accumulatorMs = 0;
+      }
+
+      for (let i = 0; i < steps && state.status === 'running'; i++) {
         state.cloudX += state.speed * speedNorm * 0.08;
         state.bgX += state.speed * speedNorm;
 
