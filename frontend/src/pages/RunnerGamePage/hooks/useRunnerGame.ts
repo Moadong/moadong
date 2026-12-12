@@ -183,7 +183,11 @@ export function useRunnerGame(): UseRunnerGameReturn {
     itemCardA: loadAsset('item_card_A.png'),
   });
 
-  function spawnObstacle(state: GameState, speedNorm: number, cssStretchX: number) {
+  function spawnObstacle(
+    state: GameState,
+    speedNorm: number,
+    cssStretchX: number,
+  ) {
     if (state.pendingItem) {
       state.pendingItem = false;
       state.items.push({ id: state.itemId++, x: W + 20, y: ITEM_Y });
@@ -195,9 +199,18 @@ export function useRunnerGame(): UseRunnerGameReturn {
     }
     const type: Obstacle['type'] = Math.random() < 0.5 ? 'cat' : 'card';
     const obsW = type === 'cat' ? CAT_W : CARD_W;
-    const naturalRatio = type === 'cat' ? CAT_NATURAL_RATIO : CARD_NATURAL_RATIO;
-    const drawH = Math.round(obsW * getObsDrawScale(cssStretchX) * naturalRatio);
-    state.obstacles.push({ id: state.obsId++, x: W + 20, type, w: obsW, drawH });
+    const naturalRatio =
+      type === 'cat' ? CAT_NATURAL_RATIO : CARD_NATURAL_RATIO;
+    const drawH = Math.round(
+      obsW * getObsDrawScale(cssStretchX) * naturalRatio,
+    );
+    state.obstacles.push({
+      id: state.obsId++,
+      x: W + 20,
+      type,
+      w: obsW,
+      drawH,
+    });
     const gapPx =
       OBS_SPAWN_MIN_PX + Math.random() * (OBS_SPAWN_MAX_PX - OBS_SPAWN_MIN_PX);
     state.nextObsIn = Math.round(gapPx / (state.speed * speedNorm));

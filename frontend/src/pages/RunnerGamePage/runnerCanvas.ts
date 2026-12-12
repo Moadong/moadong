@@ -299,11 +299,15 @@ export const MOBILE_OBS_SCALE = 1.4;
 const MOBILE_STRETCH_THRESHOLD = 1.2;
 
 function getCharDrawScale(cssStretchX: number): number {
-  return cssStretchX < MOBILE_STRETCH_THRESHOLD ? MOBILE_CHAR_SCALE : cssStretchX;
+  return cssStretchX < MOBILE_STRETCH_THRESHOLD
+    ? MOBILE_CHAR_SCALE
+    : cssStretchX;
 }
 
 export function getObsDrawScale(cssStretchX: number): number {
-  return cssStretchX < MOBILE_STRETCH_THRESHOLD ? MOBILE_OBS_SCALE : cssStretchX;
+  return cssStretchX < MOBILE_STRETCH_THRESHOLD
+    ? MOBILE_OBS_SCALE
+    : cssStretchX;
 }
 
 export function drawCharacter(
@@ -496,10 +500,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, status: GameStatus) {
   ctx.textBaseline = 'alphabetic';
 }
 
-export function checkCollision(
-  state: GameState,
-  obs: Obstacle,
-): boolean {
+export function checkCollision(state: GameState, obs: Obstacle): boolean {
   const cx1 = CHAR_X + CHAR_W * COLLISION_MARGIN;
   const cy1 = state.charY + CHAR_H * COLLISION_MARGIN;
   const cx2 = CHAR_X + CHAR_W * (1 - COLLISION_MARGIN);
