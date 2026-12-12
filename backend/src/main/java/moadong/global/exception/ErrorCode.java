@@ -147,7 +147,9 @@ public enum ErrorCode {
 
     // 990xx: 러너 게임 오류
     RUNNER_NICKNAME_ALREADY_TAKEN(HttpStatus.CONFLICT, "990-1", "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해주세요."),
-    RUNNER_SCORE_NOT_FOUND(HttpStatus.NOT_FOUND, "990-2", "해당 닉네임의 점수를 찾을 수 없습니다.")
+    RUNNER_SCORE_NOT_FOUND(HttpStatus.NOT_FOUND, "990-2", "해당 닉네임의 점수를 찾을 수 없습니다."),
+    RUNNER_RUN_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "990-3", "게임 기록을 확인할 수 없습니다. 다시 플레이해주세요."),
+    RUNNER_SCORE_NOT_PLAUSIBLE(HttpStatus.BAD_REQUEST, "990-4", "플레이 시간으로 나올 수 없는 점수입니다.")
     ;
 
     private final HttpStatus httpStatus;

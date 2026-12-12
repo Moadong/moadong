@@ -8,6 +8,7 @@ import moadong.global.payload.Response;
 import moadong.runner.payload.request.RunnerNicknameUpdateRequest;
 import moadong.runner.payload.request.RunnerScoreSaveRequest;
 import moadong.runner.payload.response.RunnerLeaderboardEntry;
+import moadong.runner.payload.response.RunnerRunResponse;
 import moadong.runner.service.RunnerService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,8 +32,14 @@ public class RunnerController {
 
     private final RunnerService runnerService;
 
+    @PostMapping("/runs")
+    @Operation(summary = "게임 시작", description = "한 판의 시작 시각을 서명한 runToken을 발급한다. 점수 저장 때 함께 보낸다.")
+    public ResponseEntity<Response<RunnerRunResponse>> startRun() {
+        return Response.ok(new RunnerRunResponse(runnerService.startRun()));
+    }
+
     @PostMapping("/scores")
-    @Operation(summary = "점수 저장", description = "같은 닉네임·날짜 조합에서 기존 점수보다 높을 때만 업데이트")
+    @Operation(summary = "점수 저장", description = "runToken 발급 후 흐른 시간으로 낼 수 있는 점수만 받고, 같은 닉네임·날짜 조합에서 기존 점수보다 높을 때만 업데이트")
     public ResponseEntity<Response<String>> saveScore(@Valid @RequestBody RunnerScoreSaveRequest request) {
         runnerService.saveScore(request);
         return Response.ok("점수가 저장되었습니다.");
