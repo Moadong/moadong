@@ -3,7 +3,6 @@ package moadong.analytics.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import moadong.analytics.support.AnalyticsTime;
-import moadong.club.repository.ClubRepository;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -20,14 +19,13 @@ import java.util.Locale;
 public class ClubAnalyticsRecordService {
 
     private final MongoTemplate mongoTemplate;
-    private final ClubRepository clubRepository;
 
     public void recordDetailView(String clubId, String clubName) {
         try {
             if (clubId == null || clubId.isBlank()) {
                 return;
             }
-            incrementClubDaily(clubId, clubName, AnalyticsTime.todayKst(), 1, 0, 0);
+            incrementClubDailyWithoutExistenceCheck(clubId, clubName, AnalyticsTime.todayKst(), 1, 0, 0);
         } catch (Exception e) {
             log.warn("동아리 상세 조회 통계 기록 실패. clubId={}", clubId, e);
         }
@@ -47,31 +45,6 @@ public class ClubAnalyticsRecordService {
 
     public void recordDetailDuration(String clubId, String clubName, LocalDate date, long durationSeconds) {
         incrementClubDailyWithoutExistenceCheck(clubId, clubName, date, 0, durationSeconds, 1);
-    }
-
-    public void incrementClubDaily(
-            String clubId,
-            String clubName,
-            LocalDate date,
-            long detailViewDelta,
-            long durationSecondsDelta,
-            long durationCountDelta
-    ) {
-        if (clubId == null || clubId.isBlank() || date == null) {
-            return;
-        }
-        if (!clubRepository.existsById(clubId)) {
-            log.warn("존재하지 않는 동아리 통계 기록 skip. clubId={}", clubId);
-            return;
-        }
-        incrementClubDailyWithoutExistenceCheck(
-                clubId,
-                clubName,
-                date,
-                detailViewDelta,
-                durationSecondsDelta,
-                durationCountDelta
-        );
     }
 
     public void incrementClubDailyWithoutExistenceCheck(
