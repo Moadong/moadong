@@ -1,4 +1,4 @@
-import CheckedIcon from '@/assets/images/icons/calendar_sync_checkbox_checked.svg?react';
+import CheckedIcon from '@/assets/images/icons/checkBox.svg?react';
 import * as Styled from './EventCheckItem.styles';
 
 interface EventCheckItemProps {

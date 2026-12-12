@@ -10,8 +10,11 @@ import {
 // (GPTBot·OAI-SearchBot·ClaudeBot·PerplexityBot·bingbot·Applebot은 `bot`으로 이미 매칭)
 // LINE은 인앱 브라우저(`Line/<버전>`) 오탐을 피하려 봇 전용 토큰만 넣는다.
 // (채팅 링크 미리보기 봇은 UA에 `facebookexternalhit`도 함께 실어 이미 매칭된다)
-const CRAWLER_PATTERN =
-  /bot|crawl|facebookexternalhit|twitterbot|kakaotalk-scrap|line-poker|linespider|whatsapp|telegram|discord|slack|chatgpt-user|claude-user|perplexity-user|google-extended/i;
+// 네이버(`Yeti/1.1`)·다음(`Daum/4.1`·`Daum-Search/1.0`·`Daum-Preview/1.0`) 로봇은
+// UA에 `bot`/`crawl`이 없다. 다음은 앱 인앱 브라우저(`DaumApps/<버전>`) 오탐을 피하려
+// `daum`만 넣지 않고 공식 문서의 로봇 토큰만 맞춘다.
+export const CRAWLER_PATTERN =
+  /bot|crawl|facebookexternalhit|twitterbot|kakaotalk-scrap|line-poker|linespider|whatsapp|telegram|discord|slack|chatgpt-user|claude-user|perplexity-user|google-extended|yeti|daum\/|daum-search|daum-preview/i;
 
 const API_BASE = process.env.VITE_API_BASE_URL;
 const SITE_URL = 'https://www.moadong.com';

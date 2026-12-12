@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Spinner from './Spinner';
 
 const meta = {
   title: 'Components/Common/Spinner',
   component: Spinner,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   tags: ['autodocs'],

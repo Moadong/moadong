@@ -1,11 +1,19 @@
 import { MemoryRouter } from 'react-router-dom';
 import type { Meta, StoryObj } from '@storybook/react';
+import { allModes } from '../../../../.storybook/modes';
 import WebviewTopBar from './WebviewTopBar';
 
 const meta = {
   title: 'Components/Common/WebviewTopBar',
   component: WebviewTopBar,
   parameters: {
+    chromatic: {
+      disableSnapshot: false,
+      modes: {
+        webview: allModes.webview,
+        'webview tablet': allModes['webview tablet'],
+      },
+    },
     layout: 'fullscreen',
   },
   tags: ['autodocs'],

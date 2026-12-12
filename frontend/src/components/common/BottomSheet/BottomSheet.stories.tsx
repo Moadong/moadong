@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Button from '../Button/Button';
 import BottomSheet from './BottomSheet';
 
@@ -7,6 +8,7 @@ const meta = {
   title: 'Components/Common/BottomSheet',
   component: BottomSheet,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
   },
   argTypes: {

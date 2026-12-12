@@ -1,13 +1,9 @@
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Meta, StoryObj } from '@storybook/react';
+import { allModes, responsiveModes } from '../../../../.storybook/modes';
 import Filter from './Filter';
 import * as Styled from './Filter.styles';
-
-const setViewportWidth = (width: number) => {
-  window.innerWidth = width;
-  window.dispatchEvent(new Event('resize'));
-};
 
 const meta = {
   title: 'Components/Common/Filter',
@@ -16,6 +12,10 @@ const meta = {
     hasNotification: false,
   },
   parameters: {
+    chromatic: {
+      disableSnapshot: false,
+      modes: { ...responsiveModes, webview: allModes.webview },
+    },
     layout: 'fullscreen',
     docs: {
       description: {
@@ -23,6 +23,8 @@ const meta = {
       },
     },
   },
+  // Storybook 화면은 모바일 폭으로 연다. Chromatic 스냅샷 폭은 modes가 정한다.
+  globals: { viewport: { value: 'mini_mobile', isRotated: false } },
   tags: ['autodocs'],
 } satisfies Meta<typeof Filter>;
 
@@ -32,7 +34,6 @@ type Story = StoryObj<typeof meta>;
 export const ClubTab: Story = {
   decorators: [
     (Story) => {
-      setViewportWidth(375);
       return (
         <MemoryRouter initialEntries={['/']}>
           <Story />
@@ -45,7 +46,6 @@ export const ClubTab: Story = {
 export const PromotionTab: Story = {
   decorators: [
     (Story) => {
-      setViewportWidth(375);
       return (
         <MemoryRouter initialEntries={['/promotions']}>
           <Story />
@@ -88,7 +88,6 @@ const InteractiveNotificationFilter = () => {
 export const WithNotificationDot: Story = {
   decorators: [
     (Story) => {
-      setViewportWidth(375);
       return (
         <MemoryRouter initialEntries={['/']}>
           <Story />
