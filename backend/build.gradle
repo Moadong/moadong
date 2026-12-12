@@ -77,6 +77,11 @@ dependencies {
 
 	// Anthropic (AI 지원서 초안 생성)
 	implementation 'com.anthropic:anthropic-java:2.34.0'
+
+	// Mixpanel Agent Intelligence 전송용. 버전은 Spring Boot BOM(opentelemetry.version=1.38.0)이 고정한다.
+	// GCS·Firebase가 끌고 오는 opentelemetry-sdk도 같은 BOM으로 1.38.0에 맞춰져 있어 직접 숫자를 적지 않는다.
+	implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+	testImplementation 'io.opentelemetry:opentelemetry-sdk-testing'
 }
 
 apply from: 'gradle/infisical.gradle'
