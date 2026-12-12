@@ -1,8 +1,12 @@
 package moadong.analytics.service;
 
-import lombok.RequiredArgsConstructor;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import moadong.analytics.support.AnalyticsTime;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -15,18 +19,43 @@ import java.util.Locale;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class ClubAnalyticsRecordService {
 
     private final MongoTemplate mongoTemplate;
+    private final TaskExecutor analyticsExecutor;
+    private final Counter detailViewFallbacks;
+    private final Counter detailViewFailures;
+
+    public ClubAnalyticsRecordService(
+            MongoTemplate mongoTemplate,
+            @Qualifier("analyticsAsync") TaskExecutor analyticsExecutor,
+            MeterRegistry meterRegistry
+    ) {
+        this.mongoTemplate = mongoTemplate;
+        this.analyticsExecutor = analyticsExecutor;
+        this.detailViewFallbacks = meterRegistry.counter("club.detail.view.fallbacks");
+        this.detailViewFailures = meterRegistry.counter("club.detail.view.failures");
+    }
 
     public void recordDetailView(String clubId, String clubName) {
+        if (clubId == null || clubId.isBlank()) {
+            return;
+        }
+        LocalDate date = AnalyticsTime.todayKst();
+        Runnable task = () -> recordDetailViewSafely(clubId, clubName, date);
         try {
-            if (clubId == null || clubId.isBlank()) {
-                return;
-            }
-            incrementClubDailyWithoutExistenceCheck(clubId, clubName, AnalyticsTime.todayKst(), 1, 0, 0);
+            analyticsExecutor.execute(task);
+        } catch (TaskRejectedException e) {
+            detailViewFallbacks.increment();
+            task.run();
+        }
+    }
+
+    private void recordDetailViewSafely(String clubId, String clubName, LocalDate date) {
+        try {
+            incrementClubDailyWithoutExistenceCheck(clubId, clubName, date, 1, 0, 0);
         } catch (Exception e) {
+            detailViewFailures.increment();
             log.warn("동아리 상세 조회 통계 기록 실패. clubId={}", clubId, e);
         }
     }
