@@ -1,5 +1,6 @@
 package moadong.club.service;
 
+import com.mongodb.MongoException;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import moadong.analytics.service.ClubAnalyticsRecordService;
@@ -13,6 +14,8 @@ import moadong.club.payload.request.ClubStateUpdateRequest;
 import moadong.club.payload.response.ClubCalendarEventsResponse;
 import moadong.club.payload.response.ClubDetailedResponse;
 import moadong.club.payload.response.ClubListResponse;
+import moadong.club.repository.ClubDetailRepository;
+import moadong.club.repository.ClubDetailRepository.ClubWithCalendar;
 import moadong.club.repository.ClubRepository;
 import moadong.club.util.RecruitmentStateCalculator;
 import moadong.club.util.RecruitmentStateNotificationBuilder;
@@ -23,11 +26,14 @@ import moadong.global.util.ObjectIdConverter;
 import moadong.user.payload.CustomUserDetails;
 import org.bson.types.ObjectId;
 import org.javers.core.Javers;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 @Service
 @AllArgsConstructor
@@ -35,6 +41,7 @@ import java.util.List;
 public class ClubProfileService {
 
     private final ClubRepository clubRepository;
+    private final ClubDetailRepository clubDetailRepository;
     private final RecruitmentStateCalculator recruitmentStateCalculator;
     private final RecruitmentStateNotificationBuilder recruitmentStateNotificationBuilder;
     private final PushNotificationPort pushNotificationPort;
@@ -91,20 +98,34 @@ public class ClubProfileService {
 
     public ClubDetailedResponse getClubDetail(String clubId) {
         ObjectId objectId = ObjectIdConverter.convertString(clubId);
-        Club club = clubRepository.findClubById(objectId)
-                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
-
-        boolean hasCalendarConnection = calendarAggregationService.hasAnyCalendarConnection(club.getId());
-        ClubDetailedResult clubDetailedResult = ClubDetailedResult.of(club, List.of(), hasCalendarConnection);
-        clubAnalyticsRecordService.recordDetailView(club.getId(), club.getName());
-        return new ClubDetailedResponse(clubDetailedResult);
+        return loadClubDetail(() -> clubDetailRepository.findById(objectId),
+                () -> clubRepository.findClubById(objectId));
     }
 
     public ClubDetailedResponse getClubDetailByClubName(String clubName) {
-        Club club = clubRepository.findClubByName(clubName)
-                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+        return loadClubDetail(() -> clubDetailRepository.findByName(clubName),
+                () -> clubRepository.findClubByName(clubName));
+    }
 
-        boolean hasCalendarConnection = calendarAggregationService.hasAnyCalendarConnection(club.getId());
+    private ClubDetailedResponse loadClubDetail(Supplier<Optional<ClubWithCalendar>> aggregate,
+                                                Supplier<Optional<Club>> fallback) {
+        Club club;
+        boolean hasCalendarConnection;
+        try {
+            ClubWithCalendar detail = aggregate.get()
+                    .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+            club = detail.club();
+            hasCalendarConnection = detail.hasCalendarConnection();
+        } catch (DataAccessException e) {
+            clubAnalyticsRecordService.recordDetailAggregateFallback();
+            Throwable cause = e.getMostSpecificCause();
+            log.warn("동아리 상세 집계 실패로 개별 조회 전환. error={}, cause={}, mongoCode={}",
+                    e.getClass().getSimpleName(), cause.getClass().getSimpleName(),
+                    cause instanceof MongoException mongoException ? mongoException.getCode() : null);
+            club = fallback.get().orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+            hasCalendarConnection = calendarAggregationService.hasAnyCalendarConnection(club.getId());
+        }
+
         ClubDetailedResult clubDetailedResult = ClubDetailedResult.of(club, List.of(), hasCalendarConnection);
         clubAnalyticsRecordService.recordDetailView(club.getId(), club.getName());
         return new ClubDetailedResponse(clubDetailedResult);
