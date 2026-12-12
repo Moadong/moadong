@@ -23,6 +23,7 @@ public class ClubAnalyticsRecordService {
 
     private final MongoTemplate mongoTemplate;
     private final TaskExecutor analyticsExecutor;
+    private final Counter detailAggregateFallbacks;
     private final Counter detailViewFallbacks;
     private final Counter detailViewFailures;
 
@@ -33,8 +34,13 @@ public class ClubAnalyticsRecordService {
     ) {
         this.mongoTemplate = mongoTemplate;
         this.analyticsExecutor = analyticsExecutor;
+        this.detailAggregateFallbacks = meterRegistry.counter("club.detail.aggregate.fallbacks");
         this.detailViewFallbacks = meterRegistry.counter("club.detail.view.fallbacks");
         this.detailViewFailures = meterRegistry.counter("club.detail.view.failures");
+    }
+
+    public void recordDetailAggregateFallback() {
+        detailAggregateFallbacks.increment();
     }
 
     public void recordDetailView(String clubId, String clubName) {

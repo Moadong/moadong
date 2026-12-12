@@ -43,6 +43,19 @@ class ClubAnalyticsRecordServiceTest {
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
 
     @Test
+    void 상세_집계_폴백은_조회수_기록_폴백과_별도로_집계한다() {
+        ClubAnalyticsRecordService service = new ClubAnalyticsRecordService(mongoTemplate, analyticsExecutor, registry);
+        var counter = registry.get("club.detail.aggregate.fallbacks").counter();
+        assertEquals(0, counter.count());
+
+        service.recordDetailAggregateFallback();
+
+        assertEquals(1, counter.count());
+        assertEquals(0, registry.get("club.detail.view.fallbacks").counter().count());
+        verifyNoInteractions(analyticsExecutor, mongoTemplate);
+    }
+
+    @Test
     void 비동기_작업이_다음_날_실행돼도_요청일의_조회수만_한_번_증가시킨다() {
         ClubAnalyticsRecordService service = new ClubAnalyticsRecordService(mongoTemplate, analyticsExecutor, registry);
         LocalDate requestDate = LocalDate.of(2026, 12, 10);

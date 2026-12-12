@@ -1,5 +1,6 @@
 package moadong.club.service;
 
+import com.mongodb.MongoException;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import moadong.analytics.service.ClubAnalyticsRecordService;
@@ -116,7 +117,11 @@ public class ClubProfileService {
             club = detail.club();
             hasCalendarConnection = detail.hasCalendarConnection();
         } catch (DataAccessException e) {
-            log.warn("동아리 상세 집계 실패로 개별 조회 전환. error={}", e.getClass().getSimpleName());
+            clubAnalyticsRecordService.recordDetailAggregateFallback();
+            Throwable cause = e.getMostSpecificCause();
+            log.warn("동아리 상세 집계 실패로 개별 조회 전환. error={}, cause={}, mongoCode={}",
+                    e.getClass().getSimpleName(), cause.getClass().getSimpleName(),
+                    cause instanceof MongoException mongoException ? mongoException.getCode() : null);
             club = fallback.get().orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
             hasCalendarConnection = calendarAggregationService.hasAnyCalendarConnection(club.getId());
         }
