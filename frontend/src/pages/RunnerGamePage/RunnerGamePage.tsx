@@ -131,7 +131,7 @@ const RunnerGamePage = () => {
   }, [bestScore]);
   const hasUnsavedBestScore = !nickname && bestScore > 0;
   // 런 토큰은 신기록 시점이 아니라 게임 시작 시점부터 1시간만 유효해서 마감 시각을 보여 준다.
-  // 마감이 지난 기록은 불러올 때 버리므로(expireUnsavedBestScore) 여기 오는 토큰은 로드 시점에 마감 전이다.
+  // 마감이 지난 기록은 불러올 때 정리하므로(getInitialBestScore) 여기 오는 토큰은 로드 시점에 마감 전이다.
   // 탭을 1시간 넘게 열어 두면 지난 시각이 그대로 보이고, 그때 닉네임을 정하면 990-3 토스트로 알린다
   const runTokenExpiresAt = getRunTokenExpiresAt(bestScoreRunToken);
   const newBestDeadlineText =

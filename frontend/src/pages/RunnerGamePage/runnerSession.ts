@@ -7,7 +7,12 @@ const SESSION_ID_KEY = 'sessionId';
 const SESSION_EXPIRES_KEY = 'sessionExpiresAt';
 const RUN_TOKEN_TTL_MS = 60 * 60 * 1000;
 
+/**
+ * 저장소의 최고점을 읽는다. 읽기 전에 런 토큰 마감이 지난 미저장 기록을 정리하고(expireUnsavedBestScore),
+ * 예전 키(runner_best_score)를 옮긴다. 정리를 여기서 해서 호출 순서와 무관하게 만료 기록이 HI로 올라오지 않는다.
+ */
 export function getInitialBestScore(): number {
+  expireUnsavedBestScore();
   const newVal = parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0;
   const oldVal =
     parseInt(localStorage.getItem(LEGACY_BEST_SCORE_KEY) ?? '0', 10) || 0;
@@ -47,9 +52,10 @@ export function expireSession() {
 }
 
 /**
- * 런 토큰 마감(발급 후 1시간)이 지났고 BE에 저장되지 않은 최고점을 지운다. BE가 990-3으로 거절할 기록이라,
+ * 런 토큰 마감(발급 후 1시간)이 지났고 BE에 저장되지 않은 최고점을 버린다. BE가 990-3으로 거절할 기록이라,
  * 남겨 두면 그보다 낮은 다음 판이 신기록이 아니어서 제출되지 않는다.
- * 이미 저장된 기록은 다시 보내지 않으므로 HI를 위해 남기고, 토큰 없는 기록은 BE 1단계에서 받으므로 남긴다.
+ * 그보다 낮은 점수가 저장돼 있으면 최고점을 그 점수로 되돌린다(랭킹에 있는 기록보다 낮은 판이 신기록으로 보이지 않게).
+ * 이미 저장된 기록은 다시 보내지 않으므로 그대로 두고, 토큰 없는 기록은 BE 1단계에서 받으므로 남긴다.
  */
 export function expireUnsavedBestScore() {
   const expiresAt = getRunTokenExpiresAt(
@@ -59,13 +65,13 @@ export function expireUnsavedBestScore() {
   const best = parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0;
   const saved = parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0;
   if (best <= saved) return;
-  localStorage.removeItem(BEST_SCORE_KEY);
+  if (saved > 0) localStorage.setItem(BEST_SCORE_KEY, String(saved));
+  else localStorage.removeItem(BEST_SCORE_KEY);
   localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
 }
 
 export function getStoredNickname(): string {
   expireSession();
-  expireUnsavedBestScore();
   return localStorage.getItem(NICKNAME_KEY) ?? '';
 }
 

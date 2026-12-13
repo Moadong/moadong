@@ -3,6 +3,7 @@ import {
   BEST_SCORE_RUN_TOKEN_KEY,
   expireSession,
   expireUnsavedBestScore,
+  getInitialBestScore,
   getRunTokenExpiresAt,
   markScoreSaved,
   NICKNAME_KEY,
@@ -141,6 +142,21 @@ describe('expireUnsavedBestScore', () => {
     expireUnsavedBestScore();
 
     expect(localStorage.getItem(BEST_SCORE_KEY)).toBe('500');
+  });
+
+  it('더 낮은 점수가 저장돼 있으면 최고점을 그 점수로 되돌리고 토큰을 지운다', () => {
+    seed(2 * HOUR, '500', '400');
+
+    expireUnsavedBestScore();
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe('400');
+    expect(localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)).toBeNull();
+  });
+
+  it('getInitialBestScore는 만료된 미저장 기록을 정리한 뒤 읽는다', () => {
+    seed(2 * HOUR, '500', '400');
+
+    expect(getInitialBestScore()).toBe(400);
   });
 
   it('마감 전이면 남긴다', () => {
