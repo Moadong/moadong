@@ -35,22 +35,21 @@ public class AnthropicQuestionGenerator {
                 .addUserMessage(userPrompt)
                 .build();
 
-        StructuredMessage<DraftQuestions> message;
         Span span = tracing.startChatSpan(anthropicProperties.model());
         try {
-            message = anthropicClient.messages().create(params);
+            StructuredMessage<DraftQuestions> message = anthropicClient.messages().create(params);
             MixpanelAiTracing.recordResponse(span, message);
+            // typed.text()는 응답 JSON을 이때 처음 역직렬화한다. 잘린 응답의 파싱 실패도 이 span에 남도록 span 안에서 꺼낸다.
+            return message.content().stream()
+                    .flatMap(block -> block.text().stream())
+                    .findFirst()
+                    .map(typed -> typed.text().questions())
+                    .orElseThrow(() -> new IllegalStateException("AI 응답에 질문이 없습니다."));
         } catch (RuntimeException e) {
             MixpanelAiTracing.recordError(span, e);
             throw e;
         } finally {
             MixpanelAiTracing.end(span);
         }
-
-        return message.content().stream()
-                .flatMap(block -> block.text().stream())
-                .findFirst()
-                .map(typed -> typed.text().questions())
-                .orElseThrow(() -> new IllegalStateException("AI 응답에 질문이 없습니다."));
     }
 }

@@ -34,9 +34,9 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import lombok.extern.slf4j.Slf4j;
+import moadong.global.config.properties.MixpanelAiTracingProperties;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -81,13 +81,9 @@ public class MixpanelAiTracing implements DisposableBean {
     private final Tracer tracer;
 
     @Autowired
-    public MixpanelAiTracing(
-            // boolean으로 받으면 "yes" 같은 값에서 변환 실패로 앱 기동이 멈춘다. 문자열로 받아 "true"만 켠다.
-            @Value("${MIXPANEL_AI_TRACING_ENABLED:false}") String enabled,
-            @Value("${MIXPANEL_PROJECT_TOKEN:}") String token,
-            @Value("${MIXPANEL_AI_TRACING_REGION:}") String region) {
-        this(createProvider("true".equalsIgnoreCase(enabled == null ? "" : enabled.trim()),
-                token, region, MixpanelAiTracing::otlpExporter));
+    public MixpanelAiTracing(MixpanelAiTracingProperties properties) {
+        this(createProvider(properties.isEnabled(), properties.projectToken(), properties.region(),
+                MixpanelAiTracing::otlpExporter));
     }
 
     MixpanelAiTracing(SdkTracerProvider provider) {
@@ -99,7 +95,7 @@ public class MixpanelAiTracing implements DisposableBean {
 
     /** 아무것도 내보내지 않는 인스턴스. */
     public static MixpanelAiTracing disabled() {
-        return new MixpanelAiTracing(null);
+        return new MixpanelAiTracing((SdkTracerProvider) null);
     }
 
     static SdkTracerProvider createProvider(boolean enabled, String token, String region,
@@ -108,12 +104,12 @@ public class MixpanelAiTracing implements DisposableBean {
             return null;
         }
         if (token == null || token.isBlank()) {
-            log.warn("MIXPANEL_AI_TRACING_ENABLED=true지만 MIXPANEL_PROJECT_TOKEN이 비어 있어 AI 트레이싱을 끈다.");
+            log.warn("mixpanel.ai-tracing.enabled=true지만 mixpanel.ai-tracing.project-token이 비어 있어 AI 트레이싱을 끈다.");
             return null;
         }
         String endpoint = region == null ? null : ENDPOINTS.get(region.trim().toLowerCase(Locale.ROOT));
         if (endpoint == null) {
-            log.warn("MIXPANEL_AI_TRACING_REGION이 us/eu/in이 아니어서 AI 트레이싱을 끈다. region={}", region);
+            log.warn("mixpanel.ai-tracing.region이 us/eu/in이 아니어서 AI 트레이싱을 끈다. region={}", region);
             return null;
         }
         try {
