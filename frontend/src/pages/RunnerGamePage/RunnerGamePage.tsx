@@ -16,13 +16,19 @@ import { useRunnerGame } from './hooks/useRunnerGame';
 import { setSoundEnabled } from './runnerAudio';
 import { H, pad, W } from './runnerCanvas';
 import * as S from './RunnerGamePage.styles';
-import { markScoreSaved } from './runnerSession';
+import { getRunTokenExpiresAt, markScoreSaved } from './runnerSession';
 
 const SOUND_KEY = 'runner_sound_enabled';
 const SCORE_REJECTION_MESSAGE: Record<RunnerScoreRejectionCode, string> = {
   '990-3': '시간이 지나 이 기록은 랭킹에 올릴 수 없어요. 다시 플레이해 주세요.',
   '990-4': '기록을 확인하지 못해 랭킹에 올리지 못했어요. 다시 플레이해 주세요.',
 };
+
+const formatClockTime = (epochMs: number) =>
+  new Date(epochMs).toLocaleTimeString('ko-KR', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 const RunnerGamePage = () => {
   useTrackPageView(PAGE_VIEW.RUNNER_GAME_PAGE);
@@ -124,6 +130,14 @@ const RunnerGamePage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bestScore]);
   const hasUnsavedBestScore = !nickname && bestScore > 0;
+  // 런 토큰은 신기록 시점이 아니라 게임 시작 시점부터 1시간만 유효해서 마감 시각을 보여 준다.
+  // 마감이 지난 기록은 불러올 때 정리하므로(getInitialBestScore) 여기 오는 토큰은 로드 시점에 마감 전이다.
+  // 탭을 1시간 넘게 열어 두면 지난 시각이 그대로 보이고, 그때 닉네임을 정하면 990-3 토스트로 알린다
+  const runTokenExpiresAt = getRunTokenExpiresAt(bestScoreRunToken);
+  const newBestDeadlineText =
+    runTokenExpiresAt === null
+      ? '닉네임을 정하면 랭킹에 올라가요'
+      : `${formatClockTime(runTokenExpiresAt)}까지 닉네임을 정해야 랭킹에 올라가요`;
 
   return (
     <S.PageContainer>
@@ -179,8 +193,7 @@ const RunnerGamePage = () => {
           >
             {hasUnsavedBestScore ? (
               <S.NewBestGuide>
-                🏆 신기록 {pad(bestScore)}m! 1시간 안에 닉네임을 정해야 랭킹에
-                올라가요
+                🏆 신기록 {pad(bestScore)}m! {newBestDeadlineText}
               </S.NewBestGuide>
             ) : (
               <S.NicknameGuide>
