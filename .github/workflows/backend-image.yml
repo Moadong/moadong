@@ -8,10 +8,6 @@ on:
         type: string
         default: ""
     secrets:
-      application_properties:
-        required: true
-      firebase_json:
-        required: false
       docker_image:
         required: true
       docker_username:
@@ -57,18 +53,6 @@ jobs:
           java-version: "17"
           distribution: temurin
           cache: gradle
-
-      - name: Prepare application resources
-        working-directory: backend/src/main/resources
-        env:
-          APPLICATION_PROPERTIES: ${{ secrets.application_properties }}
-          FIREBASE_JSON: ${{ secrets.firebase_json }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          printf '%s\n' "${APPLICATION_PROPERTIES:?Missing application.properties}" > application.properties
-          if [[ -z "$RELEASE_TAG" ]]; then
-            printf '%s' "${FIREBASE_JSON:?Missing Firebase configuration}" | base64 -d > firebase.json
-          fi
 
       - name: Build executable JAR
         working-directory: backend

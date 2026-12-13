@@ -24,7 +24,6 @@ jobs:
     with:
       release_tag: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
     secrets:
-      application_properties: ${{ secrets.APPLICATION_PROD_RELEASE }}
       docker_image: ${{ secrets.DOCKER_IMAGE_RELEASE }}
       docker_username: ${{ secrets.SERVER_DOCKER_USERNAME }}
       docker_password: ${{ secrets.SERVER_DOCKER_PASSWORD }}
