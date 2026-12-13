@@ -2,9 +2,11 @@ import {
   BEST_SCORE_KEY,
   BEST_SCORE_RUN_TOKEN_KEY,
   expireSession,
+  getRunTokenExpiresAt,
   markScoreSaved,
   NICKNAME_KEY,
   refreshSessionExpiry,
+  removeStoredBestScore,
   SAVED_SCORE_KEY,
 } from './runnerSession';
 
@@ -129,4 +131,47 @@ describe('markScoreSaved', () => {
 
     expect(localStorage.getItem(SAVED_SCORE_KEY)).toBeNull();
   });
+});
+
+describe('removeStoredBestScore', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('저장된 기록이 거절된 점수면 점수와 토큰을 지운다', () => {
+    localStorage.setItem(BEST_SCORE_KEY, '100');
+    localStorage.setItem(BEST_SCORE_RUN_TOKEN_KEY, 'tok-a');
+
+    removeStoredBestScore(100);
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBeNull();
+    expect(localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)).toBeNull();
+  });
+
+  it('다른 탭이 다른 기록을 써 뒀으면 그 기록과 토큰을 남긴다', () => {
+    localStorage.setItem(BEST_SCORE_KEY, '150');
+    localStorage.setItem(BEST_SCORE_RUN_TOKEN_KEY, 'tok-b');
+
+    removeStoredBestScore(100);
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe('150');
+    expect(localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)).toBe('tok-b');
+  });
+});
+
+describe('getRunTokenExpiresAt', () => {
+  it('발급 시각에 1시간을 더한 시각을 돌려준다', () => {
+    const issuedAt = Date.UTC(2026, 11, 13, 5, 0);
+
+    expect(getRunTokenExpiresAt(`${issuedAt}.c2lnbmF0dXJl`)).toBe(
+      issuedAt + 60 * 60 * 1000,
+    );
+  });
+
+  it.each([null, '', 'abc.sig', '.sig', '-5.sig'])(
+    '토큰이 없거나 형식이 다르면(%p) null이다',
+    (token) => {
+      expect(getRunTokenExpiresAt(token)).toBeNull();
+    },
+  );
 });

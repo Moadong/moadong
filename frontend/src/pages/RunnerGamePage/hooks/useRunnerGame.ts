@@ -63,6 +63,7 @@ import {
   getStoredNickname,
   NICKNAME_KEY,
   refreshSessionExpiry,
+  removeStoredBestScore,
   SAVED_SCORE_KEY,
 } from '../runnerSession';
 
@@ -478,8 +479,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
   function discardBestScore(score: number): boolean {
     if (bestScoreRef.current !== score) return false;
     bestScoreRef.current = 0;
-    localStorage.removeItem(BEST_SCORE_KEY);
-    localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
+    removeStoredBestScore(score);
     setBestScoreRunToken(null);
     setBestScore(0);
     return true;

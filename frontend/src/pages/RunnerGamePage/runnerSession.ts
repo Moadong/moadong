@@ -5,6 +5,7 @@ export const NICKNAME_KEY = 'runner_nickname';
 const LEGACY_BEST_SCORE_KEY = 'runner_best_score';
 const SESSION_ID_KEY = 'sessionId';
 const SESSION_EXPIRES_KEY = 'sessionExpiresAt';
+const RUN_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 export function getInitialBestScore(): number {
   const newVal = parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0;
@@ -70,6 +71,27 @@ export function markScoreSaved(score: number, sessionId: string) {
   if (localStorage.getItem(SESSION_ID_KEY) !== sessionId) return;
   const saved = parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0;
   if (score > saved) localStorage.setItem(SAVED_SCORE_KEY, String(score));
+}
+
+/**
+ * BE가 거절한 최고점을 저장소에서 지운다. localStorage는 탭끼리 공유하므로,
+ * 그사이 다른 탭이 다른 기록을 써 뒀으면 그 기록과 토큰은 남긴다.
+ */
+export function removeStoredBestScore(score: number) {
+  if (localStorage.getItem(BEST_SCORE_KEY) !== String(score)) return;
+  localStorage.removeItem(BEST_SCORE_KEY);
+  localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
+}
+
+/**
+ * 런 토큰("{발급 epoch ms}.{서명}")으로 그 기록을 제출할 수 있는 마감 시각을 구한다.
+ * BE는 발급(게임 시작) 후 1시간이 지난 토큰을 990-3으로 거절한다. 서명은 BE만 검증할 수 있어 발급 시각만 읽는다.
+ */
+export function getRunTokenExpiresAt(runToken: string | null): number | null {
+  if (!runToken) return null;
+  const issuedAt = Number(runToken.split('.')[0]);
+  if (!Number.isSafeInteger(issuedAt) || issuedAt <= 0) return null;
+  return issuedAt + RUN_TOKEN_TTL_MS;
 }
 
 export function getOrCreateSessionId(): string {
