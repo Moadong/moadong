@@ -16,6 +16,7 @@ import { useRunnerGame } from './hooks/useRunnerGame';
 import { setSoundEnabled } from './runnerAudio';
 import { H, pad, W } from './runnerCanvas';
 import * as S from './RunnerGamePage.styles';
+import { markScoreSaved } from './runnerSession';
 
 const SOUND_KEY = 'runner_sound_enabled';
 const SCORE_REJECTION_MESSAGE: Record<RunnerScoreRejectionCode, string> = {
@@ -43,7 +44,6 @@ const RunnerGamePage = () => {
     bestScoreRunToken,
     discardBestScore,
     savedScore,
-    markScoreSaved,
     sessionId,
     nickname,
     nicknameInput,
@@ -65,7 +65,8 @@ const RunnerGamePage = () => {
   // 저장 기록은 훅 옵션으로 남긴다. 호출별 onSuccess는 응답 전에 페이지를 떠나면 불리지 않아,
   // 저장된 점수를 다음 방문 때 다시 보내고 1시간 지난 토큰이 990-3으로 거절된다
   const { mutate: submitScoreMutate } = usePostRunnerScore({
-    onSaved: markScoreSaved,
+    onSaved: ({ score, sessionId: savedSessionId }) =>
+      markScoreSaved(score, savedSessionId),
   });
 
   // 이미 저장된 점수는 다시 보내지 않는다(토큰이 1시간 뒤 만료돼 거절된다)

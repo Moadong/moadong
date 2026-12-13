@@ -95,7 +95,6 @@ interface UseRunnerGameReturn {
   bestScoreRunToken: string | null;
   discardBestScore: (score: number) => boolean;
   savedScore: number;
-  markScoreSaved: (score: number) => void;
   sessionId: string;
   nickname: string;
   nicknameInput: string;
@@ -486,10 +485,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
     return true;
   }
 
-  function markScoreSaved(score: number) {
-    localStorage.setItem(SAVED_SCORE_KEY, String(score));
-  }
-
   function startEditingNickname() {
     setNicknameInput(nickname);
     setIsEditingNickname(true);
@@ -513,7 +508,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
     bestScoreRunToken,
     discardBestScore,
     savedScore,
-    markScoreSaved,
     sessionId,
     nickname,
     nicknameInput,

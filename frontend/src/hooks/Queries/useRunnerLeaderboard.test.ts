@@ -47,7 +47,11 @@ describe('usePostRunnerScore', () => {
     unmount();
     await act(async () => resolveSave());
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(700));
+    await waitFor(() =>
+      expect(onSaved).toHaveBeenCalledWith(
+        expect.objectContaining({ score: 700, sessionId: 'sid' }),
+      ),
+    );
     expect(onCallSuccess).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@ import {
   BEST_SCORE_KEY,
   BEST_SCORE_RUN_TOKEN_KEY,
   expireSession,
+  markScoreSaved,
   NICKNAME_KEY,
   refreshSessionExpiry,
   SAVED_SCORE_KEY,
@@ -99,5 +100,33 @@ describe('expireSession', () => {
     expireSession();
 
     expect(localStorage.getItem(SESSION_ID_KEY)).toBe('sid');
+  });
+});
+
+describe('markScoreSaved', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(SESSION_ID_KEY, 'sid');
+  });
+
+  it('같은 세션이면 저장 점수를 남긴다', () => {
+    markScoreSaved(700, 'sid');
+
+    expect(localStorage.getItem(SAVED_SCORE_KEY)).toBe('700');
+  });
+
+  it('응답이 역순으로 와도 더 높은 저장 점수를 낮추지 않는다', () => {
+    markScoreSaved(900, 'sid');
+    markScoreSaved(800, 'sid');
+
+    expect(localStorage.getItem(SAVED_SCORE_KEY)).toBe('900');
+  });
+
+  it('자정에 세션이 바뀐 뒤 도착한 어제 응답은 새 세션에 쓰지 않는다', () => {
+    localStorage.setItem(SESSION_ID_KEY, 'today-sid');
+
+    markScoreSaved(700, 'yesterday-sid');
+
+    expect(localStorage.getItem(SAVED_SCORE_KEY)).toBeNull();
   });
 });

@@ -155,7 +155,7 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 - 신기록으로 끝난 판의 토큰을 `bestScoreRunToken`으로 기억하고 localStorage에도 저장한다(토큰 없는 판이 신기록이면 기존 토큰도 지운다).
 - `RunnerGamePage`의 제출 effect는 `{ nickname, score, sessionId, runToken }`을 보내고, 토큰이 없으면 `runToken`을 뺀다. BE 1단계(토큰 선택)에서는 토큰 없는 제출도 저장되고, 2단계(토큰 필수)부터는 `990-3`으로 거절된다. 그래서 FE가 BE보다 먼저 배포돼 `/runs`가 404여도 점수 제출은 멈추지 않는다.
 - 제출이 `990-3`·`990-4`로 거절되면 공용 `Toast`로 이유를 알리고 `Runner Score Rejected`(`error_code`, `score`)를 남긴다. 코드 판별은 `getRunnerScoreRejectionCode`(`useRunnerLeaderboard.ts`). 같은 토큰은 다시 보내도 거절되므로 재시도하지 않고, 거절된 최고점과 토큰을 버린다(`discardBestScore`, HI도 사라진다). 남겨 두면 그보다 낮은 다음 판들이 신기록이 아니어서 제출되지 않아 "다시 플레이해 주세요" 안내가 거짓이 된다. 응답을 기다리는 사이 더 높은 기록이 났으면 버리지 않고 `false`를 돌려주며, 그때는 `submittedScoreRef`도 되돌리지 않는다(되돌리면 닉네임을 바꿀 때 이미 저장된 더 높은 기록을 다시 보낸다). 그 밖의 실패(네트워크, `@Max` 초과 400, 닉네임 중복 등)는 알리지 않고 다시 보내지도 않는다.
-- 저장에 성공한 점수는 `usePostRunnerScore`의 `onSaved`(훅 옵션)로 `runner_saved_score`에 남기고, 마운트 때 `submittedScoreRef`를 그 값으로 시작한다. 예전에는 새로고침마다 같은 최고점을 다시 보냈는데(BE `$max`라 무해), 토큰 수명이 1시간이 되면서 이미 랭킹에 있는 기록이 990-3으로 거절되고 버려지게 됐다. 저장에 실패한 점수(네트워크 등)는 여기 남지 않아 다음 로드 때 다시 보낸다. `mutate` 호출별 `onSuccess`에 두면 응답 전에 페이지를 떠났을 때 불리지 않아 저장된 점수를 다시 보낸다.
+- 저장에 성공한 점수는 `usePostRunnerScore`의 `onSaved`(훅 옵션)로 `runner_saved_score`에 남기고, 마운트 때 `submittedScoreRef`를 그 값으로 시작한다. 예전에는 새로고침마다 같은 최고점을 다시 보냈는데(BE `$max`라 무해), 토큰 수명이 1시간이 되면서 이미 랭킹에 있는 기록이 990-3으로 거절되고 버려지게 됐다. 저장에 실패한 점수(네트워크 등)는 여기 남지 않아 다음 로드 때 다시 보낸다. `mutate` 호출별 `onSuccess`에 두면 응답 전에 페이지를 떠났을 때 불리지 않아 저장된 점수를 다시 보낸다. 대신 페이지를 떠난 뒤에도 불리므로 `markScoreSaved`(`runnerSession.ts`)가 두 가지를 막는다. 응답이 자정을 넘겨 오면 제출 때 `sessionId`가 지금과 달라 쓰지 않고, 응답이 역순으로 오면 더 높은 저장 점수를 낮추지 않는다.
 - 대표적인 거절 경로: 닉네임 없이 신기록을 낸 뒤 1시간 넘게 지나 닉네임을 정하면 그 판의 토큰이 만료돼 `990-3`을 받는다.
 - 이 경로를 줄이려고, 닉네임 없이 최고점이 있으면 닉네임 카드를 주황 테두리로 강조하고(글자는 흰 배경 대비 때문에 `gray[800]` 굵게) "🏆 신기록 NNNNNm! 1시간 안에 닉네임을 정해야 랭킹에 올라가요"로 바꾼다. 신기록으로 끝난 순간 카드가 화면 밖이면 `scrollIntoView({ block: 'nearest' })`로 보이게 한다. 입력창에 포커스는 주지 않는다. 포커스가 입력창에 가면 아무 키로 재시작하는 동작(`onKeyDown`이 INPUT 대상 키를 무시)이 막힌다.
 
@@ -165,7 +165,7 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 | ------------------ | --------------------------------------------------------- |
 | `bestScore`        | 개인 최고 점수. 세션 만료 시 삭제                         |
 | `bestScoreRunToken` | `bestScore`를 낸 판의 BE 발급 런 토큰. 세션 만료 시 삭제 |
-| `runner_saved_score` | BE 저장에 성공한 마지막 점수. 새로고침 때 이미 저장된 점수를 다시 보내지 않게 한다(1시간 지난 토큰은 990-3). 세션 만료 시 삭제 |
+| `runner_saved_score` | 이 세션에서 BE 저장에 성공한 가장 높은 점수. 새로고침 때 이미 저장된 점수를 다시 보내지 않게 한다(1시간 지난 토큰은 990-3). 세션 만료 시 삭제 |
 | `runner_nickname`  | 랭킹 등록 닉네임. 세션 만료 시 삭제                       |
 | `sessionId`        | BE 닉네임 소유권 증명용 UUID. 세션 만료 시 삭제 후 재발급 |
 | `sessionExpiresAt` | 세션 만료 UTC 타임스탬프(ms). 다음 KST 자정 기준          |

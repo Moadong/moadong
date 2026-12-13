@@ -8,6 +8,7 @@ import {
 } from '@/apis/runner';
 import { queryKeys } from '@/constants/queryKeys';
 import { ApiError } from '@/errors';
+import type { RunnerScoreRequest } from '@/types/game';
 
 export const useRunnerLeaderboard = () => {
   return useQuery({
@@ -48,15 +49,15 @@ export const usePostRunnerRun = () => {
 // onSaved는 mutate 호출별 콜백이 아니라 훅 옵션이라, 응답 전에 페이지를 떠나도(언마운트) 불린다
 export const usePostRunnerScore = ({
   onSaved,
-}: { onSaved?: (score: number) => void } = {}) => {
+}: { onSaved?: (request: RunnerScoreRequest) => void } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: postRunnerScore,
-    onSuccess: (_data, { score }) => {
+    onSuccess: (_data, request) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.runner.leaderboard(),
       });
-      onSaved?.(score);
+      onSaved?.(request);
     },
   });
 };

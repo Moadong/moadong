@@ -61,6 +61,17 @@ export function refreshSessionExpiry() {
   );
 }
 
+/**
+ * BE 저장에 성공한 점수를 남긴다. 성공 콜백은 페이지를 떠난 뒤에도 불리므로 두 가지를 막는다.
+ * 응답이 자정을 넘겨 오면 새 세션에 어제 점수를 쓰지 않고(sessionId 비교),
+ * 응답이 역순으로 오면 더 높은 저장 점수를 낮은 점수로 덮지 않는다.
+ */
+export function markScoreSaved(score: number, sessionId: string) {
+  if (localStorage.getItem(SESSION_ID_KEY) !== sessionId) return;
+  const saved = parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0;
+  if (score > saved) localStorage.setItem(SAVED_SCORE_KEY, String(score));
+}
+
 export function getOrCreateSessionId(): string {
   const stored = localStorage.getItem(SESSION_ID_KEY);
   if (stored) return stored;
