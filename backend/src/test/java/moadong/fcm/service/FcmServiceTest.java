@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -37,6 +38,7 @@ import static org.mockito.Mockito.when;
 
 @IntegrationTest
 @Transactional
+@TestPropertySource(properties = "spring.main.allow-bean-definition-overriding=true")
 class FcmServiceTest {
 
     @TestConfiguration

@@ -3,6 +3,7 @@ package moadong.club.repository;
 import moadong.calendar.google.entity.GoogleConnection;
 import moadong.club.payload.dto.ClubDetailedResult;
 import moadong.util.annotations.TestTypeConstants;
+import moadong.util.config.MongoTestcontainersConfiguration;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
@@ -16,11 +17,13 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataMongoTest
-@Import(ClubDetailRepository.class)
+@ActiveProfiles("test")
+@Import({ClubDetailRepository.class, MongoTestcontainersConfiguration.class})
 @Tag(TestTypeConstants.INTEGRATION_TEST)
 class ClubDetailRepositoryTest {
 
