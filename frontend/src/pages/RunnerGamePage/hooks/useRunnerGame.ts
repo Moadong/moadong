@@ -33,6 +33,7 @@ import {
   drawObstacle,
   drawOverlay,
   drawSpeedText,
+  estimateRefreshRate,
   FRAME_DURATION,
   getNightFactor,
   getObsDrawScale,
@@ -50,6 +51,7 @@ import {
   MILESTONE_FLASH_TICKS,
   OBS_SPAWN_MAX_PX,
   OBS_SPAWN_MIN_PX,
+  REFRESH_RATE_SAMPLE_SIZE,
   SCORE_INTERVAL,
   W,
   type GameState,
@@ -135,6 +137,8 @@ export function useRunnerGame(): UseRunnerGameReturn {
   );
   const runSeqRef = useRef(0);
   const currentRunTokenRef = useRef<string | null>(null);
+  // 화면 주사율 추정용 최근 rAF 프레임 간격(ms). 게임 루프가 채운다
+  const frameDeltasRef = useRef<number[]>([]);
   const [nicknameInput, setNicknameInput] = useState('');
   const [isEditingNickname, setIsEditingNickname] = useState(false);
 
@@ -198,7 +202,9 @@ export function useRunnerGame(): UseRunnerGameReturn {
         if (runSeq === runSeqRef.current) currentRunTokenRef.current = runToken;
       },
     });
-    trackEvent(USER_EVENT.RUNNER_GAME_STARTED);
+    trackEvent(USER_EVENT.RUNNER_GAME_STARTED, {
+      refresh_rate: estimateRefreshRate(frameDeltasRef.current),
+    });
   }
 
   function handleJump() {
@@ -229,6 +235,11 @@ export function useRunnerGame(): UseRunnerGameReturn {
 
     const tick = (now: number) => {
       const deltaMs = lastTime === null ? 0 : now - lastTime;
+      if (lastTime !== null) {
+        const frameDeltas = frameDeltasRef.current;
+        frameDeltas.push(deltaMs);
+        if (frameDeltas.length > REFRESH_RATE_SAMPLE_SIZE) frameDeltas.shift();
+      }
       lastTime = now;
       const state = stateRef.current;
       const imgs = imagesRef.current;

@@ -5,6 +5,7 @@ import {
   CHAR_X,
   checkCollision,
   consumeFixedSteps,
+  estimateRefreshRate,
   getTimeUntilMidnightKST,
   GROUND_Y,
   makeInitialState,
@@ -200,5 +201,29 @@ describe('consumeFixedSteps', () => {
       acc = r.accumulatorMs;
       expect(r.steps).toBe(1);
     }
+  });
+});
+
+describe('estimateRefreshRate', () => {
+  const repeat = (ms: number, n: number) => Array.from({ length: n }, () => ms);
+
+  it('60Hz 프레임 간격이면 60을 돌려준다', () => {
+    expect(estimateRefreshRate(repeat(1000 / 60, 60))).toBe(60);
+  });
+
+  it('흔들리는 120Hz 간격도 120으로 추정한다', () => {
+    const deltas = repeat(1000 / 120, 60).map((ms, i) =>
+      i % 2 === 0 ? ms + 0.3 : ms - 0.3,
+    );
+    expect(estimateRefreshRate(deltas)).toBe(120);
+  });
+
+  it('탭 전환처럼 튄 간격이 몇 개 섞여도 중앙값으로 추정한다', () => {
+    const deltas = [...repeat(1000 / 120, 55), 1000, 500, 250, 100, 50];
+    expect(estimateRefreshRate(deltas)).toBe(120);
+  });
+
+  it('프레임이 10개 미만이면 null을 돌려준다', () => {
+    expect(estimateRefreshRate(repeat(1000 / 60, 9))).toBeNull();
   });
 });
