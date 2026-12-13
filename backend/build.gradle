@@ -81,6 +81,11 @@ dependencies {
 
 apply from: 'gradle/infisical.gradle'
 
+tasks.named('bootJar') {
+    archiveFileName = 'moadong.jar'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
 
 //전체 테스트
 tasks.named('test') {
