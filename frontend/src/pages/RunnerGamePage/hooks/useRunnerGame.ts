@@ -51,7 +51,7 @@ import {
   MILESTONE_FLASH_TICKS,
   OBS_SPAWN_MAX_PX,
   OBS_SPAWN_MIN_PX,
-  REFRESH_RATE_SAMPLE_SIZE,
+  recordFrameDelta,
   SCORE_INTERVAL,
   W,
   type GameState,
@@ -235,11 +235,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
 
     const tick = (now: number) => {
       const deltaMs = lastTime === null ? 0 : now - lastTime;
-      if (lastTime !== null) {
-        const frameDeltas = frameDeltasRef.current;
-        frameDeltas.push(deltaMs);
-        if (frameDeltas.length > REFRESH_RATE_SAMPLE_SIZE) frameDeltas.shift();
-      }
+      if (lastTime !== null) recordFrameDelta(frameDeltasRef.current, deltaMs);
       lastTime = now;
       const state = stateRef.current;
       const imgs = imagesRef.current;

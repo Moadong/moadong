@@ -545,8 +545,15 @@ export const REFRESH_RATE_SAMPLE_SIZE = 60;
 /** 이보다 표본이 적으면 주사율을 추정하지 않는다 */
 const MIN_REFRESH_RATE_SAMPLES = 10;
 
+/** 프레임 간격을 쌓고, REFRESH_RATE_SAMPLE_SIZE개를 넘으면 가장 오래된 값부터 버린다 */
+export function recordFrameDelta(frameDeltasMs: number[], deltaMs: number) {
+  frameDeltasMs.push(deltaMs);
+  if (frameDeltasMs.length > REFRESH_RATE_SAMPLE_SIZE) frameDeltasMs.shift();
+}
+
 /**
  * 최근 rAF 프레임 간격(ms)으로 화면 주사율(Hz)을 추정한다.
+ * 기기 사양이 아니라 rAF가 실제로 돈 빈도다(저전력 모드·프레임 드롭·웹뷰 스로틀링이면 낮게 나온다).
  * 탭 전환·로딩으로 튄 간격에 흔들리지 않게 중앙값을 쓴다. 표본이 모자라면 null.
  */
 export function estimateRefreshRate(frameDeltasMs: number[]): number | null {

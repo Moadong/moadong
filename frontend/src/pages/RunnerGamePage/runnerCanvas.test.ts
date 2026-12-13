@@ -12,6 +12,8 @@ import {
   MAX_FRAME_DELTA_MS,
   OBSTACLE_FLOAT_PX,
   pad,
+  recordFrameDelta,
+  REFRESH_RATE_SAMPLE_SIZE,
   STEP_MS,
   type GameState,
   type Obstacle,
@@ -225,5 +227,18 @@ describe('estimateRefreshRate', () => {
 
   it('프레임이 10개 미만이면 null을 돌려준다', () => {
     expect(estimateRefreshRate(repeat(1000 / 60, 9))).toBeNull();
+  });
+});
+
+describe('recordFrameDelta', () => {
+  it('REFRESH_RATE_SAMPLE_SIZE개를 넘으면 가장 오래된 값부터 버린다', () => {
+    const deltas: number[] = [];
+    for (let i = 1; i <= REFRESH_RATE_SAMPLE_SIZE + 2; i++) {
+      recordFrameDelta(deltas, i);
+    }
+
+    expect(deltas).toHaveLength(REFRESH_RATE_SAMPLE_SIZE);
+    expect(deltas[0]).toBe(3);
+    expect(deltas[deltas.length - 1]).toBe(REFRESH_RATE_SAMPLE_SIZE + 2);
   });
 });
