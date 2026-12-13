@@ -1,5 +1,6 @@
 package moadong.runner.service;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
@@ -17,6 +18,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -28,16 +30,20 @@ public class RunnerService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
-    // 프론트는 초당 60스텝 고정이고 10스텝마다 1m를 올리므로(SCORE_INTERVAL) 실제 시간 기준 초당 6m다.
+    // runToken을 보내는 프론트는 초당 60스텝 고정이고 10스텝마다 1m를 올리므로(SCORE_INTERVAL) 실제 시간 기준 초당 6m다.
+    // 토큰을 보내지 않는 기존 프론트는 프레임마다 한 스텝이라 고주사율 화면에서 더 빨리 오른다. 2단계 전에 새 프론트 배포가 먼저다.
     // 토큰 발급 요청이 게임 시작보다 늦게 도착하는 만큼과 반올림을 감안해 10%와 30m를 더 허용한다.
     static final double METERS_PER_SECOND = 6.0;
     static final double RATE_SLACK = 1.1;
     static final int SCORE_SLACK = 30;
-    static final long MAX_RUN_TOKEN_AGE_MS = 24L * 60 * 60 * 1000;
+    // 토큰은 공짜로 다시 받을 수 있어 수명을 줄여도 위조 비용은 그대로다. 한 토큰을 오래 돌려 쓰는 범위만 좁힌다.
+    static final long MAX_RUN_TOKEN_AGE_MS = 60L * 60 * 1000;
+    static final String SAVES_METRIC = "runner.score.saves";
 
     private final RunnerScoreRepository runnerScoreRepository;
     private final MongoTemplate mongoTemplate;
     private final RunnerRunTokenProvider runTokenProvider;
+    private final MeterRegistry meterRegistry;
 
     public String startRun() {
         return runTokenProvider.issue();
@@ -47,7 +53,8 @@ public class RunnerService {
         // 배포 1단계: runToken을 보내지 않는 기존 프론트가 남아 있는 동안은 토큰이 없으면 검증 없이 받는다.
         // 2단계(토큰을 보내는 프론트 배포 후 충분히 지나서): 이 조건을 지워 항상 validatePlausible을 부른다.
         // 그러면 토큰이 없을 때 issuedAt(null)이 empty라 990-3으로 거부된다.
-        if (request.runToken() != null && !request.runToken().isBlank()) {
+        boolean hasToken = request.runToken() != null && !request.runToken().isBlank();
+        if (hasToken) {
             validatePlausible(request.score(), request.runToken());
         }
         LocalDate today = LocalDate.now(KST);
@@ -62,6 +69,8 @@ public class RunnerService {
         } catch (DuplicateKeyException e) {
             throw new RestApiException(ErrorCode.RUNNER_NICKNAME_ALREADY_TAKEN);
         }
+        // 2단계 전환 판단용: token=absent 비율이 거의 0이 되면 토큰을 필수로 바꾼다.
+        meterRegistry.counter(SAVES_METRIC, "token", hasToken ? "present" : "absent").increment();
     }
 
     // 점수는 클라이언트가 계산하므로 서버가 검증할 수 있는 건 토큰 발급 이후 흐른 시간뿐이다.
@@ -69,13 +78,24 @@ public class RunnerService {
     private void validatePlausible(int score, String runToken) {
         long issuedAt = runTokenProvider.issuedAt(runToken)
                 .orElseThrow(() -> new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID));
-        long elapsedMs = Math.max(0, runTokenProvider.nowMillis() - issuedAt);
+        long now = runTokenProvider.nowMillis();
+        // 점수는 저장 시점의 KST 날짜 랭킹에 들어가므로, 어제 발급된 토큰으로 오늘 랭킹에 올리지 못하게 한다.
+        // 자정을 걸친 정상 플레이도 거부되지만 그 몇 분은 감수한다.
+        if (issuedAt < startOfTodayKstMillis(now)) {
+            throw new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
+        }
+        long elapsedMs = Math.max(0, now - issuedAt);
         if (elapsedMs > MAX_RUN_TOKEN_AGE_MS) {
             throw new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
         }
         if (score > maxPlausibleScore(elapsedMs)) {
             throw new RestApiException(ErrorCode.RUNNER_SCORE_NOT_PLAUSIBLE);
         }
+    }
+
+    private static long startOfTodayKstMillis(long nowMillis) {
+        return Instant.ofEpochMilli(nowMillis).atZone(KST).toLocalDate()
+                .atStartOfDay(KST).toInstant().toEpochMilli();
     }
 
     static long maxPlausibleScore(long elapsedMs) {

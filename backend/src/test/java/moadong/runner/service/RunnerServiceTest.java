@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,6 +35,7 @@ class RunnerServiceTest {
     private MutableClock clock;
     private RunnerRunTokenProvider tokenProvider;
     private MongoTemplate mongoTemplate;
+    private SimpleMeterRegistry meterRegistry;
     private RunnerService service;
 
     @BeforeEach
@@ -41,7 +43,8 @@ class RunnerServiceTest {
         clock = new MutableClock(Instant.parse("2026-12-13T00:00:00Z"));
         tokenProvider = new RunnerRunTokenProvider(SECRET, clock);
         mongoTemplate = mock(MongoTemplate.class);
-        service = new RunnerService(mock(RunnerScoreRepository.class), mongoTemplate, tokenProvider);
+        meterRegistry = new SimpleMeterRegistry();
+        service = new RunnerService(mock(RunnerScoreRepository.class), mongoTemplate, tokenProvider, meterRegistry);
     }
 
     private RunnerScoreSaveRequest request(int score, String runToken) {
@@ -127,12 +130,43 @@ class RunnerServiceTest {
         }
 
         @Test
-        @DisplayName("24시간이 지난 토큰은 거부한다")
-        void rejectsExpiredToken() {
-            String token = service.startRun();
-            clock.advance(Duration.ofHours(24).plusSeconds(1));
+        @DisplayName("KST 자정 전에 발급된 토큰은 자정이 지나면 거부한다(어제 점수가 오늘 랭킹에 들어가지 않게)")
+        void rejectsTokenIssuedBeforeKstMidnight() {
+            clock.advance(Duration.ofHours(14).plusMinutes(50)); // 2026-12-13 23:50 KST
+            String yesterday = service.startRun();
+            clock.advance(Duration.ofMinutes(10)); // 2026-12-14 00:00 KST
+            String today = service.startRun();
+            clock.advance(Duration.ofMinutes(5));
 
+            assertThat(rejected(100, yesterday).getErrorCode()).isEqualTo(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
+            service.saveScore(request(100, today));
+            verify(mongoTemplate).upsert(any(Query.class), any(Update.class), eq(RunnerScore.class));
+        }
+
+        @Test
+        @DisplayName("발급 후 1시간이 지난 토큰은 같은 날이어도 거부한다")
+        void rejectsTokenOlderThanOneHour() {
+            String token = service.startRun();
+            clock.advance(Duration.ofMinutes(60));
+            service.saveScore(request(100, token));
+
+            clock.advance(Duration.ofMillis(1));
             assertThat(rejected(100, token).getErrorCode()).isEqualTo(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
+        }
+
+        @Test
+        @DisplayName("저장 건수를 토큰 유무로 나눠 센다. 거부된 요청은 세지 않는다")
+        void countsSavesByTokenPresence() {
+            String token = service.startRun();
+            clock.advance(Duration.ofMinutes(4));
+
+            service.saveScore(request(1436, token));
+            service.saveScore(request(1436, null));
+            service.saveScore(request(1436, " "));
+            rejected(99999, token);
+
+            assertThat(meterRegistry.counter(RunnerService.SAVES_METRIC, "token", "present").count()).isEqualTo(1.0);
+            assertThat(meterRegistry.counter(RunnerService.SAVES_METRIC, "token", "absent").count()).isEqualTo(2.0);
         }
     }
 
