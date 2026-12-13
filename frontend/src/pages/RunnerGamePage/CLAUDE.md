@@ -12,6 +12,7 @@ RunnerGamePage/
 ├── RunnerGamePage.styles.ts     # 페이지 레이아웃 styled-components
 ├── runnerCanvas.ts              # 게임 상수·타입·draw* 순수 함수·충돌 감지
 ├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
+├── runnerSession.ts             # 로컬스토리지 세션 키·KST 자정 만료 (runnerSession.test.ts)
 ├── components/
 │   ├── RunnerLeaderboard/       # 오늘의 랭킹 목록 (카운트다운 포함)
 │   └── RunnerChampions/         # 어제의 챔피언 포디엄
@@ -138,7 +139,7 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 - `speedFlashDelta`: 양수면 속도 증가(SPEED UP), 음수면 속도 감소(SPEED DOWN)
 - 아이템 수집 또는 100점 마일스톤 속도 증가 시 세팅됨
 
-## 세션 관리 (`useRunnerGame.ts`)
+## 세션 관리 (`runnerSession.ts`)
 
 - 세션은 KST 자정(00:00:00)에 만료된다. 만료 시 닉네임·sessionId·bestScore·bestScoreRunToken·sessionExpiresAt 모두 초기화. 닉네임이 없어도 만료된다.
 - 만료 시각(`sessionExpiresAt`)은 닉네임을 설정할 때와 신기록을 저장할 때 다음 KST 자정으로 정한다. 만료 시각 없이 닉네임·최고점이 남아 있으면(예전 버전 데이터) 날짜를 알 수 없어 지운다.
@@ -150,10 +151,10 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 
 ## 런 토큰과 점수 제출
 
-- `startGame()`이 `POST /api/runner/runs`로 그 판의 `runToken`을 받아 ref에 둔다(응답이 늦어 더 새 판이 시작됐다면 무시). 발급이 실패해도 게임은 진행되고, 그 판이 신기록이면 토큰 없이 제출된다.
+- `startGame()`이 `POST /api/runner/runs`로 그 판의 `runToken`을 받아 ref에 둔다(응답이 늦어 더 새 판이 시작됐다면 무시). 발급이 실패하거나 응답이 게임오버보다 늦어도 게임은 진행되고, 그 판이 신기록이면 토큰 없이 제출된다(늦게 온 토큰은 쓰지 않는다). 2단계부터 이 기록은 990-3으로 거절된다. 첫 장애물이 200스텝(약 3.3초) 뒤에 나와 첫 충돌까지 3초가 넘으므로, 응답이 그보다 늦을 때만 생긴다. 토큰을 미리 받아 두는 방식은 후속으로 남겼다.
 - 신기록으로 끝난 판의 토큰을 `bestScoreRunToken`으로 기억하고 localStorage에도 저장한다(토큰 없는 판이 신기록이면 기존 토큰도 지운다).
 - `RunnerGamePage`의 제출 effect는 `{ nickname, score, sessionId, runToken }`을 보내고, 토큰이 없으면 `runToken`을 뺀다. BE 1단계(토큰 선택)에서는 토큰 없는 제출도 저장되고, 2단계(토큰 필수)부터는 `990-3`으로 거절된다. 그래서 FE가 BE보다 먼저 배포돼 `/runs`가 404여도 점수 제출은 멈추지 않는다.
-- 제출이 `990-3`·`990-4`로 거절되면 공용 `Toast`로 이유를 알리고 `Runner Score Rejected`(`error_code`, `score`)를 남긴다. 코드 판별은 `getRunnerScoreRejectionCode`(`useRunnerLeaderboard.ts`). 같은 토큰은 다시 보내도 거절되므로 재시도하지 않고, 거절된 최고점과 토큰을 버린다(`discardBestScore`, HI도 사라진다). 남겨 두면 그보다 낮은 다음 판들이 신기록이 아니어서 제출되지 않아 "다시 플레이해 주세요" 안내가 거짓이 된다. 응답을 기다리는 사이 더 높은 기록이 났으면 그 기록은 지우지 않는다. 그 밖의 실패(네트워크, `@Max` 초과 400, 닉네임 중복 등)는 알리지 않고 다시 보내지도 않는다.
+- 제출이 `990-3`·`990-4`로 거절되면 공용 `Toast`로 이유를 알리고 `Runner Score Rejected`(`error_code`, `score`)를 남긴다. 코드 판별은 `getRunnerScoreRejectionCode`(`useRunnerLeaderboard.ts`). 같은 토큰은 다시 보내도 거절되므로 재시도하지 않고, 거절된 최고점과 토큰을 버린다(`discardBestScore`, HI도 사라진다). 남겨 두면 그보다 낮은 다음 판들이 신기록이 아니어서 제출되지 않아 "다시 플레이해 주세요" 안내가 거짓이 된다. 응답을 기다리는 사이 더 높은 기록이 났으면 버리지 않고 `false`를 돌려주며, 그때는 `submittedScoreRef`도 되돌리지 않는다(되돌리면 닉네임을 바꿀 때 이미 저장된 더 높은 기록을 다시 보낸다). 그 밖의 실패(네트워크, `@Max` 초과 400, 닉네임 중복 등)는 알리지 않고 다시 보내지도 않는다.
 - 저장에 성공한 점수는 `runner_saved_score`에 남기고, 마운트 때 `submittedScoreRef`를 그 값으로 시작한다. 예전에는 새로고침마다 같은 최고점을 다시 보냈는데(BE `$max`라 무해), 토큰 수명이 1시간이 되면서 이미 랭킹에 있는 기록이 990-3으로 거절되고 버려지게 됐다. 저장에 실패한 점수(네트워크 등)는 여기 남지 않아 다음 로드 때 다시 보낸다.
 - 대표적인 거절 경로: 닉네임 없이 신기록을 낸 뒤 1시간 넘게 지나 닉네임을 정하면 그 판의 토큰이 만료돼 `990-3`을 받는다.
 - 이 경로를 줄이려고, 닉네임 없이 최고점이 있으면 닉네임 카드를 주황 테두리로 강조하고 "🏆 신기록 NNNNNm! 1시간 안에 닉네임을 정해야 랭킹에 올라가요"로 바꾼다. 신기록으로 끝난 순간 카드가 화면 밖이면 `scrollIntoView({ block: 'nearest' })`로 보이게 한다. 입력창에 포커스는 주지 않는다. 포커스가 입력창에 가면 아무 키로 재시작하는 동작(`onKeyDown`이 INPUT 대상 키를 무시)이 막힌다.

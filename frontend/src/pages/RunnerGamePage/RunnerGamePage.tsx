@@ -92,8 +92,8 @@ const RunnerGamePage = () => {
             const code = getRunnerScoreRejectionCode(error);
             if (!code) return;
             setScoreRejectionCode(code);
-            discardBestScore(bestScore);
-            submittedScoreRef.current = 0;
+            // 더 높은 기록이 이미 제출됐으면 버리지 않았으니 제출 기준도 그대로 둔다
+            if (discardBestScore(bestScore)) submittedScoreRef.current = 0;
             trackEvent(USER_EVENT.RUNNER_SCORE_REJECTED, {
               error_code: code,
               score: bestScore,

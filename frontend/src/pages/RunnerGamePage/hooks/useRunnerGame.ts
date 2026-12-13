@@ -55,10 +55,17 @@ import {
   type GameState,
   type Obstacle,
 } from '../runnerCanvas';
+import {
+  BEST_SCORE_KEY,
+  BEST_SCORE_RUN_TOKEN_KEY,
+  getInitialBestScore,
+  getOrCreateSessionId,
+  getStoredNickname,
+  NICKNAME_KEY,
+  refreshSessionExpiry,
+  SAVED_SCORE_KEY,
+} from '../runnerSession';
 
-const BEST_SCORE_KEY = 'bestScore';
-const BEST_SCORE_RUN_TOKEN_KEY = 'bestScoreRunToken';
-const SAVED_SCORE_KEY = 'runner_saved_score';
 const SCROLL_KEYS = new Set([
   'Space',
   'ArrowUp',
@@ -68,73 +75,6 @@ const SCROLL_KEYS = new Set([
   'PageUp',
   'PageDown',
 ]);
-const LEGACY_BEST_SCORE_KEY = 'runner_best_score';
-const NICKNAME_KEY = 'runner_nickname';
-const SESSION_ID_KEY = 'sessionId';
-const SESSION_EXPIRES_KEY = 'sessionExpiresAt';
-
-function getInitialBestScore(): number {
-  const newVal = parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0;
-  const oldVal =
-    parseInt(localStorage.getItem(LEGACY_BEST_SCORE_KEY) ?? '0', 10) || 0;
-  const best = Math.max(newVal, oldVal);
-  if (oldVal > 0) {
-    localStorage.setItem(BEST_SCORE_KEY, String(best));
-    localStorage.removeItem(LEGACY_BEST_SCORE_KEY);
-  }
-  return best;
-}
-
-function clearSession() {
-  localStorage.removeItem(NICKNAME_KEY);
-  localStorage.removeItem(SESSION_ID_KEY);
-  localStorage.removeItem(SESSION_EXPIRES_KEY);
-  localStorage.removeItem(BEST_SCORE_KEY);
-  localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
-  localStorage.removeItem(SAVED_SCORE_KEY);
-  localStorage.removeItem(LEGACY_BEST_SCORE_KEY);
-}
-
-/**
- * 세션(닉네임·sessionId·최고점·런 토큰)은 KST 자정에 만료된다. 닉네임이 없어도 마찬가지다.
- * 랭킹이 하루 단위라, 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수가 신기록이 아니어서 제출되지 않는다.
- */
-function expireSession() {
-  const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_KEY);
-  if (expiresAtStr) {
-    if (Date.now() > parseInt(expiresAtStr, 10)) clearSession();
-    return;
-  }
-  // 만료 시각 없이 남은 기록은 언제 것인지 알 수 없어 지운다 (예전 버전에서 닉네임 없이 쌓인 최고점 등)
-  const hasRecord = [NICKNAME_KEY, BEST_SCORE_KEY, LEGACY_BEST_SCORE_KEY].some(
-    (key) => localStorage.getItem(key) !== null,
-  );
-  if (hasRecord) clearSession();
-}
-
-function getStoredNickname(): string {
-  expireSession();
-  return localStorage.getItem(NICKNAME_KEY) ?? '';
-}
-
-function refreshSessionExpiry() {
-  const KST_OFFSET = 9 * 60 * 60 * 1000;
-  const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  const nowKST = Date.now() + KST_OFFSET;
-  const msUntilMidnight = MS_PER_DAY - (nowKST % MS_PER_DAY);
-  localStorage.setItem(
-    SESSION_EXPIRES_KEY,
-    String(Date.now() + msUntilMidnight),
-  );
-}
-
-function getOrCreateSessionId(): string {
-  const stored = localStorage.getItem(SESSION_ID_KEY);
-  if (stored) return stored;
-  const id = crypto.randomUUID();
-  localStorage.setItem(SESSION_ID_KEY, id);
-  return id;
-}
 
 const assetGlob = import.meta.glob<string>(
   '../../../assets/images/runner/*.png',
@@ -153,7 +93,7 @@ interface UseRunnerGameReturn {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   bestScore: number;
   bestScoreRunToken: string | null;
-  discardBestScore: (score: number) => void;
+  discardBestScore: (score: number) => boolean;
   savedScore: number;
   markScoreSaved: (score: number) => void;
   sessionId: string;
@@ -253,7 +193,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
     stateRef.current = next;
     currentRunTokenRef.current = null;
     const runSeq = ++runSeqRef.current;
-    // 토큰 발급 실패 시에도 게임은 진행한다. 그 판의 점수만 제출할 수 없다.
+    // 토큰 발급 실패 시에도 게임은 진행한다. 그 판은 토큰 없이 제출되고, BE 2단계부터는 거절된다.
     requestRunToken(undefined, {
       onSuccess: ({ runToken }) => {
         if (runSeq === runSeqRef.current) currentRunTokenRef.current = runToken;
@@ -534,15 +474,16 @@ export function useRunnerGame(): UseRunnerGameReturn {
   /**
    * BE가 거절한 최고점(990-3·990-4)을 버린다. 같은 토큰은 다시 보내도 거절되므로,
    * 남겨 두면 그보다 낮은 다음 판들이 신기록이 아니어서 제출되지 않는다.
-   * 응답을 기다리는 사이 더 높은 기록이 났으면 그 기록은 지우지 않는다.
+   * 응답을 기다리는 사이 더 높은 기록이 났으면 그 기록은 지우지 않고 false를 돌려준다.
    */
-  function discardBestScore(score: number) {
-    if (bestScoreRef.current !== score) return;
+  function discardBestScore(score: number): boolean {
+    if (bestScoreRef.current !== score) return false;
     bestScoreRef.current = 0;
     localStorage.removeItem(BEST_SCORE_KEY);
     localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
     setBestScoreRunToken(null);
     setBestScore(0);
+    return true;
   }
 
   function markScoreSaved(score: number) {
