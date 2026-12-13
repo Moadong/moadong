@@ -159,6 +159,8 @@ export const USER_EVENT = {
   RUNNER_BEST_SCORE_ACHIEVED: 'Runner Best Score Achieved',
   /** 런너 점수 저장 성공 */
   RUNNER_SCORE_SAVED: 'Runner Score Saved',
+  /** 런너 점수 저장을 BE가 런 토큰 검증으로 거절 (error_code: 990-3 토큰 무효·1시간 초과, 990-4 시간 대비 점수 초과) */
+  RUNNER_SCORE_REJECTED: 'Runner Score Rejected',
 
   // 퀴즈 (festival로 행사 구분. 평화축제는 2026-10 행사 종료 후 제거 대상)
   /** 퀴즈 시작 */

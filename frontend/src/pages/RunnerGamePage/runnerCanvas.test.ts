@@ -4,11 +4,14 @@ import {
   CHAR_W,
   CHAR_X,
   checkCollision,
+  consumeFixedSteps,
   getTimeUntilMidnightKST,
   GROUND_Y,
   makeInitialState,
+  MAX_FRAME_DELTA_MS,
   OBSTACLE_FLOAT_PX,
   pad,
+  STEP_MS,
   type GameState,
   type Obstacle,
 } from './runnerCanvas';
@@ -126,5 +129,76 @@ describe('getTimeUntilMidnightKST', () => {
     const utcMs = 15 * 3600 * 1000;
     jest.spyOn(Date, 'now').mockReturnValue(utcMs);
     expect(getTimeUntilMidnightKST()).toBe('00:00:00');
+  });
+});
+
+describe('consumeFixedSteps', () => {
+  it('60Hz(16.67ms)면 프레임당 1스텝이다', () => {
+    let acc = 0;
+    let total = 0;
+    for (let i = 0; i < 600; i++) {
+      const r = consumeFixedSteps(acc, STEP_MS);
+      acc = r.accumulatorMs;
+      total += r.steps;
+    }
+    expect(total).toBe(600);
+  });
+
+  it('120Hz면 두 프레임에 1스텝이다', () => {
+    let acc = 0;
+    let total = 0;
+    for (let i = 0; i < 1200; i++) {
+      const r = consumeFixedSteps(acc, STEP_MS / 2);
+      acc = r.accumulatorMs;
+      total += r.steps;
+    }
+    expect(total).toBe(600);
+  });
+
+  it('144Hz로 10초 돌려도 600스텝(±1)이다', () => {
+    let acc = 0;
+    let total = 0;
+    const frames = 1440;
+    for (let i = 0; i < frames; i++) {
+      const r = consumeFixedSteps(acc, 1000 / 144);
+      acc = r.accumulatorMs;
+      total += r.steps;
+    }
+    expect(Math.abs(total - 600)).toBeLessThanOrEqual(1);
+  });
+
+  it('30Hz면 프레임당 2스텝이다', () => {
+    expect(consumeFixedSteps(0, STEP_MS * 2).steps).toBe(2);
+  });
+
+  it('한 프레임 경과는 MAX_FRAME_DELTA_MS로 제한된다', () => {
+    const r = consumeFixedSteps(0, 5000);
+    expect(r.steps).toBe(Math.floor(MAX_FRAME_DELTA_MS / STEP_MS));
+    expect(r.accumulatorMs).toBeLessThan(STEP_MS);
+  });
+
+  it('음수 경과는 0으로 취급한다', () => {
+    expect(consumeFixedSteps(0, -50)).toEqual({ steps: 0, accumulatorMs: 0 });
+  });
+
+  it('스텝 미만 시간은 누적되어 이월된다', () => {
+    const first = consumeFixedSteps(0, STEP_MS * 0.6);
+    expect(first.steps).toBe(0);
+    const second = consumeFixedSteps(first.accumulatorMs, STEP_MS * 0.6);
+    expect(second.steps).toBe(1);
+  });
+
+  it('60Hz 타임스탬프가 흔들려도 매 프레임 정확히 1스텝이다', () => {
+    // rAF 타임스탬프 정밀도 제한(1ms 반올림)과 ±0.5ms 흔들림을 결정적으로 흉내 낸다
+    const jitter = [0.5, -0.5, 0.3, -0.2, 0.1, -0.4];
+    let acc = 0;
+    let prev = 0;
+    for (let i = 1; i <= 600; i++) {
+      const now = Math.round(i * STEP_MS + jitter[i % jitter.length]);
+      const r = consumeFixedSteps(acc, now - prev);
+      prev = now;
+      acc = r.accumulatorMs;
+      expect(r.steps).toBe(1);
+    }
   });
 });
