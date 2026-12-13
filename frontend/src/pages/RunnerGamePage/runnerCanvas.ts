@@ -17,6 +17,16 @@ export const CARD_H = Math.round(CARD_W * (132 / 141));
 export const GRAVITY = 1.1;
 export const JUMP_V = -16;
 export const FRAME_DURATION = 5;
+/** 시뮬레이션 1스텝의 길이(ms). 60스텝/초 고정 — 점수 6점/초 기준이다. */
+export const STEP_MS = 1000 / 60;
+/** 한 프레임에서 인정하는 최대 경과 시간(ms). 백그라운드 탭 복귀 시 몰아치기 방지 */
+export const MAX_FRAME_DELTA_MS = 100;
+/**
+ * 스텝 경계 허용 오차(ms). 60Hz에서 누적값이 스텝 경계에 붙어 있으면 rAF 타임스탬프의
+ * 미세한 흔들림만으로 프레임당 0스텝·2스텝이 번갈아 나온다. 경계를 이만큼 앞당겨
+ * 흔들림을 흡수한다. 누적값이 [-허용 오차, STEP_MS - 허용 오차) 안에 머물러 장기 속도는 같다.
+ */
+export const STEP_TOLERANCE_MS = 2;
 export const INITIAL_SPEED = 6;
 export const MAX_SPEED = 15;
 export const OBS_SPAWN_MIN_PX = 350;
@@ -513,4 +523,44 @@ export function checkCollision(state: GameState, obs: Obstacle): boolean {
   const oy2 = obsDrawY + obs.drawH * (1 - COLLISION_MARGIN);
 
   return cx1 < ox2 && cx2 > ox1 && cy1 < oy2 && cy2 > oy1;
+}
+
+/**
+ * 누적 시간(accumulatorMs)에 이번 프레임 경과(deltaMs)를 더해 실행할 고정 스텝 수를 구한다.
+ * deltaMs는 [0, MAX_FRAME_DELTA_MS]로 제한되고, 남은 시간은 다음 프레임으로 이월된다.
+ * 경계는 STEP_TOLERANCE_MS만큼 앞당겨 판정하므로 이월값은 음수일 수 있다.
+ */
+export function consumeFixedSteps(
+  accumulatorMs: number,
+  deltaMs: number,
+): { steps: number; accumulatorMs: number } {
+  const clamped = Math.min(Math.max(deltaMs, 0), MAX_FRAME_DELTA_MS);
+  const total = accumulatorMs + clamped;
+  const steps = Math.max(Math.floor((total + STEP_TOLERANCE_MS) / STEP_MS), 0);
+  return { steps, accumulatorMs: total - steps * STEP_MS };
+}
+
+/** 주사율 추정에 쓰는 최근 프레임 간격 최대 개수 */
+export const REFRESH_RATE_SAMPLE_SIZE = 60;
+/** 이보다 표본이 적으면 주사율을 추정하지 않는다 */
+const MIN_REFRESH_RATE_SAMPLES = 10;
+
+/** 프레임 간격을 쌓고, REFRESH_RATE_SAMPLE_SIZE개를 넘으면 가장 오래된 값부터 버린다 */
+export function recordFrameDelta(frameDeltasMs: number[], deltaMs: number) {
+  frameDeltasMs.push(deltaMs);
+  if (frameDeltasMs.length > REFRESH_RATE_SAMPLE_SIZE) frameDeltasMs.shift();
+}
+
+/**
+ * 최근 rAF 프레임 간격(ms)으로 화면 주사율(Hz)을 추정한다.
+ * 기기 사양이 아니라 rAF가 실제로 돈 빈도다(저전력 모드·프레임 드롭·웹뷰 스로틀링이면 낮게 나온다).
+ * 탭 전환·로딩으로 튄 간격에 흔들리지 않게 중앙값을 쓴다. 표본이 모자라면 null.
+ */
+export function estimateRefreshRate(frameDeltasMs: number[]): number | null {
+  if (frameDeltasMs.length < MIN_REFRESH_RATE_SAMPLES) return null;
+  const sorted = [...frameDeltasMs].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median =
+    sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+  return median > 0 ? Math.round(1000 / median) : null;
 }

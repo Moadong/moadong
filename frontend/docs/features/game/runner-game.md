@@ -65,7 +65,7 @@ src/pages/RunnerGamePage/
 | 위치 | 이벤트 | 속성 | 설명 |
 | --- | --- | --- | --- |
 | `RunnerGamePage.tsx` | `PAGE_VIEW.RUNNER_GAME_PAGE` (`runner_game`) | - | 페이지 진입·체류시간 (`useTrackPageView`) |
-| `useRunnerGame.ts` | `USER_EVENT.RUNNER_GAME_STARTED` | - | idle/gameover에서 첫 점프로 게임 시작 |
+| `useRunnerGame.ts` | `USER_EVENT.RUNNER_GAME_STARTED` | `refresh_rate` | idle/gameover에서 첫 점프로 게임 시작. `refresh_rate`는 최근 rAF 프레임 간격 중앙값으로 추정한 화면 주사율(Hz), 프레임이 10개 미만이면 `null`. 기기 사양이 아니라 rAF가 실제로 돈 빈도라 저전력 모드·웹뷰 스로틀링이면 낮게 찍히고, 반올림으로 59·61, 119·121이 섞이므로 60/90/120/144 구간으로 묶어 본다 |
 | `useRunnerGame.ts` | `USER_EVENT.RUNNER_GAME_OVER` | `score` | 장애물 충돌로 게임 종료 |
 | `RunnerGamePage.tsx` | `USER_EVENT.RUNNER_SCORE_SAVED` | `score`, `nickname` | 점수 저장 API 성공 |
 
@@ -87,11 +87,18 @@ src/pages/RunnerGamePage/
 예상 엔드포인트:
 - `GET /api/runner/leaderboard` — 오늘의 랭킹 목록
 - `GET /api/runner/leaderboard/yesterday` — 어제의 챔피언 목록
-- `POST /api/runner/scores` — 점수 저장 (`{ nickname, score }`)
+- `POST /api/runner/scores` — 점수 저장 (`{ nickname, score, sessionId, runToken? }`)
+
+## 고정 타임스텝과 런 토큰
+
+- 시뮬레이션은 주사율과 무관하게 60스텝/초 고정이다(`consumeFixedSteps`, `STEP_MS`). 렌더링만 rAF마다 한다. 점수는 `SCORE_INTERVAL`(10)스텝마다 1점, 즉 6점/초.
+- 점수 위조 방지: 게임 시작 시 `POST /api/runner/runs`로 서버 서명 `runToken`을 받고, 최고 점수 제출(`POST /api/runner/scores`) 때 `runToken`을 함께 보낸다. 토큰을 못 받은 판은 토큰 없이 보낸다. BE는 토큰이 무효이거나 발급 후 1시간이 지났으면 `990-3`, 점수가 `floor(경과초 × 6 × 1.1) + 30`을 넘으면 `990-4`(둘 다 400)로 거절한다. 토큰이 없는 제출은 BE 1단계에서는 저장되고, 토큰을 필수로 바꾸는 2단계부터 `990-3`이다. 거절(`990-3`·`990-4`)되면 토스트로 이유를 알리고 `Runner Score Rejected`(`error_code`)를 남긴다.
+- 자세한 동작은 `src/pages/RunnerGamePage/CLAUDE.md` 참고.
 
 ## 로컬스토리지 키
 
 | 키 | 용도 |
 | --- | --- |
-| `runner_best_score` | 최고 점수 (클라이언트 전용) |
+| `bestScore` | 최고 점수 (예전 키 `runner_best_score`는 읽은 뒤 옮기고 지운다) |
 | `runner_nickname` | 랭킹 등록 닉네임 |
+| `bestScoreRunToken` | 최고 점수를 낸 판의 런 토큰 (제출 시 함께 보낸다) |
