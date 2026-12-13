@@ -1,10 +1,56 @@
+import { createElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { postRunnerScore } from '@/apis/runner';
 import { ApiError, NetworkError } from '@/errors';
-import { getRunnerScoreRejectionCode } from './useRunnerLeaderboard';
+import {
+  getRunnerScoreRejectionCode,
+  usePostRunnerScore,
+} from './useRunnerLeaderboard';
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,
   default: 'http://localhost',
 }));
+
+jest.mock('@/apis/runner', () => ({
+  ...jest.requireActual('@/apis/runner'),
+  postRunnerScore: jest.fn(),
+}));
+
+describe('usePostRunnerScore', () => {
+  it('응답 전에 언마운트돼도 저장 성공이면 onSaved가 점수와 함께 불린다', async () => {
+    let resolveSave: () => void = () => {};
+    jest.mocked(postRunnerScore).mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    const onSaved = jest.fn();
+    const onCallSuccess = jest.fn();
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result, unmount } = renderHook(
+      () => usePostRunnerScore({ onSaved }),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.mutate(
+        { nickname: '러너', score: 700, sessionId: 'sid', runToken: 'tok' },
+        { onSuccess: onCallSuccess },
+      );
+    });
+    unmount();
+    await act(async () => resolveSave());
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(700));
+    expect(onCallSuccess).not.toHaveBeenCalled();
+  });
+});
 
 describe('getRunnerScoreRejectionCode', () => {
   it.each(['990-3', '990-4'])('%s 거절이면 코드를 돌려준다', (code) => {

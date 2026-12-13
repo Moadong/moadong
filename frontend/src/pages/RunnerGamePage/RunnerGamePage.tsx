@@ -62,7 +62,11 @@ const RunnerGamePage = () => {
     isError: leaderboardError,
   } = useRunnerLeaderboard();
   const { data: yesterdayChampions = [] } = useRunnerYesterdayChampions();
-  const { mutate: submitScoreMutate } = usePostRunnerScore();
+  // 저장 기록은 훅 옵션으로 남긴다. 호출별 onSuccess는 응답 전에 페이지를 떠나면 불리지 않아,
+  // 저장된 점수를 다음 방문 때 다시 보내고 1시간 지난 토큰이 990-3으로 거절된다
+  const { mutate: submitScoreMutate } = usePostRunnerScore({
+    onSaved: markScoreSaved,
+  });
 
   // 이미 저장된 점수는 다시 보내지 않는다(토큰이 1시간 뒤 만료돼 거절된다)
   const submittedScoreRef = useRef(savedScore);
@@ -79,13 +83,11 @@ const RunnerGamePage = () => {
           runToken: bestScoreRunToken ?? undefined,
         },
         {
-          onSuccess: () => {
-            markScoreSaved(bestScore);
+          onSuccess: () =>
             trackEvent(USER_EVENT.RUNNER_SCORE_SAVED, {
               score: bestScore,
               nickname,
-            });
-          },
+            }),
           onError: (error) => {
             // 같은 토큰은 다시 보내도 거절되므로 재시도하지 않는다. 이유를 알리고 그 기록을 버려
             // 다음 판이 신기록으로 제출되게 한다

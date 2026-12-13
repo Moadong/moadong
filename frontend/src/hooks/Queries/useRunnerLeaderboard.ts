@@ -45,14 +45,18 @@ export const usePostRunnerRun = () => {
   return useMutation({ mutationFn: postRunnerRun });
 };
 
-export const usePostRunnerScore = () => {
+// onSaved는 mutate 호출별 콜백이 아니라 훅 옵션이라, 응답 전에 페이지를 떠나도(언마운트) 불린다
+export const usePostRunnerScore = ({
+  onSaved,
+}: { onSaved?: (score: number) => void } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: postRunnerScore,
-    onSuccess: () => {
+    onSuccess: (_data, { score }) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.runner.leaderboard(),
       });
+      onSaved?.(score);
     },
   });
 };

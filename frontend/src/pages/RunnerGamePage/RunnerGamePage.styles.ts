@@ -207,7 +207,7 @@ export const NicknameGuide = styled.p`
 export const NewBestGuide = styled.p`
   font-size: 0.9rem;
   font-weight: 700;
-  color: ${({ theme }) => theme.colors.secondary[5].main};
+  color: ${({ theme }) => theme.colors.gray[800]};
   margin: 0 0 10px;
 `;
 
