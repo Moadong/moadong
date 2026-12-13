@@ -58,6 +58,7 @@ import {
 
 const BEST_SCORE_KEY = 'bestScore';
 const BEST_SCORE_RUN_TOKEN_KEY = 'bestScoreRunToken';
+const SAVED_SCORE_KEY = 'runner_saved_score';
 const SCROLL_KEYS = new Set([
   'Space',
   'ArrowUp',
@@ -90,12 +91,13 @@ function clearSession() {
   localStorage.removeItem(SESSION_EXPIRES_KEY);
   localStorage.removeItem(BEST_SCORE_KEY);
   localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
+  localStorage.removeItem(SAVED_SCORE_KEY);
   localStorage.removeItem(LEGACY_BEST_SCORE_KEY);
 }
 
 /**
  * 세션(닉네임·sessionId·최고점·런 토큰)은 KST 자정에 만료된다. 닉네임이 없어도 마찬가지다.
- * BE가 그날 발급한 runToken만 받으므로, 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수는 제출되지 않는다.
+ * 랭킹이 하루 단위라, 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수가 신기록이 아니어서 제출되지 않는다.
  */
 function expireSession() {
   const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_KEY);
@@ -151,6 +153,9 @@ interface UseRunnerGameReturn {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   bestScore: number;
   bestScoreRunToken: string | null;
+  discardBestScore: (score: number) => void;
+  savedScore: number;
+  markScoreSaved: (score: number) => void;
   sessionId: string;
   nickname: string;
   nicknameInput: string;
@@ -183,6 +188,11 @@ export function useRunnerGame(): UseRunnerGameReturn {
       initialBestScore > 0
         ? localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)
         : null,
+  );
+  // BE에 저장된 마지막 점수. 런 토큰은 발급 후 1시간만 유효해서, 이미 저장된 점수를 새로고침마다
+  // 다시 보내면 1시간 뒤엔 990-3으로 거절된다. 세션과 함께 자정에 지워진다
+  const [savedScore] = useState(
+    () => parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0,
   );
   const runSeqRef = useRef(0);
   const currentRunTokenRef = useRef<string | null>(null);
@@ -521,6 +531,24 @@ export function useRunnerGame(): UseRunnerGameReturn {
     }
   }
 
+  /**
+   * BE가 거절한 최고점(990-3·990-4)을 버린다. 같은 토큰은 다시 보내도 거절되므로,
+   * 남겨 두면 그보다 낮은 다음 판들이 신기록이 아니어서 제출되지 않는다.
+   * 응답을 기다리는 사이 더 높은 기록이 났으면 그 기록은 지우지 않는다.
+   */
+  function discardBestScore(score: number) {
+    if (bestScoreRef.current !== score) return;
+    bestScoreRef.current = 0;
+    localStorage.removeItem(BEST_SCORE_KEY);
+    localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
+    setBestScoreRunToken(null);
+    setBestScore(0);
+  }
+
+  function markScoreSaved(score: number) {
+    localStorage.setItem(SAVED_SCORE_KEY, String(score));
+  }
+
   function startEditingNickname() {
     setNicknameInput(nickname);
     setIsEditingNickname(true);
@@ -542,6 +570,9 @@ export function useRunnerGame(): UseRunnerGameReturn {
     canvasRef,
     bestScore,
     bestScoreRunToken,
+    discardBestScore,
+    savedScore,
+    markScoreSaved,
     sessionId,
     nickname,
     nicknameInput,

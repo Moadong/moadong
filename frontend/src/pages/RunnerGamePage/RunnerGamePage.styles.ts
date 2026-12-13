@@ -182,12 +182,16 @@ export const GameCanvas = styled.canvas`
   }
 `;
 
-export const NicknameCard = styled.div`
+export const NicknameCard = styled.div<{ $highlighted: boolean }>`
   width: 100%;
   margin-top: 12px;
   background: ${({ theme }) => theme.colors.base.white};
   border-radius: 12px;
   padding: 14px 20px;
+  border: 2px solid
+    ${({ theme, $highlighted }) =>
+      $highlighted ? theme.colors.secondary[5].main : 'transparent'};
+  scroll-margin: 16px;
 
   ${media.mobile} {
     padding: 12px 16px;
@@ -197,6 +201,13 @@ export const NicknameCard = styled.div`
 export const NicknameGuide = styled.p`
   font-size: 0.8rem;
   color: ${({ theme }) => theme.colors.gray[500]};
+  margin: 0 0 10px;
+`;
+
+export const NewBestGuide = styled.p`
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: ${({ theme }) => theme.colors.secondary[5].main};
   margin: 0 0 10px;
 `;
 

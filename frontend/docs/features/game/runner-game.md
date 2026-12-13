@@ -92,7 +92,7 @@ src/pages/RunnerGamePage/
 ## 고정 타임스텝과 런 토큰
 
 - 시뮬레이션은 주사율과 무관하게 60스텝/초 고정이다(`consumeFixedSteps`, `STEP_MS`). 렌더링만 rAF마다 한다. 점수는 `SCORE_INTERVAL`(10)스텝마다 1점, 즉 6점/초.
-- 점수 위조 방지: 게임 시작 시 `POST /api/runner/runs`로 서버 서명 `runToken`을 받고, 최고 점수 제출(`POST /api/runner/scores`) 때 `runToken`을 함께 보낸다. 토큰을 못 받은 판은 토큰 없이 보낸다. BE는 토큰이 무효이거나 오늘(KST) 0시 이전에 발급됐으면 `990-3`, 점수가 `floor(경과초 × 6 × 1.1) + 30`을 넘으면 `990-4`(둘 다 400)로 거절한다. 토큰이 없는 제출은 BE 1단계에서는 저장되고, 토큰을 필수로 바꾸는 2단계부터 `990-3`이다.
+- 점수 위조 방지: 게임 시작 시 `POST /api/runner/runs`로 서버 서명 `runToken`을 받고, 최고 점수 제출(`POST /api/runner/scores`) 때 `runToken`을 함께 보낸다. 토큰을 못 받은 판은 토큰 없이 보낸다. BE는 토큰이 무효이거나 발급 후 1시간이 지났으면 `990-3`, 점수가 `floor(경과초 × 6 × 1.1) + 30`을 넘으면 `990-4`(둘 다 400)로 거절한다. 토큰이 없는 제출은 BE 1단계에서는 저장되고, 토큰을 필수로 바꾸는 2단계부터 `990-3`이다. 거절(`990-3`·`990-4`)되면 토스트로 이유를 알리고 `Runner Score Rejected`(`error_code`)를 남긴다.
 - 자세한 동작은 `src/pages/RunnerGamePage/CLAUDE.md` 참고.
 
 ## 로컬스토리지 키
