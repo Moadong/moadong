@@ -18,7 +18,6 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -37,6 +36,7 @@ public class RunnerService {
     static final double RATE_SLACK = 1.1;
     static final int SCORE_SLACK = 30;
     // 토큰은 공짜로 다시 받을 수 있어 수명을 줄여도 위조 비용은 그대로다. 한 토큰을 오래 돌려 쓰는 범위만 좁힌다.
+    // 어제 쌓은 최고점을 다음 날 제출하는 것도 이 제한이 막는다. 자정을 걸친 판은 저장 시점 날짜(오늘) 랭킹에 들어간다.
     static final long MAX_RUN_TOKEN_AGE_MS = 60L * 60 * 1000;
     static final String SAVES_METRIC = "runner.score.saves";
 
@@ -78,24 +78,13 @@ public class RunnerService {
     private void validatePlausible(int score, String runToken) {
         long issuedAt = runTokenProvider.issuedAt(runToken)
                 .orElseThrow(() -> new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID));
-        long now = runTokenProvider.nowMillis();
-        // 점수는 저장 시점의 KST 날짜 랭킹에 들어가므로, 어제 발급된 토큰으로 오늘 랭킹에 올리지 못하게 한다.
-        // 자정을 걸친 정상 플레이도 거부되지만 그 몇 분은 감수한다.
-        if (issuedAt < startOfTodayKstMillis(now)) {
-            throw new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
-        }
-        long elapsedMs = Math.max(0, now - issuedAt);
+        long elapsedMs = Math.max(0, runTokenProvider.nowMillis() - issuedAt);
         if (elapsedMs > MAX_RUN_TOKEN_AGE_MS) {
             throw new RestApiException(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
         }
         if (score > maxPlausibleScore(elapsedMs)) {
             throw new RestApiException(ErrorCode.RUNNER_SCORE_NOT_PLAUSIBLE);
         }
-    }
-
-    private static long startOfTodayKstMillis(long nowMillis) {
-        return Instant.ofEpochMilli(nowMillis).atZone(KST).toLocalDate()
-                .atStartOfDay(KST).toInstant().toEpochMilli();
     }
 
     static long maxPlausibleScore(long elapsedMs) {

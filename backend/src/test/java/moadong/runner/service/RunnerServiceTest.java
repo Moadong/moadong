@@ -130,16 +130,13 @@ class RunnerServiceTest {
         }
 
         @Test
-        @DisplayName("KST 자정 전에 발급된 토큰은 자정이 지나면 거부한다(어제 점수가 오늘 랭킹에 들어가지 않게)")
-        void rejectsTokenIssuedBeforeKstMidnight() {
-            clock.advance(Duration.ofHours(14).plusMinutes(50)); // 2026-12-13 23:50 KST
-            String yesterday = service.startRun();
-            clock.advance(Duration.ofMinutes(10)); // 2026-12-14 00:00 KST
-            String today = service.startRun();
-            clock.advance(Duration.ofMinutes(5));
+        @DisplayName("KST 자정을 걸친 판(23:58 발급, 00:03 제출)은 1시간 안이면 저장한다")
+        void acceptsRunCrossingKstMidnight() {
+            clock.advance(Duration.ofHours(14).plusMinutes(58)); // 2026-12-13 23:58 KST
+            String token = service.startRun();
+            clock.advance(Duration.ofMinutes(5)); // 2026-12-14 00:03 KST
 
-            assertThat(rejected(100, yesterday).getErrorCode()).isEqualTo(ErrorCode.RUNNER_RUN_TOKEN_INVALID);
-            service.saveScore(request(100, today));
+            service.saveScore(request(100, token));
             verify(mongoTemplate).upsert(any(Query.class), any(Update.class), eq(RunnerScore.class));
         }
 
