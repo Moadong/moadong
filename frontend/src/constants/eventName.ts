@@ -151,7 +151,7 @@ export const USER_EVENT = {
   PROMOTION_IMAGE_MORE_CLICKED: 'Promotion Image More Clicked',
 
   // 모아동 런너
-  /** 런너 게임 시작 (idle·gameover 상태에서 첫 점프) */
+  /** 런너 게임 시작 (idle·gameover 상태에서 첫 점프, refresh_rate: rAF로 추정한 화면 주사율 Hz, 표본 부족 시 null) */
   RUNNER_GAME_STARTED: 'Runner Game Started',
   /** 런너 게임 오버 (장애물 충돌) */
   RUNNER_GAME_OVER: 'Runner Game Over',

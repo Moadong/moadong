@@ -65,7 +65,7 @@ src/pages/RunnerGamePage/
 | 위치 | 이벤트 | 속성 | 설명 |
 | --- | --- | --- | --- |
 | `RunnerGamePage.tsx` | `PAGE_VIEW.RUNNER_GAME_PAGE` (`runner_game`) | - | 페이지 진입·체류시간 (`useTrackPageView`) |
-| `useRunnerGame.ts` | `USER_EVENT.RUNNER_GAME_STARTED` | - | idle/gameover에서 첫 점프로 게임 시작 |
+| `useRunnerGame.ts` | `USER_EVENT.RUNNER_GAME_STARTED` | `refresh_rate` | idle/gameover에서 첫 점프로 게임 시작. `refresh_rate`는 최근 rAF 프레임 간격 중앙값으로 추정한 화면 주사율(Hz), 프레임이 10개 미만이면 `null`. 기기 사양이 아니라 rAF가 실제로 돈 빈도라 저전력 모드·웹뷰 스로틀링이면 낮게 찍히고, 반올림으로 59·61, 119·121이 섞이므로 60/90/120/144 구간으로 묶어 본다 |
 | `useRunnerGame.ts` | `USER_EVENT.RUNNER_GAME_OVER` | `score` | 장애물 충돌로 게임 종료 |
 | `RunnerGamePage.tsx` | `USER_EVENT.RUNNER_SCORE_SAVED` | `score`, `nickname` | 점수 저장 API 성공 |
 
