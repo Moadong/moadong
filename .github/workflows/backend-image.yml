@@ -99,9 +99,8 @@ jobs:
             ${{ secrets.docker_image }}:latest
             ${{ secrets.docker_image }}:${{ steps.prepare.outputs.image_tag }}
 
-      - name: Record push time and verify published platforms
+      - name: Record build and push time
         env:
-          IMAGE: ${{ secrets.docker_image }}
           DIGEST: ${{ steps.push.outputs.digest }}
           CACHE_HIT: ${{ steps.java.outputs.cache-hit }}
         run: |
@@ -113,4 +112,3 @@ jobs:
             echo "- Docker 빌드 및 푸시 $((push_end - DOCKER_START))초"
             echo "- Digest $DIGEST"
           } >> "$GITHUB_STEP_SUMMARY"
-          bash .github/scripts/backend-image-size.sh "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
