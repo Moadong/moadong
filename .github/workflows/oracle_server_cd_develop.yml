@@ -21,8 +21,6 @@ jobs:
   build:
     uses: ./.github/workflows/backend-image.yml
     secrets:
-      application_properties: ${{ secrets.APPLICATION_PROD_DEV }}
-      firebase_json: ${{ secrets.FIREBASE_PR_TEST }}
       docker_image: ${{ secrets.DOCKER_IMAGE_DEV }}
       docker_username: ${{ secrets.SERVER_DOCKER_USERNAME }}
       docker_password: ${{ secrets.SERVER_DOCKER_PASSWORD }}
