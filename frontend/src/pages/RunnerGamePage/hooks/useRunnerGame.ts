@@ -120,7 +120,8 @@ export function useRunnerGame(): UseRunnerGameReturn {
   const stateRef = useRef<GameState>(makeInitialState());
   const [nickname, setNickname] = useState<string>(() => getStoredNickname());
   const [sessionId] = useState(() => getOrCreateSessionId());
-  const initialBestScore = getInitialBestScore();
+  // 마운트 때 한 번만 읽는다. getInitialBestScore는 만료 기록을 정리하며 저장소를 고치므로 렌더마다 돌면 안 된다
+  const [initialBestScore] = useState(getInitialBestScore);
   const bestScoreRef = useRef<number>(initialBestScore);
   const [bestScore, setBestScore] = useState<number>(initialBestScore);
   const [bestScoreRunToken, setBestScoreRunToken] = useState<string | null>(

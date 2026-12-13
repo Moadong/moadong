@@ -144,7 +144,7 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 - 세션은 KST 자정(00:00:00)에 만료된다. 만료 시 닉네임·sessionId·bestScore·bestScoreRunToken·sessionExpiresAt 모두 초기화. 닉네임이 없어도 만료된다.
 - 만료 시각(`sessionExpiresAt`)은 닉네임을 설정할 때와 신기록을 저장할 때 다음 KST 자정으로 정한다. 만료 시각 없이 닉네임·최고점이 남아 있으면(예전 버전 데이터) 날짜를 알 수 없어 지운다.
 - 닉네임 없는 최고점도 자정에 지우는 이유: 랭킹이 하루 단위라 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수는 신기록이 아니라서 제출되지 않는다. 어제 기록은 토큰이 발급 후 1시간을 넘겨 어차피 990-3으로 거절된다. 자정 직전에 끝낸 판을 자정 직후에 다시 로드하면 BE가 받아 줄 수 있었던 기록도 지워지지만 드문 경우라 감수한다.
-- 런 토큰 마감(발급 후 1시간)이 지났고 BE에 저장되지 않은(`bestScore > runner_saved_score`) 최고점은 `getInitialBestScore()`가 읽기 전에 `expireUnsavedBestScore()`로 정리한다. 저장된 점수가 있으면 최고점을 그 점수로 되돌리고, 없으면 지운다. 토큰은 지운다. BE가 990-3으로 거절할 기록이라, 남겨 두면 다시 플레이해도 그보다 낮은 판은 제출되지 않는다. 이미 저장된 기록(`bestScore <= runner_saved_score`)은 다시 보내지 않으므로 그대로 두고, 토큰 없는 기록은 BE 1단계에서 받으므로 남긴다. 정리를 `getInitialBestScore` 안에서 해서 `useState` 선언 순서와 무관하다.
+- 런 토큰 마감(발급 후 1시간)이 지났고 BE에 저장되지 않은(`bestScore > runner_saved_score`) 최고점은 `getInitialBestScore()`가 읽기 전에 `expireUnsavedBestScore()`로 정리한다. 저장된 점수가 있으면 최고점을 그 점수로 되돌리고, 없으면 지운다. 토큰은 지운다. BE가 990-3으로 거절할 기록이라, 남겨 두면 다시 플레이해도 그보다 낮은 판은 제출되지 않는다. 이미 저장된 기록(`bestScore <= runner_saved_score`)은 다시 보내지 않으므로 그대로 두고, 토큰 없는 기록은 BE 1단계에서 받으므로 남긴다. 정리를 `getInitialBestScore` 안에서 해서 `useState` 선언 순서와 무관하다. 저장소를 고치는 함수라 `useRunnerGame`은 `useState(getInitialBestScore)`로 마운트 때 한 번만 부른다(렌더마다 부르면 탭을 연 채 마감이 지난 뒤 리렌더에서 저장소와 화면 state가 어긋난다).
 - **초기화 순서 중요**: `nickname` state → `sessionId` ref → `bestScore` ref 순으로 초기화해야 한다. `getStoredNickname()`이 만료된 세션을 `clearSession()`으로 지운 뒤 `getOrCreateSessionId()`가 새 UUID를 발급하기 때문이다.
 - 닉네임 없이도 그날의 bestScore는 localStorage에 누적된다. 닉네임을 설정하는 순간 현재 bestScore가 BE에 제출된다.
 - 페이지를 연 채 자정을 넘기면 만료는 다음 로드 때 일어난다. 그 사이 메모리의 어제 최고점보다 낮은 오늘 점수는 제출되지 않는다.
