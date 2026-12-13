@@ -1,6 +1,4 @@
 spring:
-  main:
-    allow-bean-definition-overriding: true
   data:
     mongodb:
       auto-index-creation: false
@@ -19,7 +17,8 @@ server:
     expiration-time: 10
 
 jwt:
-  secret-key: test-jwt-secret-key-at-least-32-bytes-long-for-hs256
+  # JwtProvider(jjwt)가 문자열 키를 Base64로 디코딩하므로 더미 테스트 키("test-jwt-secret-key-for-hs256-testing-only")를 Base64로 지정
+  secret-key: dGVzdC1qd3Qtc2VjcmV0LWtleS1mb3ItaHMyNTYtdGVzdGluZy1vbmx5
   access-token:
     expiration:
       min: 30
