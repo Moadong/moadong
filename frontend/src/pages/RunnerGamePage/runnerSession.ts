@@ -46,8 +46,26 @@ export function expireSession() {
   if (hasRecord) clearSession();
 }
 
+/**
+ * 런 토큰 마감(발급 후 1시간)이 지났고 BE에 저장되지 않은 최고점을 지운다. BE가 990-3으로 거절할 기록이라,
+ * 남겨 두면 그보다 낮은 다음 판이 신기록이 아니어서 제출되지 않는다.
+ * 이미 저장된 기록은 다시 보내지 않으므로 HI를 위해 남기고, 토큰 없는 기록은 BE 1단계에서 받으므로 남긴다.
+ */
+export function expireUnsavedBestScore() {
+  const expiresAt = getRunTokenExpiresAt(
+    localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY),
+  );
+  if (expiresAt === null || Date.now() < expiresAt) return;
+  const best = parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10) || 0;
+  const saved = parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0;
+  if (best <= saved) return;
+  localStorage.removeItem(BEST_SCORE_KEY);
+  localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
+}
+
 export function getStoredNickname(): string {
   expireSession();
+  expireUnsavedBestScore();
   return localStorage.getItem(NICKNAME_KEY) ?? '';
 }
 

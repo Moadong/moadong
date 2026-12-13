@@ -2,6 +2,7 @@ import {
   BEST_SCORE_KEY,
   BEST_SCORE_RUN_TOKEN_KEY,
   expireSession,
+  expireUnsavedBestScore,
   getRunTokenExpiresAt,
   markScoreSaved,
   NICKNAME_KEY,
@@ -102,6 +103,61 @@ describe('expireSession', () => {
     expireSession();
 
     expect(localStorage.getItem(SESSION_ID_KEY)).toBe('sid');
+  });
+});
+
+describe('expireUnsavedBestScore', () => {
+  const NOW = Date.UTC(2026, 11, 13, 5, 0);
+  const HOUR = 60 * 60 * 1000;
+
+  const seed = (issuedAgoMs: number, best: string, saved?: string) => {
+    localStorage.setItem(BEST_SCORE_KEY, best);
+    localStorage.setItem(BEST_SCORE_RUN_TOKEN_KEY, `${NOW - issuedAgoMs}.sig`);
+    if (saved) localStorage.setItem(SAVED_SCORE_KEY, saved);
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    jest.useFakeTimers();
+    jest.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('마감이 지났고 저장되지 않은 최고점과 토큰을 지운다', () => {
+    seed(2 * HOUR, '500');
+
+    expireUnsavedBestScore();
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBeNull();
+    expect(localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)).toBeNull();
+  });
+
+  it('마감이 지났어도 이미 저장된 최고점은 남긴다', () => {
+    seed(2 * HOUR, '500', '500');
+
+    expireUnsavedBestScore();
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe('500');
+  });
+
+  it('마감 전이면 남긴다', () => {
+    seed(30 * 60 * 1000, '500');
+
+    expireUnsavedBestScore();
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe('500');
+    expect(localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)).not.toBeNull();
+  });
+
+  it('토큰이 없는 최고점은 남긴다', () => {
+    localStorage.setItem(BEST_SCORE_KEY, '500');
+
+    expireUnsavedBestScore();
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe('500');
   });
 });
 
