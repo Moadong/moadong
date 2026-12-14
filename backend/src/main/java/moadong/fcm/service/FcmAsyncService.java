@@ -12,6 +12,7 @@ import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -110,7 +111,7 @@ public class FcmAsyncService {
                         return CompletableFuture.completedFuture(null);
                     }
 
-                    log.error("FCM topic sub failed for {}. errors={}", token, response.getErrors());
+                    log.error("FCM topic sub failed for {}. errors={}", mask(token), response.getErrors());
                     throw new RestApiException(ErrorCode.FCMTOKEN_SUBSCRIBE_ERROR);
                 }
             }
@@ -126,5 +127,12 @@ public class FcmAsyncService {
         }
 
         return CompletableFuture.completedFuture(null);
+    }
+
+    private String mask(String token) {
+        if (!StringUtils.hasText(token) || token.length() < 10) {
+            return "***";
+        }
+        return token.substring(0, 6) + "..." + token.substring(token.length() - 4);
     }
 }
