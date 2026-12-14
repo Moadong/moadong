@@ -101,8 +101,8 @@ public class StudentProfileImageService {
                     .key(key)
                     .build();
             HeadObjectResponse head = s3Client.headObject(headReq);
-            // 저장된 Content-Type이 그대로 응답 헤더가 된다. 서명 시점 검증 이전에 올라온 객체가
-            // 프로필에 붙는 것을 막는다(이미 공개된 객체 자체는 별도로 정리해야 한다).
+            // 저장된 Content-Type이 그대로 CDN 응답 헤더가 된다. 서명 시점 검증 이전에 올라온 객체가
+            // 프로필에 붙는 것을 막는다.
             if (head.contentType() == null || !ALLOWED_CONTENT_TYPE.matcher(head.contentType()).matches()) {
                 deleteQuietly(key);
                 throw new RestApiException(ErrorCode.UNSUPPORTED_FILE_TYPE);
