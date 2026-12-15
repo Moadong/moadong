@@ -76,6 +76,9 @@ dependencies {
 
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
+	implementation 'io.sentry:sentry-spring-boot-starter-jakarta:8.68.0'
+	implementation 'io.sentry:sentry-logback:8.68.0'
+
 	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.6.0'
 	implementation 'net.javacrumbs.shedlock:shedlock-provider-mongo:7.6.0'
 

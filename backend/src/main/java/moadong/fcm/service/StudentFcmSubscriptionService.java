@@ -64,7 +64,7 @@ public class StudentFcmSubscriptionService {
     }
 
     private String mask(String token) {
-        if (token == null || token.length() < 10) {
+        if (token == null || token.length() <= 10) {
             return "***";
         }
         return token.substring(0, 6) + "..." + token.substring(token.length() - 4);
