@@ -64,7 +64,7 @@ public class FcmTxService {
     }
 
     private String mask(String token) {
-        if (!StringUtils.hasText(token) || token.length() < 10) {
+        if (!StringUtils.hasText(token) || token.length() <= 10) {
             return "***";
         }
         return token.substring(0, 6) + "..." + token.substring(token.length() - 4);
