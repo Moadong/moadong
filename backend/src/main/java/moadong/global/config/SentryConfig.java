@@ -10,7 +10,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 
 /**
- * 환경마다 달라지는 값(DSN, environment, 샘플률)은 Infisical 환경변수로 넣고,
+ * 환경마다 달라지는 값(DSN, environment)은 Infisical 환경변수로 넣고,
  * 코드와 맞물려 함께 바뀌어야 하는 설정은 여기 둔다.
  * 스타터는 콜백 타입마다 빈을 하나만 받으므로, 전송 전 처리를 더할 때는 새 빈을 만들지 말고 여기 콜백에 합친다.
  */
