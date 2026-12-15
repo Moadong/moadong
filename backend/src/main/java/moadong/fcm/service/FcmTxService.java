@@ -13,6 +13,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Set;
 
@@ -33,7 +34,7 @@ public class FcmTxService {
     public void deleteUnregisteredFcmToken(String token) {
         fcmTokenRepository.findFcmTokenByToken(token).ifPresent(t -> {
             fcmTokenRepository.delete(t);
-            log.info("Deleted unregistered FCM token {}", token);
+            log.info("Deleted unregistered FCM token {}", mask(token));
         });
     }
 
@@ -49,7 +50,7 @@ public class FcmTxService {
     public void deleteUnregisteredStudentFcmToken(String token) {
         studentFcmTokenRepository.findByToken(token).ifPresent(t -> {
             studentFcmTokenRepository.delete(t);
-            log.info("Deleted unregistered student FCM token {}", token);
+            log.info("Deleted unregistered student FCM token {}", mask(token));
         });
     }
 
@@ -60,5 +61,12 @@ public class FcmTxService {
         studentFcmToken.updateClubIds(newClubIds.stream().toList());
 
         studentFcmTokenRepository.save(studentFcmToken);
+    }
+
+    private String mask(String token) {
+        if (!StringUtils.hasText(token) || token.length() <= 10) {
+            return "***";
+        }
+        return token.substring(0, 6) + "..." + token.substring(token.length() - 4);
     }
 }

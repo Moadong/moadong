@@ -6,6 +6,7 @@ import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import moadong.global.config.properties.AwsProperties;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -33,6 +35,7 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 public class StudentProfileImageService {
 
     private static final String KEY_PREFIX = "student-profiles/";
+    private static final Pattern ALLOWED_CONTENT_TYPE = Pattern.compile("^image/(jpeg|jpg|png|gif|bmp|webp)$");
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
@@ -97,7 +100,14 @@ public class StudentProfileImageService {
                     .bucket(awsProperties.s3().bucket())
                     .key(key)
                     .build();
-            long contentLength = s3Client.headObject(headReq).contentLength();
+            HeadObjectResponse head = s3Client.headObject(headReq);
+            // 저장된 Content-Type이 그대로 CDN 응답 헤더가 된다. 서명 시점 검증 이전에 올라온 객체가
+            // 프로필에 붙는 것을 막는다.
+            if (head.contentType() == null || !ALLOWED_CONTENT_TYPE.matcher(head.contentType()).matches()) {
+                deleteQuietly(key);
+                throw new RestApiException(ErrorCode.UNSUPPORTED_FILE_TYPE);
+            }
+            long contentLength = head.contentLength();
             if (contentLength > serverProperties.image().maxSize().toBytes()) {
                 deleteQuietly(key);
                 throw new RestApiException(ErrorCode.FILE_TOO_LARGE);

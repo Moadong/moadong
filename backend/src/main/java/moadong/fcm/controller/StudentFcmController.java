@@ -64,14 +64,14 @@ public class StudentFcmController {
     }
 
     private String maskAuthorization(String authorization) {
-        if (!StringUtils.hasText(authorization) || authorization.length() < 10) {
+        if (!StringUtils.hasText(authorization) || authorization.length() <= 10) {
             return "***";
         }
         return authorization.substring(0, 6) + "..." + authorization.substring(authorization.length() - 4);
     }
 
     private String maskToken(String token) {
-        if (!StringUtils.hasText(token) || token.length() < 10) {
+        if (!StringUtils.hasText(token) || token.length() <= 10) {
             return "***";
         }
         return token.substring(0, 6) + "..." + token.substring(token.length() - 4);
