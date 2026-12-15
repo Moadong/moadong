@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -125,7 +127,7 @@ class SentryConfigTest {
     }
 
     @Test
-    void 권한_거부_예외는_환경변수_없이도_무시한다() {
+    void 권한_거부와_로그인_실패_예외는_환경변수_없이도_무시한다() {
         Sentry.close();
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SentryAutoConfiguration.class))
@@ -137,6 +139,9 @@ class SentryConfigTest {
                     assertThat(ExceptionUtils.isIgnored(ignored,
                             new AuthorizationDeniedException("denied", new AuthorizationDecision(false)))).isTrue();
                     assertThat(ExceptionUtils.isIgnored(ignored, new AccessDeniedException("denied"))).isTrue();
+                    assertThat(ExceptionUtils.isIgnored(ignored, new BadCredentialsException("bad"))).isTrue();
+                    assertThat(ExceptionUtils.isIgnored(ignored,
+                            new InternalAuthenticationServiceException("db down"))).isFalse();
                     assertThat(ExceptionUtils.isIgnored(ignored, new IllegalStateException("boom"))).isFalse();
                 });
     }

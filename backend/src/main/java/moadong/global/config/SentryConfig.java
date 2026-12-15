@@ -7,6 +7,7 @@ import io.sentry.protocol.Request;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 
 /**
@@ -18,15 +19,18 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 public class SentryConfig {
 
     /**
-     * 권한은 @PreAuthorize로 거르는데 거부 예외는 GlobalExceptionHandler가 처리하지 않아서,
-     * 그대로 두면 토큰 만료·미인증 요청마다 에러 이벤트가 생긴다.
-     * SDK는 하위 클래스를 무시하지 않고 정확한 클래스만 비교하므로 둘 다 적는다.
+     * 권한 거부와 로그인 실패 예외는 GlobalExceptionHandler가 처리하지 않아서,
+     * 그대로 두면 토큰 만료·미인증 요청·비밀번호 오입력마다 에러 이벤트가 생긴다.
+     * SDK는 하위 클래스를 무시하지 않고 정확한 클래스만 비교하므로 하나씩 적는다.
+     * 없는 아이디는 InternalAuthenticationServiceException으로 감싸져 나오는데,
+     * 이 예외는 로그인 중 DB 장애도 감싸므로 여기 넣지 않는다.
      */
     @Bean
-    public Sentry.OptionsConfiguration<SentryOptions> ignoreAccessDeniedExceptions() {
+    public Sentry.OptionsConfiguration<SentryOptions> ignoreAuthFailureExceptions() {
         return options -> {
             options.addIgnoredExceptionForType(AuthorizationDeniedException.class);
             options.addIgnoredExceptionForType(AccessDeniedException.class);
+            options.addIgnoredExceptionForType(BadCredentialsException.class);
         };
     }
 
