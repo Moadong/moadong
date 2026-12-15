@@ -13,14 +13,19 @@ import io.sentry.protocol.SentryTransaction;
 import io.sentry.spring.boot.jakarta.SentryAutoConfiguration;
 import io.sentry.spring.jakarta.SentrySpringFilter;
 import io.sentry.spring.jakarta.tracing.SentryTracingFilter;
+import io.sentry.util.ExceptionUtils;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import moadong.util.annotations.UnitTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -116,6 +121,23 @@ class SentryConfigTest {
                             .isSameAs(context.getBean(SentryOptions.BeforeSendCallback.class));
                     assertThat(options.getBeforeSendTransaction())
                             .isSameAs(context.getBean(SentryOptions.BeforeSendTransactionCallback.class));
+                });
+    }
+
+    @Test
+    void 권한_거부_예외는_환경변수_없이도_무시한다() {
+        Sentry.close();
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(SentryAutoConfiguration.class))
+                .withUserConfiguration(SentryConfig.class)
+                .withPropertyValues("sentry.dsn=https://key@o0.ingest.sentry.io/0")
+                .run(context -> {
+                    Set<Class<? extends Throwable>> ignored =
+                            context.getBean(IScopes.class).getOptions().getIgnoredExceptionsForType();
+                    assertThat(ExceptionUtils.isIgnored(ignored,
+                            new AuthorizationDeniedException("denied", new AuthorizationDecision(false)))).isTrue();
+                    assertThat(ExceptionUtils.isIgnored(ignored, new AccessDeniedException("denied"))).isTrue();
+                    assertThat(ExceptionUtils.isIgnored(ignored, new IllegalStateException("boom"))).isFalse();
                 });
     }
 }
