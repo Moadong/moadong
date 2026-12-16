@@ -28,9 +28,10 @@ concurrency:
 
 jobs:
   ci:
-    # develop-fe → main 릴리스 PR의 head는 develop-fe push에서 이미 검사한 커밋이라 건너뛴다.
-    # 그 push 실행 결과는 같은 커밋의 체크로 릴리스 PR에도 보인다.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'develop-fe' }}
+    # develop-fe → main 릴리스 PR은 건너뛴다. frontend 코드는 develop-fe push에서 마지막으로 frontend/**를
+    # 바꾼 커밋 때 이미 검사됐다. 맨 끝 커밋이 frontend/**를 안 건드렸다면 그 SHA에는 push 실행이 없어 PR에는 skipped로만 보인다.
+    # head_ref는 브랜치 이름뿐이라, 포크의 develop-fe 브랜치에서 온 PR은 건너뛰지 않게 같은 레포인지도 본다.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'develop-fe' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-latest
     defaults:
       run:
