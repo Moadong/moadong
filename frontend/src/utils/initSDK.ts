@@ -10,7 +10,7 @@ import * as Sentry from '@sentry/react';
 import mixpanel from 'mixpanel-browser';
 import isInAppWebView from '@/utils/isInAppWebView';
 import registerMixpanelSuperProperties from '@/utils/registerMixpanelSuperProperties';
-import { getSentryEnvironment } from '@/utils/sentryRouting';
+import { getSentryEnvironment } from '@/utils/sentryEnvironment';
 
 const LOCALHOST_HOSTNAME = 'localhost';
 

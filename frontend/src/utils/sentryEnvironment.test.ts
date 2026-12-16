@@ -1,6 +1,6 @@
-import { getSentryEnvironment } from './sentryRouting';
+import { getSentryEnvironment } from './sentryEnvironment';
 
-describe('sentryRouting', () => {
+describe('sentryEnvironment', () => {
   it.each([
     ['www.moadong.com', 'production'],
     ['localhost', 'development'],
