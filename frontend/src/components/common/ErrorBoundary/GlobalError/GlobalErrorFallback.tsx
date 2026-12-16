@@ -1,3 +1,4 @@
+import { isChunkLoadError } from '@/utils/reloadOnStaleChunk';
 import * as Styled from './GlobalErrorFallback.styles';
 
 interface ErrorFallbackProps {
@@ -28,7 +29,13 @@ const GlobalErrorFallback = ({ error, resetError }: ErrorFallbackProps) => {
     window.location.href = '/';
   };
 
+  // 지연 청크 로드 실패는 같은 문서에서 다시 렌더해도 같은 에러가 나므로 현재 주소로 새로고침한다.
+  // OAuth 콜백처럼 주소에 이어 갈 정보가 있는 화면도 새로고침이면 그대로 다시 시작한다
   const handleReset = () => {
+    if (isChunkLoadError(error)) {
+      window.location.reload();
+      return;
+    }
     resetError();
   };
 
