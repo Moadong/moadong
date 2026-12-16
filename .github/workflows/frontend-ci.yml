@@ -19,8 +19,18 @@ on:
 permissions:
   contents: read
 
+# 같은 PR에 새 커밋이 오면 앞선 실행은 결과를 볼 일이 없으니 취소한다.
+# develop-fe push는 머지마다 결과가 남아야 한다. 같은 그룹에 두면 취소를 끄더라도 대기 중인 실행이
+# 다음 실행으로 교체되므로, 실행마다 다른 그룹(run_id)을 준다.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   ci:
+    # develop-fe → main 릴리스 PR의 head는 develop-fe push에서 이미 검사한 커밋이라 건너뛴다.
+    # 그 push 실행 결과는 같은 커밋의 체크로 릴리스 PR에도 보인다.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'develop-fe' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -67,9 +77,10 @@ jobs:
           node --test scripts/sync-codex-skills.test.mjs
           npm run codex:check
 
-      - name: Build
+      # vite 번들은 Vercel 프리뷰가 PR마다 만든다. Vercel 빌드는 tsc를 돌리지 않아
+      # 타입 에러가 있어도 성공하므로 CI에서는 타입체크만 한다.
+      - name: Typecheck
         env:
-          SKIP_DYNAMIC_SITEMAP: 'true'
           # tsbuildinfo 캐시가 없으면(예: main 대상 PR의 첫 실행) 전체 tsc가 돌아 기본 힙(약 2GB)을 넘는다.
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run build
+        run: npm run typecheck
