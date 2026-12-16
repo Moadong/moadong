@@ -10,7 +10,10 @@ jest.mock(
   '@/assets/images/runner/obstacle_card_F.webp',
   () => 'obstacle_card_F.webp',
 );
-jest.mock('@/assets/images/runner/obstacle_cat.webp', () => 'obstacle_cat.webp');
+jest.mock(
+  '@/assets/images/runner/obstacle_cat.webp',
+  () => 'obstacle_cat.webp',
+);
 
 const makeEntry = (rank: number): RunnerLeaderboardEntry => ({
   rank,
