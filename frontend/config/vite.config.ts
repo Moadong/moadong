@@ -59,6 +59,10 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       sourcemap: canUploadSentrySourcemaps ? 'hidden' : false,
+      // 런너 게임 페이지는 lazy가 아니라 메인 번들에 들어간다. 4KB 미만 이미지가 base64로 박히면
+      // /runner에 가지 않는 사용자도 내려받으므로 런너 이미지는 파일로 둔다
+      assetsInlineLimit: (filePath) =>
+        filePath.includes('/assets/images/runner/') ? false : undefined,
       rollupOptions: {
         output: {
           manualChunks(id) {
