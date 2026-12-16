@@ -16,6 +16,7 @@
 - `webviewBridge.ts` - 네이티브 앱과 통신
 - `initSDK.ts` - 외부 SDK 초기화
 - `sentryRouting.ts` - Sentry 라우트 연동에 넘기는 디코딩 location·원본 매칭 어댑터, 접속 도메인 기준 environment
+- `reloadOnStaleChunk.ts` - 배포 직후 옛 탭에서 지연 청크 로드가 실패하면(`vite:preloadError`) 한 번 새로고침해 새 버전을 받게 한다. `index.tsx`가 렌더 전에 건다. `preventDefault`는 부르지 않는다(부르면 `React.lazy`가 undefined를 받아 원인이 TypeError로 가려진다). 60초 안에 다시 실패하면 새로고침하지 않고 에러 화면으로 넘기며, 마지막 새로고침 시각은 sessionStorage(`STORAGE_KEYS.STALE_CHUNK_RELOADED_AT`)에 둔다. sessionStorage를 못 쓰면 가드를 걸 수 없어 새로고침하지 않는다
 - `shouldPersistQuery.ts` - React Query 캐시 중 localStorage에 저장할 쿼리 판정(`App.tsx`의 `shouldDehydrateQuery`). 성공 상태이고 키 첫 칸이 `PERSISTED_QUERY_ROOTS`에 있을 때만 저장한다. 상세(`clubDetail`)는 루트가 달라 저장되지 않으므로, 상세 키를 `clubs` 아래로 옮기면 여기에 예외를 넣어야 한다
 
 ## 외부 서비스 통합

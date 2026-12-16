@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { cleanupMainRedesignExperiment } from './utils/cleanupMainRedesignExperiment';
 import { initializeClarity, initializeMixpanel } from './utils/initSDK';
+import { registerStaleChunkReload } from './utils/reloadOnStaleChunk';
 
+// 지연 청크는 첫 렌더부터 받으므로 렌더 전에 건다.
+registerStaleChunkReload();
 initializeMixpanel();
 initializeClarity();
 cleanupMainRedesignExperiment();

@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -29,13 +30,21 @@ interface UseGetCardListProps {
   division: string;
 }
 
+export const clubQueries = {
+  detail: (clubParam: string) =>
+    queryOptions({
+      queryKey: queryKeys.club.detail(clubParam),
+      queryFn: () => getClubDetail(clubParam),
+      staleTime: 60 * 1000,
+    }),
+};
+
 export const useGetClubDetail = (
   clubParam: string,
   options?: { enabled?: boolean; staleTime?: number; gcTime?: number },
 ) => {
-  return useQuery<ClubDetail>({
-    queryKey: queryKeys.club.detail(clubParam),
-    queryFn: () => getClubDetail(clubParam as string),
+  return useQuery({
+    ...clubQueries.detail(clubParam),
     staleTime: options?.staleTime ?? 60 * 1000,
     gcTime: options?.gcTime,
     enabled: !!clubParam && (options?.enabled ?? true),

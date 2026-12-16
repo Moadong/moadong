@@ -1,44 +1,84 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, useRoutes } from 'react-router-dom';
 import * as Sentry from '@sentry/react';
 import { ContentErrorBoundary } from '@/components/common/ErrorBoundary';
+import Spinner from '@/components/common/Spinner/Spinner';
 import AppLayout from '@/layouts/AppLayout';
-import LoginTab from '@/pages/AdminPage/auth/LoginTab/LoginTab';
 import PrivateRoute from '@/pages/AdminPage/auth/PrivateRoute/PrivateRoute';
-import ApplicationFormPage from '@/pages/ApplicationFormPage/ApplicationFormPage';
-import GoogleCallbackPage from '@/pages/CallbackPage/GoogleCallbackPage';
-import StudentOAuthCallbackPage from '@/pages/CallbackPage/StudentOAuthCallbackPage';
-import ClubDetailPage from '@/pages/ClubDetailPage/ClubDetailPage';
-import LegacyClubDetailPage from '@/pages/ClubDetailPage/LegacyClubDetailPage';
-import ClubMapPage from '@/pages/ClubMapPage/ClubMapPage';
-import ClubUnionPage from '@/pages/ClubUnionPage/ClubUnionPage';
-import ErrorTestPage from '@/pages/ErrorTestPage/ErrorTestPage';
-import FeedbackCompletePage from '@/pages/FeedbackPage/FeedbackCompletePage';
-import FeedbackListPage from '@/pages/FeedbackPage/FeedbackListPage';
-import FeedbackTypeSelectPage from '@/pages/FeedbackPage/FeedbackTypeSelectPage';
-import FeedbackWritePage from '@/pages/FeedbackPage/FeedbackWritePage';
-import SentFeedbackDetailPage from '@/pages/FeedbackPage/SentFeedbackDetailPage';
-import GamePage from '@/pages/GamePage/GamePage';
-import IntroducePage from '@/pages/IntroducePage/IntroducePage';
-import TeamPage from '@/pages/IntroducePage/subpages/TeamPage/TeamPage';
-import UpdatesPage from '@/pages/IntroducePage/subpages/UpdatesPage/UpdatesPage';
-import LoginPage from '@/pages/LoginPage/LoginPage';
 import MainPage from '@/pages/MainPage/MainPage';
-import MenuPage from '@/pages/MenuPage/MenuPage';
-import PeaceIntroPage from '@/pages/PeacePage/PeaceIntroPage';
-import PeaceQuizPage from '@/pages/PeacePage/PeaceQuizPage';
-import PeaceResultPage from '@/pages/PeacePage/PeaceResultPage';
-import PrivacyPolicyPage from '@/pages/PrivacyPolicyPage/PrivacyPolicyPage';
-import ProfileSetupPage from '@/pages/ProfileSetupPage/ProfileSetupPage';
-import PromotionDetailPage from '@/pages/PromotionPage/PromotionDetailPage';
-import PromotionListPage from '@/pages/PromotionPage/PromotionListPage';
-import RecruitPage from '@/pages/RecruitPage/RecruitPage';
-import RecruitPositionPage from '@/pages/RecruitPage/RecruitPositionPage';
-import RunnerGamePage from '@/pages/RunnerGamePage/RunnerGamePage';
-import SubscriptionsPage from '@/pages/SubscriptionsPage/SubscriptionsPage';
+import PrefetchClubDetail from './PrefetchClubDetail';
 import webviewRoutes from './webviewRoutes';
 
 const AdminRoutes = lazy(() => import('@/pages/AdminPage/AdminRoutes'));
+const LoginTab = lazy(() => import('@/pages/AdminPage/auth/LoginTab/LoginTab'));
+const ApplicationFormPage = lazy(
+  () => import('@/pages/ApplicationFormPage/ApplicationFormPage'),
+);
+const GoogleCallbackPage = lazy(
+  () => import('@/pages/CallbackPage/GoogleCallbackPage'),
+);
+const StudentOAuthCallbackPage = lazy(
+  () => import('@/pages/CallbackPage/StudentOAuthCallbackPage'),
+);
+const ClubDetailPage = lazy(
+  () => import('@/pages/ClubDetailPage/ClubDetailPage'),
+);
+const LegacyClubDetailPage = lazy(
+  () => import('@/pages/ClubDetailPage/LegacyClubDetailPage'),
+);
+const ClubMapPage = lazy(() => import('@/pages/ClubMapPage/ClubMapPage'));
+const ClubUnionPage = lazy(() => import('@/pages/ClubUnionPage/ClubUnionPage'));
+const ErrorTestPage = lazy(() => import('@/pages/ErrorTestPage/ErrorTestPage'));
+const FeedbackCompletePage = lazy(
+  () => import('@/pages/FeedbackPage/FeedbackCompletePage'),
+);
+const FeedbackListPage = lazy(
+  () => import('@/pages/FeedbackPage/FeedbackListPage'),
+);
+const FeedbackTypeSelectPage = lazy(
+  () => import('@/pages/FeedbackPage/FeedbackTypeSelectPage'),
+);
+const FeedbackWritePage = lazy(
+  () => import('@/pages/FeedbackPage/FeedbackWritePage'),
+);
+const SentFeedbackDetailPage = lazy(
+  () => import('@/pages/FeedbackPage/SentFeedbackDetailPage'),
+);
+const GamePage = lazy(() => import('@/pages/GamePage/GamePage'));
+const IntroducePage = lazy(() => import('@/pages/IntroducePage/IntroducePage'));
+const TeamPage = lazy(
+  () => import('@/pages/IntroducePage/subpages/TeamPage/TeamPage'),
+);
+const UpdatesPage = lazy(
+  () => import('@/pages/IntroducePage/subpages/UpdatesPage/UpdatesPage'),
+);
+const LoginPage = lazy(() => import('@/pages/LoginPage/LoginPage'));
+const MenuPage = lazy(() => import('@/pages/MenuPage/MenuPage'));
+const PeaceIntroPage = lazy(() => import('@/pages/PeacePage/PeaceIntroPage'));
+const PeaceQuizPage = lazy(() => import('@/pages/PeacePage/PeaceQuizPage'));
+const PeaceResultPage = lazy(() => import('@/pages/PeacePage/PeaceResultPage'));
+const PrivacyPolicyPage = lazy(
+  () => import('@/pages/PrivacyPolicyPage/PrivacyPolicyPage'),
+);
+const ProfileSetupPage = lazy(
+  () => import('@/pages/ProfileSetupPage/ProfileSetupPage'),
+);
+const PromotionDetailPage = lazy(
+  () => import('@/pages/PromotionPage/PromotionDetailPage'),
+);
+const PromotionListPage = lazy(
+  () => import('@/pages/PromotionPage/PromotionListPage'),
+);
+const RecruitPage = lazy(() => import('@/pages/RecruitPage/RecruitPage'));
+const RecruitPositionPage = lazy(
+  () => import('@/pages/RecruitPage/RecruitPositionPage'),
+);
+const RunnerGamePage = lazy(
+  () => import('@/pages/RunnerGamePage/RunnerGamePage'),
+);
+const SubscriptionsPage = lazy(
+  () => import('@/pages/SubscriptionsPage/SubscriptionsPage'),
+);
 // 학생용 화면에서 react-markdown을 쓰는 곳은 이 페이지뿐이라, 정적 import하면 첫 로드에 마크다운 청크가 딸려 온다.
 const LetterDetailPage = lazy(
   () => import('@/pages/FeedbackPage/LetterDetailPage'),
@@ -47,8 +87,11 @@ const LetterDetailPage = lazy(
 // Sentry init 이후에 평가되어야 감싸진다 (src/instrument.ts 참고).
 const useSentryRoutes = Sentry.wrapUseRoutesV7(useRoutes);
 
-const AppRoutes = () =>
-  useSentryRoutes([
+// 페이지는 지연 로딩이라 직접 진입하면 청크가 올 때까지 렌더가 멈춘다.
+// 여기서 받지 않으면 GlobalBoundary의 전체 화면 스피너가 앱 전체를 덮었다가 내용으로 바뀌어
+// 레이아웃이 밀린다. 페이지는 원래 데이터가 오기 전 빈 화면이라 같은 모습으로 맞춘다.
+const AppRoutes = () => {
+  const routes = useSentryRoutes([
     /* 바텀 네비게이션이 있는 일반 웹 페이지 */
     {
       element: <AppLayout />,
@@ -158,7 +201,9 @@ const AppRoutes = () =>
       path: '/clubDetail/:clubId',
       element: (
         <ContentErrorBoundary>
-          <ClubDetailPage />
+          <PrefetchClubDetail>
+            <ClubDetailPage />
+          </PrefetchClubDetail>
         </ContentErrorBoundary>
       ),
     },
@@ -174,7 +219,9 @@ const AppRoutes = () =>
       path: '/clubDetail/@:clubName',
       element: (
         <ContentErrorBoundary>
-          <ClubDetailPage />
+          <PrefetchClubDetail>
+            <ClubDetailPage />
+          </PrefetchClubDetail>
         </ContentErrorBoundary>
       ),
     },
@@ -329,7 +376,9 @@ const AppRoutes = () =>
       element: (
         <ContentErrorBoundary>
           <PrivateRoute>
-            <AdminRoutes />
+            <Suspense fallback={<Spinner />}>
+              <AdminRoutes />
+            </Suspense>
           </PrivateRoute>
         </ContentErrorBoundary>
       ),
@@ -345,5 +394,8 @@ const AppRoutes = () =>
 
     { path: '*', element: <Navigate to='/' replace /> },
   ]);
+
+  return <Suspense fallback={null}>{routes}</Suspense>;
+};
 
 export default AppRoutes;
