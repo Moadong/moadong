@@ -79,7 +79,7 @@ drawH = round(obs.w × getObsDrawScale(cssStretchX) × naturalRatio)
 - 데스크탑(`cssStretchX ≥ 1.2`): `getObsDrawScale = cssStretchX` → 화면에서 원본 비율로 보임
 - 모바일(`cssStretchX < 1.2`): `getObsDrawScale = MOBILE_OBS_SCALE(1.4)` (고정 스케일)
 
-## 속도 감소 아이템 (`item_card_A.png`)
+## 속도 감소 아이템 (`item_card_A.webp`)
 
 - **출몰 조건**: 점수 ≥ `ITEM_SCORE_START`(800)이고 100점 단위 마일스톤마다 1개
 - **위치**: 화면 오른쪽 끝에서 등장, Y = `GROUND_Y - CHAR_H - 60` (지면 위 공중 — 점프해야 닿는 높이)

@@ -1,6 +1,6 @@
-import charRun0 from '@/assets/images/runner/char_run_0.png';
-import obstacleCard from '@/assets/images/runner/obstacle_card_F.png';
-import obstacleCat from '@/assets/images/runner/obstacle_cat.png';
+import charRun0 from '@/assets/images/runner/char_run_0.webp';
+import obstacleCard from '@/assets/images/runner/obstacle_card_F.webp';
+import obstacleCat from '@/assets/images/runner/obstacle_cat.webp';
 import { RunnerLeaderboardEntry } from '@/types/game';
 import { pad } from '../../runnerCanvas';
 import * as S from './RunnerChampions.styles';
