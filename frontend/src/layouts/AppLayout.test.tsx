@@ -48,6 +48,10 @@ describe('AppLayout', () => {
     );
 
     expect(screen.queryByText('최상위 대기')).toBeNull();
-    expect(screen.getByRole('navigation', { hidden: true })).toBeTruthy();
+    // 바텀네비는 기본 display: none이고 media.tablet에서만 보인다. jsdom은 미디어쿼리를
+    // 적용하지 않아 접근성 트리에서는 숨은 요소로 잡히고(이름도 빈 문자열이 된다),
+    // getByRole로는 이름으로 찾을 수 없다. 그래서 aria-label로 찾는다. 경계가 없으면
+    // nav가 DOM에 아예 없어(최상위 대기 화면만 뜬다) 이 단언이 실패한다.
+    expect(screen.getByLabelText('하단 네비게이션').tagName).toBe('NAV');
   });
 });
