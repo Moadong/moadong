@@ -80,7 +80,7 @@ const SCROLL_KEYS = new Set([
 ]);
 
 const assetGlob = import.meta.glob<string>(
-  '../../../assets/images/runner/*.png',
+  '../../../assets/images/runner/*.webp',
   { eager: true, query: '?url', import: 'default' },
 );
 
@@ -146,16 +146,16 @@ export function useRunnerGame(): UseRunnerGameReturn {
 
   const imagesRef = useRef({
     charRun: [
-      loadAsset('char_run_0.png'),
-      loadAsset('char_run_1.png'),
-      loadAsset('char_run_2.png'),
+      loadAsset('char_run_0.webp'),
+      loadAsset('char_run_1.webp'),
+      loadAsset('char_run_2.webp'),
     ],
-    charGameover: loadAsset('char_gameover.png'),
-    cat: loadAsset('obstacle_cat.png'),
-    card: loadAsset('obstacle_card_F.png'),
-    bg: loadAsset('bg.png'),
-    bgCloud: loadAsset('bg_cloud.png'),
-    itemCardA: loadAsset('item_card_A.png'),
+    charGameover: loadAsset('char_gameover.webp'),
+    cat: loadAsset('obstacle_cat.webp'),
+    card: loadAsset('obstacle_card_F.webp'),
+    bg: loadAsset('bg.webp'),
+    bgCloud: loadAsset('bg_cloud.webp'),
+    itemCardA: loadAsset('item_card_A.webp'),
   });
 
   function spawnObstacle(

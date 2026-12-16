@@ -28,6 +28,7 @@ API를 래핑하는 React Query 훅 (useClub, useApplication, useApplicants 등)
 - 옵션은 훅 파일에 `도메인Queries` 객체로 둔다(`useNotionCalendar.ts`). `constants/queryKeys.ts`는 import 없는 상수 파일이고 영속화 판정(`utils/shouldPersistQuery.ts`)도 가져다 쓰므로 `queryFn`을 거기 넣지 않는다
 - 옵션으로 바꾼 쿼리는 `useQuery`에 제네릭을 넘기지 않는다. 데이터 타입은 `queryFn`의 반환 타입에서 추론한다
 - `useQuery`로만 쓰고 `invalidateQueries`만 거는 쿼리는 바꾸지 않아도 된다. 무효화는 접두사 키로 맞추므로 데이터 타입과 관계없다
+- 동아리 상세는 `clubQueries.detail`을 `useGetClubDetail`과 `routes/PrefetchClubDetail`(지연 로딩 페이지 청크와 요청을 겹치려고 라우트에서 미리 요청)이 같이 쓴다. 키나 `queryFn`을 한쪽만 바꾸면 미리 받은 결과를 페이지가 못 이어받아 요청이 두 번 나간다
 - 기존 쿼리는 한꺼번에 옮기지 않고 그 파일을 고칠 때 옮긴다. 그래서 이 규칙과 다른 코드가 남아 있다. `useApplicants`의 낙관적 업데이트는 아직 `getQueryData<ApplicantsInfo>`처럼 손으로 적은 제네릭을 쓴다
 
 ## Google 캘린더 연동 상태 (`useGoogleCalendar`)

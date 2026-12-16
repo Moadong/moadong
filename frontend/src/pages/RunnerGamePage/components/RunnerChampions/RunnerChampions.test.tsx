@@ -5,12 +5,15 @@ import { theme } from '@/styles/theme';
 import type { RunnerLeaderboardEntry } from '@/types/game';
 import RunnerChampions from './RunnerChampions';
 
-jest.mock('@/assets/images/runner/char_run_0.png', () => 'char_run_0.png');
+jest.mock('@/assets/images/runner/char_run_0.webp', () => 'char_run_0.webp');
 jest.mock(
-  '@/assets/images/runner/obstacle_card_F.png',
-  () => 'obstacle_card_F.png',
+  '@/assets/images/runner/obstacle_card_F.webp',
+  () => 'obstacle_card_F.webp',
 );
-jest.mock('@/assets/images/runner/obstacle_cat.png', () => 'obstacle_cat.png');
+jest.mock(
+  '@/assets/images/runner/obstacle_cat.webp',
+  () => 'obstacle_cat.webp',
+);
 
 const makeEntry = (rank: number): RunnerLeaderboardEntry => ({
   rank,
