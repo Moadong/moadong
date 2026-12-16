@@ -15,7 +15,7 @@
 - `getDeviceLocale.ts` - 기기 언어 설정 조회 (앱 주입 `window.deviceLocale` → `navigator.language` 폴백)
 - `webviewBridge.ts` - 네이티브 앱과 통신
 - `initSDK.ts` - 외부 SDK 초기화
-- `sentryRouting.ts` - Sentry 라우트 연동에 넘기는 디코딩 location·원본 매칭 어댑터, 접속 도메인 기준 environment
+- `sentryRouting.ts` - 접속 도메인 기준 Sentry environment
 - `reloadOnStaleChunk.ts` - 배포 직후 옛 탭에서 지연 청크 로드가 실패하면(`vite:preloadError`) 한 번 새로고침해 새 버전을 받게 한다. `index.tsx`가 렌더 전에 건다. `preventDefault`는 부르지 않는다(부르면 `React.lazy`가 undefined를 받아 원인이 TypeError로 가려진다). 60초 안에 다시 실패하면 새로고침하지 않고 에러 화면으로 넘기며, 마지막 새로고침 시각은 sessionStorage(`STORAGE_KEYS.STALE_CHUNK_RELOADED_AT`)에 둔다. sessionStorage를 못 쓰면 가드를 걸 수 없어 새로고침하지 않는다
 - `shouldPersistQuery.ts` - React Query 캐시 중 localStorage에 저장할 쿼리 판정(`App.tsx`의 `shouldDehydrateQuery`). 성공 상태이고 키 첫 칸이 `PERSISTED_QUERY_ROOTS`에 있을 때만 저장한다. 상세(`clubDetail`)는 루트가 달라 저장되지 않으므로, 상세 키를 `clubs` 아래로 옮기면 여기에 예외를 넣어야 한다
 
@@ -28,7 +28,7 @@
 - **Naver Map**: 동아리방 위치 지도 (네이버 클라우드 플랫폼)
 
 Mixpanel·Sentry·Clarity는 `initSDK.ts`의 함수로 초기화한다(Mixpanel·Clarity는 `index.tsx`, Sentry는 `instrument.ts`가 호출).
-Sentry만 `src/instrument.ts`를 거쳐 `index.tsx`의 첫 import에서 init한다. `AppRoutes`의 `Sentry.wrapUseRoutesV7`는 init 전에 평가되면 경고 없이 원래 `useRoutes`를 돌려줘서 트랜잭션 이름이 라우트 패턴이 아닌 URL로 남기 때문이다. 연동에 넘기는 `useLocation`은 pathname을 디코딩한 버전이고, `matchRoutes`는 그 location의 원본으로 매칭하는 어댑터다(한글·`%XX`가 든 동아리명 URL 대응, 이유는 `sentryRouting.ts` 주석, 계약은 `sentryRouting.test.ts`). 모든 Sentry 이벤트에는 `webview` 태그가 붙는다. Sentry `environment`는 빌드 MODE가 아니라 접속 도메인으로 정한다(`www.moadong.com`=production, localhost=development, 그 외 Vercel 프리뷰 등=preview). 성능 트랜잭션은 전량 수집한다(`tracesSampleRate: 1.0`, 근거는 `initSDK.ts` 주석).
+Sentry만 `src/instrument.ts`를 거쳐 `index.tsx`의 첫 import에서 init한다. pageload 스팬과 웹 바이탈·에러 수집을 일찍 시작하기 위해서다(`AppRoutes`의 `Sentry.wrapUseRoutesV7`는 v11부터 렌더 시점에 클라이언트를 읽어 평가 순서와 무관하다). 연동에는 react-router의 `useLocation`·`matchRoutes`를 그대로 넘긴다(한글 동아리명 URL의 라우트 이름은 SDK 11.10.0부터 SDK가 처리). span 스트리밍 대신 트랜잭션 모델(`traceLifecycle: 'static'`)을 쓰고, IP 등 사용자 정보는 `dataCollection: { userInfo: false }`로 끈다(근거는 `initSDK.ts` 주석). 모든 Sentry 이벤트에는 `webview` 태그가 붙는다. Sentry `environment`는 빌드 MODE가 아니라 접속 도메인으로 정한다(`www.moadong.com`=production, localhost=development, 그 외 Vercel 프리뷰 등=preview). 성능 트랜잭션은 전량 수집한다(`tracesSampleRate: 1.0`, 근거는 `initSDK.ts` 주석).
 슈퍼 속성 등록은 테스트할 수 있게 `registerMixpanelSuperProperties.ts`로 분리돼 있다(`initSDK.ts`는 `import.meta.env` 때문에 Jest로 테스트하지 못함).
 Mixpanel Super Property는 `initializeMixpanel()`에서 `mixpanel.register()`로 1회 등록한다 (`$os_version`, `device_locale`, `is_webview`, `device_pixel_ratio`). `device_pixel_ratio`는 init 시점의 `window.devicePixelRatio` 한 번뿐이라 이후 확대·축소나 모니터 이동은 반영하지 않는다. `is_webview`는 웹·앱 웹뷰를 구분하는 유일한 값이다(메인 `page_name`을 나누지 않음).
 `device_locale`은 앱이 웹뷰 콘텐츠 로드 **전에** `window.deviceLocale`을 주입해야 정확하며, 주입이 없으면 `navigator.language`로 폴백한다. Naver Map은 `loadNaverMapScript.ts`로 동적 로드(SDK init 아님). 각각 환경 변수 필요 (→ [frontend/CLAUDE.md](../../CLAUDE.md) 환경 변수 참고).

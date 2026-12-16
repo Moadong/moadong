@@ -1,15 +1,16 @@
 import { useEffect } from 'react';
-import { createRoutesFromChildren, useNavigationType } from 'react-router-dom';
+import {
+  createRoutesFromChildren,
+  matchRoutes,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import Clarity from '@microsoft/clarity';
 import * as Sentry from '@sentry/react';
 import mixpanel from 'mixpanel-browser';
 import isInAppWebView from '@/utils/isInAppWebView';
 import registerMixpanelSuperProperties from '@/utils/registerMixpanelSuperProperties';
-import {
-  getSentryEnvironment,
-  matchRoutesByOriginal,
-  useDecodedLocation,
-} from '@/utils/sentryRouting';
+import { getSentryEnvironment } from '@/utils/sentryRouting';
 
 const LOCALHOST_HOSTNAME = 'localhost';
 
@@ -73,19 +74,22 @@ export function initializeSentry() {
 
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
-    sendDefaultPii: false,
+    // v11부터 sendDefaultPii는 무시되고 IP 수집이 기본으로 켜진다.
+    dataCollection: { userInfo: false },
     release: import.meta.env.VITE_SENTRY_RELEASE,
     // Developer 플랜 spans 5M/월 대비 1.0에서도 월 약 460K(2026-10 기준)라 전량 수집한다.
     tracesSampleRate: 1.0,
+    // 기존 트랜잭션 기준선(p75 LCP·FCP, webview 태그)과 비교하려고 span 스트리밍 대신 트랜잭션 모델을 유지한다.
+    traceLifecycle: 'static',
     environment: getSentryEnvironment(window.location.hostname),
     // 트랜잭션 이름을 실제 URL이 아니라 라우트 패턴(/clubDetail/:clubId)으로 묶는다.
     integrations: [
       Sentry.reactRouterV7BrowserTracingIntegration({
         useEffect,
-        useLocation: useDecodedLocation,
+        useLocation,
         useNavigationType,
         createRoutesFromChildren,
-        matchRoutes: matchRoutesByOriginal,
+        matchRoutes,
       }),
     ],
   });
