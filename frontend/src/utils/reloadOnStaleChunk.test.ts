@@ -1,8 +1,14 @@
 import { STORAGE_KEYS } from '@/constants/storageKeys';
-import { registerStaleChunkReload } from './reloadOnStaleChunk';
+import {
+  isChunkLoadError,
+  registerStaleChunkReload,
+} from './reloadOnStaleChunk';
 
-const firePreloadError = () => {
-  const event = new Event('vite:preloadError', { cancelable: true });
+const firePreloadError = (payload?: unknown) => {
+  const event = Object.assign(
+    new Event('vite:preloadError', { cancelable: true }),
+    { payload },
+  );
   window.dispatchEvent(event);
   return event;
 };
@@ -72,5 +78,25 @@ describe('registerStaleChunkReload', () => {
     firePreloadError();
 
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('60초 가드로 새로고침을 건너뛰어도 그 에러를 청크 로드 실패로 기록한다', () => {
+    sessionStorage.setItem(
+      STORAGE_KEYS.STALE_CHUNK_RELOADED_AT,
+      String(Date.now()),
+    );
+    const error = new Error('Failed to fetch dynamically imported module');
+
+    firePreloadError(error);
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(isChunkLoadError(error)).toBe(true);
+  });
+
+  it('preloadError로 오지 않은 에러는 청크 로드 실패가 아니다', () => {
+    firePreloadError(new Error('chunk'));
+
+    expect(isChunkLoadError(new Error('API 실패'))).toBe(false);
+    expect(isChunkLoadError(null)).toBe(false);
   });
 });
