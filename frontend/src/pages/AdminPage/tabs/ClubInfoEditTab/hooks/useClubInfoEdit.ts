@@ -36,6 +36,10 @@ export const categories = [
   { value: '공연', label: '공연', color: TAG_COLORS['공연'] },
 ];
 
+// 관리자가 편집하는 SNS. X는 상세 페이지에 노출되지 않아 입력란을 두지 않는다.
+// 이미 저장된 x 값은 socialLinks 상태에 남아 저장 시 그대로 전송된다.
+export const EDITABLE_SNS_PLATFORMS: SNSPlatform[] = ['instagram', 'youtube'];
+
 interface InitialValues {
   clubName: string;
   introduction: string;
