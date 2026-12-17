@@ -25,6 +25,10 @@ import useClubInfoEdit, {
   divisions,
 } from './hooks/useClubInfoEdit';
 
+// X는 상세 페이지에 노출되지 않아 입력란을 두지 않는다.
+// 이미 저장된 x 값은 socialLinks 상태에 남아 저장 시 그대로 전송된다.
+const EDITABLE_SNS_PLATFORMS: SNSPlatform[] = ['instagram', 'youtube'];
+
 const ClubInfoEditTab = () => {
   const { isMobile, isTablet } = useDevice();
   const trackEvent = useMixpanelTrack();
@@ -141,37 +145,33 @@ const ClubInfoEditTab = () => {
       </ContentSection>
 
       <ContentSection>
-        <ContentSection.Header title='동아리 SNS 연결' />
+        <ContentSection.Header title='인스타그램·유튜브 링크' />
 
         <ContentSection.Body>
-          {Object.entries(SNS_CONFIG).map(
-            ([rawKey, { label, placeholder }]) => {
-              const key = rawKey as SNSPlatform;
+          {EDITABLE_SNS_PLATFORMS.map((key) => {
+            const { label, placeholder } = SNS_CONFIG[key];
 
-              return (
-                <Styled.SNSRow key={key}>
-                  <Styled.SNSLabel>{label}</Styled.SNSLabel>
-                  <InputField
-                    placeholder={placeholder}
-                    value={socialLinks[key]}
-                    onChange={(e) =>
-                      handleSocialLinkChange(key, e.target.value)
-                    }
-                    onClear={() => {
-                      trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
-                        field: INPUT_FIELD.CLUB_SNS_LINK,
-                        sns_platform: label,
-                      });
-                      setSocialLinks((prev) => ({ ...prev, [key]: '' }));
-                      setSnsErrors((prev) => ({ ...prev, [key]: '' }));
-                    }}
-                    isError={snsErrors[key] !== ''}
-                    helperText={snsErrors[key]}
-                  />
-                </Styled.SNSRow>
-              );
-            },
-          )}
+            return (
+              <Styled.SNSRow key={key}>
+                <Styled.SNSLabel>{label}</Styled.SNSLabel>
+                <InputField
+                  placeholder={placeholder}
+                  value={socialLinks[key]}
+                  onChange={(e) => handleSocialLinkChange(key, e.target.value)}
+                  onClear={() => {
+                    trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
+                      field: INPUT_FIELD.CLUB_SNS_LINK,
+                      sns_platform: label,
+                    });
+                    setSocialLinks((prev) => ({ ...prev, [key]: '' }));
+                    setSnsErrors((prev) => ({ ...prev, [key]: '' }));
+                  }}
+                  isError={snsErrors[key] !== ''}
+                  helperText={snsErrors[key]}
+                />
+              </Styled.SNSRow>
+            );
+          })}
         </ContentSection.Body>
       </ContentSection>
     </Styled.Container>
