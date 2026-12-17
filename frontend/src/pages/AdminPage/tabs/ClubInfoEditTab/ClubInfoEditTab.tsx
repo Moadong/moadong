@@ -18,16 +18,12 @@ import { ContentSection } from '@/pages/AdminPage/components/ContentSection/Cont
 import ClubInfoEditTabMobile from '@/pages/AdminPage/tabs/ClubInfoEditTab/ClubInfoEditTabMobile';
 import MakeTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/MakeTags/MakeTags';
 import SelectTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/SelectTags/SelectTags';
-import { SNSPlatform } from '@/types/club';
 import * as Styled from './ClubInfoEditTab.styles';
 import useClubInfoEdit, {
   categories,
   divisions,
+  EDITABLE_SNS_PLATFORMS,
 } from './hooks/useClubInfoEdit';
-
-// X는 상세 페이지에 노출되지 않아 입력란을 두지 않는다.
-// 이미 저장된 x 값은 socialLinks 상태에 남아 저장 시 그대로 전송된다.
-const EDITABLE_SNS_PLATFORMS: SNSPlatform[] = ['instagram', 'youtube'];
 
 const ClubInfoEditTab = () => {
   const { isMobile, isTablet } = useDevice();
