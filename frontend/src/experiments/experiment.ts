@@ -44,14 +44,11 @@ export const assignVariant = <V extends string>(
 
 /**
  * 현재 사용자의 그룹. 배정은 저장하지 않고 Mixpanel distinct_id에서 매번 계산한다.
- *
- * - 앱 웹뷰: distinct_id가 앱이 설치 때 만든 session_id(`initSDK.ts`의 identify)라 웹 저장소가 비워져도
- *   그룹이 유지된다. 앱 재설치, 또는 웹 distinct_id를 앱의 `user:<sub>`로 맞추는 작업(앱
- *   docs/MIXPANEL_IDENTITY_DECISION.md B안)을 하면 다시 뽑힌다. B안은 진행 중인 실험이 없을 때 한다.
- * - 웹: Mixpanel이 브라우저 저장소에 둔 익명 id라, 저장소가 지워지면(Safari ITP 7일 등) 다시 뽑힌다.
+ * 그룹이 다시 뽑히는 경우는 `src/experiments/CLAUDE.md`의 "배정이 바뀌는 경우"를 본다.
  *
  * Mixpanel이 초기화되지 않아 distinct_id를 못 읽으면 null을 돌려 실험에서 뺀다.
  * 호출하는 쪽은 null이면 지금 UI(control과 같은 화면)를 보여 준다.
+ */
  */
 export const getVariant = <V extends string>(
   experiment: Experiment<V>,
