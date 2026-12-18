@@ -57,6 +57,17 @@ export default defineConfig(({ mode }) => {
           ]
         : []),
     ],
+    resolve: {
+      alias: [
+        // mixpanel-browser 기본 진입점은 세션 리플레이(rrweb)를 번들에 넣는다. 리플레이를 쓰지 않으므로
+        // SDK README가 안내하는 core 로더로 바꾼다(2.87.0 기준 analytics 청크 gzip 139KB → 46KB).
+        // 리플레이나 런타임 타기팅 플래그를 켜려면 이 별칭부터 다시 본다
+        {
+          find: /^mixpanel-browser$/,
+          replacement: 'mixpanel-browser/src/loaders/loader-module-core',
+        },
+      ],
+    },
     build: {
       sourcemap: canUploadSentrySourcemaps ? 'hidden' : false,
       rollupOptions: {
