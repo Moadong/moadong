@@ -22,6 +22,11 @@ export function initializeMixpanel() {
   mixpanel.init(import.meta.env.VITE_MIXPANEL_TOKEN, {
     ignore_dnt: true,
     debug: false,
+    // 플래그 지연 재측정용(experiments/flagDeliveryCheck.ts). 측정이 끝나면 함께 지운다.
+    // 재방문자는 IndexedDB에 저장된 variant(기본 24시간)를 fetch 전에 받는다
+    flags: {
+      persistence: { variantLookupPolicy: 'persistenceUntilNetworkSuccess' },
+    },
   });
 
   registerMixpanelSuperProperties();
