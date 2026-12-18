@@ -27,9 +27,11 @@ export type Platform = 'iOS' | 'Android' | 'Other';
 export const getAppStoreLink = (entry: AppStoreEntry): string => {
   const userAgent = navigator.userAgent.toLowerCase();
 
+  // iPhone은 웹뷰 대응을 위해 HTTPS 링크 사용
   if (/iphone/.test(userAgent)) {
     return APP_STORE_LINKS.iphone;
   }
+  // iPad, iPod, Mac은 itms-apps 딥링크 사용
   if (/ipad|ipod|macintosh/.test(userAgent)) {
     return APP_STORE_LINKS.apple;
   }
