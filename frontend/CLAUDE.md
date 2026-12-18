@@ -111,6 +111,7 @@ npm run codex:check      # 위 결과와 .codex/skills가 같은지 검사 (CI�
 - `src/styles/` ★ - 전역 스타일·테마·브레이크포인트
 - `src/constants/` ★ - 상수 관리 (queryKeys, storageKeys, status 등)
 - `src/utils/` ★ - 유틸리티 함수 + 외부 SDK 초기화
+- `src/experiments/` ★ - A/B 실험 배정·노출 이벤트·종료 실험 정리
 - `src/mocks/` - 정적 목 데이터 (`data/festivalMock.ts`)
 - `src/errors/` - 커스텀 에러 클래스
 - `src/types/` - 공용 타입 정의
@@ -174,6 +175,7 @@ npm run codex:check      # 위 결과와 .codex/skills가 같은지 검사 (CI�
 | UI·테마·브레이크포인트·날짜 | [`src/styles/CLAUDE.md`](src/styles/CLAUDE.md) |
 | 웹/웹뷰 통합 라우팅 | [`src/layouts/CLAUDE.md`](src/layouts/CLAUDE.md) |
 | 유틸리티·외부 SDK 초기화 | [`src/utils/CLAUDE.md`](src/utils/CLAUDE.md) |
+| A/B 실험 배정·노출 | [`src/experiments/CLAUDE.md`](src/experiments/CLAUDE.md) |
 | OG 태그 (`middleware.ts`) | [`docs/claude/og.md`](docs/claude/og.md) |
 | Figma 시안 ↔ Storybook 대조 | [`scripts/figma-story-diff/CLAUDE.md`](scripts/figma-story-diff/CLAUDE.md) |
 | 버튼 인벤토리·시안 대조·before/after | [`scripts/button-migration/CLAUDE.md`](scripts/button-migration/CLAUDE.md) |
