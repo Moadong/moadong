@@ -175,6 +175,13 @@ export const USER_EVENT = {
   QUIZ_SHARE_BUTTON_CLICKED: 'Quiz Share Button Clicked',
   /** 퀴즈 결과의 "부경대 학생이라면?" 영역 펼침 */
   QUIZ_STUDENT_SECTION_OPENED: 'Quiz Student Section Opened',
+
+  // A/B 실험
+  /**
+   * 실험 노출 (src/experiments/experiment.ts의 trackExposure). Mixpanel Experiments 리포트가 읽는 예약 이벤트라
+   * 이름·속성(`Experiment name`·`Variant name`)이 우리 명명 규칙 대신 Mixpanel 형식을 따른다
+   */
+  EXPERIMENT_STARTED: '$experiment_started',
 } as const;
 
 export const WEBVIEW_LINK_TARGET = {

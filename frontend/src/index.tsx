@@ -1,7 +1,7 @@
 import './instrument';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { cleanupMainRedesignExperiment } from './utils/cleanupMainRedesignExperiment';
+import { cleanupRetiredExperiments } from './experiments/cleanupRetiredExperiments';
 import { initializeClarity, initializeMixpanel } from './utils/initSDK';
 import { registerStaleChunkReload } from './utils/reloadOnStaleChunk';
 
@@ -9,7 +9,7 @@ import { registerStaleChunkReload } from './utils/reloadOnStaleChunk';
 registerStaleChunkReload();
 initializeMixpanel();
 initializeClarity();
-cleanupMainRedesignExperiment();
+cleanupRetiredExperiments();
 
 if (import.meta.env.DEV) {
   window.navermap_authFailure = function () {
