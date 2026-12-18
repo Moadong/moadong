@@ -1,8 +1,8 @@
 import './instrument';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { runFlagDeliveryCheck } from './experiments/flagDeliveryCheck';
 import { cleanupMainRedesignExperiment } from './utils/cleanupMainRedesignExperiment';
+import { runFlagDeliveryCheck } from './utils/flagDeliveryCheck';
 import { initializeClarity, initializeMixpanel } from './utils/initSDK';
 import { registerStaleChunkReload } from './utils/reloadOnStaleChunk';
 

@@ -98,6 +98,16 @@ describe('runFlagDeliveryCheck', () => {
     expect(properties.is_identified).toBe(false);
   });
 
+  it('Mixpanel이 초기화되지 않았으면 아무것도 보내지 않는다', async () => {
+    const { flags } = mockedMixpanel;
+    (mockedMixpanel as { flags?: unknown }).flags = undefined;
+
+    await runFlagDeliveryCheck();
+
+    expect(mockedMixpanel.track).not.toHaveBeenCalled();
+    mockedMixpanel.flags = flags;
+  });
+
   it('측정이 실패해도 던지지 않는다', async () => {
     mockedMixpanel.flags.get_variant.mockRejectedValue(new Error('blocked'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
