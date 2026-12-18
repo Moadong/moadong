@@ -1,10 +1,14 @@
 import API_BASE_URL from '@/constants/api';
-import { GOOGLE_CLIENT_ID, KAKAO_CLIENT_ID } from '@/constants/oauthClient';
+import {
+  APPLE_CLIENT_ID,
+  GOOGLE_CLIENT_ID,
+  KAKAO_CLIENT_ID,
+} from '@/constants/oauthClient';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
 
-export type OAuthProvider = 'kakao' | 'google';
+export type OAuthProvider = 'kakao' | 'google' | 'apple';
 
 interface OAuthCallbackResponse {
   accessToken: string;
@@ -28,6 +32,11 @@ const OAUTH_PROVIDERS: Record<OAuthProvider, OAuthProviderConfig> = {
     authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     clientId: GOOGLE_CLIENT_ID,
     extraParams: { scope: 'openid' },
+  },
+  apple: {
+    authUrl: 'https://appleid.apple.com/auth/authorize',
+    clientId: APPLE_CLIENT_ID,
+    extraParams: { response_mode: 'query' },
   },
 };
 

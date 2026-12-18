@@ -40,9 +40,10 @@ const LoginPage = () => {
                 provider='google'
                 onClick={() => handleSocialLogin('google')}
               />
-              {/* Apple 로그인 미구현 - 추후 활성화
-              <SocialLoginButton provider='apple' onClick={() => {}} />
-              */}
+              <SocialLoginButton
+                provider='apple'
+                onClick={() => handleSocialLogin('apple')}
+              />
             </Styled.ButtonList>
             <Styled.AdminLoginButton onClick={handleAdminLoginClick}>
               관리자 로그인
