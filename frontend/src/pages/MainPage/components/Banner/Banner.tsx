@@ -93,7 +93,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     }
 
     if (url === 'APP_STORE_LINK') {
-      const storeLink = getAppStoreLink();
+      const storeLink = getAppStoreLink('main_banner');
       trackEvent(USER_EVENT.APP_DOWNLOAD_BANNER_CLICKED, {
         banner_id: bannerId,
         banner_name: bannerName,

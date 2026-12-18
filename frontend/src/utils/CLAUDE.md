@@ -12,6 +12,7 @@
 - `validateSocialLink.ts` - SNS 링크 유효성 검사
 - `isInAppWebView.ts` - 인앱 WebView 감지 (UA의 `MoadongApp`)
 - `isIOS.ts` - UA로 iOS 기기 판별. 스토어 링크 분기 등에 사용
+- `appStoreLink.ts` - 기기별 스토어 링크. `getAppStoreLink(진입점)`은 Play 스토어 링크의 `referrer`에 `utm_source=moadong_web`·`utm_campaign=<진입점>`을 실어 Play Console에서 설치 경로를 나눠 보게 한다. 새 설치 진입점을 만들면 `AppStoreEntry`에 이름을 더한다. iOS 링크는 아직 진입점을 싣지 않는다(App Store Connect 캠페인 링크의 계정 토큰 `pt`가 필요)
 - `getDeviceLocale.ts` - 기기 언어 설정 조회 (앱 주입 `window.deviceLocale` → `navigator.language` 폴백)
 - `webviewBridge.ts` - 네이티브 앱과 통신
 - `initSDK.ts` - 외부 SDK 초기화
