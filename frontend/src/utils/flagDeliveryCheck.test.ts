@@ -102,10 +102,12 @@ describe('runFlagDeliveryCheck', () => {
     const { flags } = mockedMixpanel;
     (mockedMixpanel as { flags?: unknown }).flags = undefined;
 
-    await runFlagDeliveryCheck();
-
-    expect(mockedMixpanel.track).not.toHaveBeenCalled();
-    mockedMixpanel.flags = flags;
+    try {
+      await runFlagDeliveryCheck();
+      expect(mockedMixpanel.track).not.toHaveBeenCalled();
+    } finally {
+      mockedMixpanel.flags = flags;
+    }
   });
 
   it('측정이 실패해도 던지지 않는다', async () => {
