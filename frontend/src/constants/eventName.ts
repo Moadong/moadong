@@ -184,6 +184,12 @@ export const USER_EVENT = {
   EXPERIMENT_STARTED: '$experiment_started',
 } as const;
 
+/** 실험 인프라 검증용. Mixpanel 플래그 지연 재측정이 끝나면 제거한다 */
+export const DIAGNOSTIC_EVENT = {
+  /** 플래그 variant 수신 (utils/flagDeliveryCheck.ts). 2026-08 측정과 같은 이벤트명 */
+  FLAG_DELIVERY_CHECKED: 'Flag Delivery Checked',
+} as const;
+
 export const WEBVIEW_LINK_TARGET = {
   CLUB_FESTIVAL: 'CLUB_FESTIVAL',
 } as const;
