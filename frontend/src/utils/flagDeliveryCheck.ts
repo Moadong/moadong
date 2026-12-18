@@ -9,6 +9,8 @@ import isInAppWebView from '@/utils/isInAppWebView';
  * - `wait_ms`: 이 함수가 부른 뒤 기다린 시간(2026-08 측정의 `fetch_ms`와 같은 정의)
  * - `variant_source`: network(첫 방문·저장 만료) / persistence(저장된 값) / fallback(못 받음)
  * - 웹뷰 첫 방문은 identify로 distinct_id가 바뀌어 SDK가 저장값을 지우고 다시 받는다(2.87.0). `is_webview`로 나눠 본다
+ * - distinct_id가 바뀐 로드는 SDK가 이전 id의 저장값을 먼저 줄 수 있다(저장값 읽기가 identify의 삭제보다 먼저 끝날 때).
+ *   이때 `persistence`로 기록되므로, 같은 로드에 `$identify` 이벤트가 나간 사용자는 분석에서 뺀다
  *
  * variant를 받으면 SDK가 `get_variant` 안에서 `$experiment_started`도 페이지 로드마다 보낸다.
  * 거기 붙는 `Variant fetch latency (ms)`는 SDK가 잰 fetch 시간이라 `wait_ms`와 맞춰 볼 수 있다.
