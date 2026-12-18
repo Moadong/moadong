@@ -44,7 +44,7 @@ const useAppDownload = (location: AppDownloadLocation) => {
       platform: detectPlatform(),
     });
     if (action === 'qr') return;
-    const url = getAppStoreLink();
+    const url = getAppStoreLink('introduce');
     if (action === 'open') {
       window.open(url, '_blank', 'noopener,noreferrer');
     } else {

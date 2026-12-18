@@ -17,7 +17,7 @@ export const APP_DOWNLOAD_POPUP: PopupConfig = {
       popup_type: 'app_download',
       platform: detectPlatform(),
     });
-    window.open(getAppStoreLink(), '_blank', 'noopener');
+    window.open(getAppStoreLink('main_popup'), '_blank', 'noopener');
   },
 };
 

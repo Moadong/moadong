@@ -18,11 +18,11 @@ import { ContentSection } from '@/pages/AdminPage/components/ContentSection/Cont
 import ClubInfoEditTabMobile from '@/pages/AdminPage/tabs/ClubInfoEditTab/ClubInfoEditTabMobile';
 import MakeTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/MakeTags/MakeTags';
 import SelectTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/SelectTags/SelectTags';
-import { SNSPlatform } from '@/types/club';
 import * as Styled from './ClubInfoEditTab.styles';
 import useClubInfoEdit, {
   categories,
   divisions,
+  EDITABLE_SNS_PLATFORMS,
 } from './hooks/useClubInfoEdit';
 
 const ClubInfoEditTab = () => {
@@ -141,37 +141,33 @@ const ClubInfoEditTab = () => {
       </ContentSection>
 
       <ContentSection>
-        <ContentSection.Header title='동아리 SNS 연결' />
+        <ContentSection.Header title='인스타그램·유튜브 링크' />
 
         <ContentSection.Body>
-          {Object.entries(SNS_CONFIG).map(
-            ([rawKey, { label, placeholder }]) => {
-              const key = rawKey as SNSPlatform;
+          {EDITABLE_SNS_PLATFORMS.map((key) => {
+            const { label, placeholder } = SNS_CONFIG[key];
 
-              return (
-                <Styled.SNSRow key={key}>
-                  <Styled.SNSLabel>{label}</Styled.SNSLabel>
-                  <InputField
-                    placeholder={placeholder}
-                    value={socialLinks[key]}
-                    onChange={(e) =>
-                      handleSocialLinkChange(key, e.target.value)
-                    }
-                    onClear={() => {
-                      trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
-                        field: INPUT_FIELD.CLUB_SNS_LINK,
-                        sns_platform: label,
-                      });
-                      setSocialLinks((prev) => ({ ...prev, [key]: '' }));
-                      setSnsErrors((prev) => ({ ...prev, [key]: '' }));
-                    }}
-                    isError={snsErrors[key] !== ''}
-                    helperText={snsErrors[key]}
-                  />
-                </Styled.SNSRow>
-              );
-            },
-          )}
+            return (
+              <Styled.SNSRow key={key}>
+                <Styled.SNSLabel>{label}</Styled.SNSLabel>
+                <InputField
+                  placeholder={placeholder}
+                  value={socialLinks[key]}
+                  onChange={(e) => handleSocialLinkChange(key, e.target.value)}
+                  onClear={() => {
+                    trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
+                      field: INPUT_FIELD.CLUB_SNS_LINK,
+                      sns_platform: label,
+                    });
+                    setSocialLinks((prev) => ({ ...prev, [key]: '' }));
+                    setSnsErrors((prev) => ({ ...prev, [key]: '' }));
+                  }}
+                  isError={snsErrors[key] !== ''}
+                  helperText={snsErrors[key]}
+                />
+              </Styled.SNSRow>
+            );
+          })}
         </ContentSection.Body>
       </ContentSection>
     </Styled.Container>

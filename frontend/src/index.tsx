@@ -1,7 +1,8 @@
 import './instrument';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { cleanupMainRedesignExperiment } from './utils/cleanupMainRedesignExperiment';
+import { cleanupRetiredExperiments } from './experiments/cleanupRetiredExperiments';
+import { runFlagDeliveryCheck } from './utils/flagDeliveryCheck';
 import { initializeClarity, initializeMixpanel } from './utils/initSDK';
 import { registerStaleChunkReload } from './utils/reloadOnStaleChunk';
 
@@ -9,7 +10,9 @@ import { registerStaleChunkReload } from './utils/reloadOnStaleChunk';
 registerStaleChunkReload();
 initializeMixpanel();
 initializeClarity();
-cleanupMainRedesignExperiment();
+cleanupRetiredExperiments();
+// 렌더를 막지 않는다. initializeMixpanel()의 identify 이후에 불러야 웹뷰 distinct_id로 잰다
+void runFlagDeliveryCheck();
 
 if (import.meta.env.DEV) {
   window.navermap_authFailure = function () {
