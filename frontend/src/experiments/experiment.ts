@@ -49,7 +49,6 @@ export const assignVariant = <V extends string>(
  * Mixpanel이 초기화되지 않아 distinct_id를 못 읽으면 null을 돌려 실험에서 뺀다.
  * 호출하는 쪽은 null이면 지금 UI(control과 같은 화면)를 보여 준다.
  */
- */
 export const getVariant = <V extends string>(
   experiment: Experiment<V>,
 ): V | null => {
