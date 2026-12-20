@@ -13,7 +13,3 @@ dailyNote/
 
 # button-migration 기준 커밋 worktree (복사한 .env가 들어 있다)
 .context/
-
-discord-bot/node_modules/
-discord-bot/dist/
-discord-bot/package-lock.json
