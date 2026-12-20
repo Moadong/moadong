@@ -8,18 +8,21 @@ import moadong.runner.entity.RunnerScore;
 import moadong.runner.payload.request.RunnerNicknameUpdateRequest;
 import moadong.runner.payload.request.RunnerScoreSaveRequest;
 import moadong.runner.payload.response.RunnerLeaderboardEntry;
-import moadong.runner.repository.RunnerScoreRepository;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -40,7 +43,6 @@ public class RunnerService {
     static final long MAX_RUN_TOKEN_AGE_MS = 60L * 60 * 1000;
     static final String SAVES_METRIC = "runner.score.saves";
 
-    private final RunnerScoreRepository runnerScoreRepository;
     private final MongoTemplate mongoTemplate;
     private final RunnerRunTokenProvider runTokenProvider;
     private final MeterRegistry meterRegistry;
@@ -123,10 +125,30 @@ public class RunnerService {
         }
     }
 
-    public List<RunnerLeaderboardEntry> getLeaderboard(LocalDate date, int limit) {
-        List<RunnerScore> scores = runnerScoreRepository.findByDateOrderByScoreDesc(date, PageRequest.of(0, limit));
+    public List<RunnerLeaderboardEntry> getWeeklyLeaderboard(LocalDate weekStart, int limit) {
+        LocalDate weekEnd = weekStart.plusDays(6);
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("date").gte(weekStart).lte(weekEnd)),
+                Aggregation.group("nickname").max("score").as("score"),
+                Aggregation.sort(Sort.Direction.DESC, "score"),
+                Aggregation.limit(limit),
+                Aggregation.project("score").and("_id").as("nickname")
+        );
+        AggregationResults<NicknameScore> results =
+                mongoTemplate.aggregate(aggregation, RunnerScore.class, NicknameScore.class);
+        List<NicknameScore> scores = results.getMappedResults();
         return IntStream.range(0, scores.size())
-                .mapToObj(i -> new RunnerLeaderboardEntry(i + 1, scores.get(i).getNickname(), scores.get(i).getScore()))
+                .mapToObj(i -> new RunnerLeaderboardEntry(i + 1, scores.get(i).nickname(), scores.get(i).score()))
                 .toList();
+    }
+
+    public static LocalDate weekStartMonday(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
+    private record NicknameScore(String nickname, int score) {
+        NicknameScore {
+            if (nickname == null) nickname = "";
+        }
     }
 }

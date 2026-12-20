@@ -17,7 +17,6 @@ import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.runner.entity.RunnerScore;
 import moadong.runner.payload.request.RunnerScoreSaveRequest;
-import moadong.runner.repository.RunnerScoreRepository;
 import moadong.util.annotations.UnitTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,7 +43,7 @@ class RunnerServiceTest {
         tokenProvider = new RunnerRunTokenProvider(SECRET, clock);
         mongoTemplate = mock(MongoTemplate.class);
         meterRegistry = new SimpleMeterRegistry();
-        service = new RunnerService(mock(RunnerScoreRepository.class), mongoTemplate, tokenProvider, meterRegistry);
+        service = new RunnerService(mongoTemplate, tokenProvider, meterRegistry);
     }
 
     private RunnerScoreSaveRequest request(int score, String runToken) {
