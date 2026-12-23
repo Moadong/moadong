@@ -29,6 +29,7 @@ export const buildDefaultRedirectUri = () =>
 /** OAuth state용 난수 문자열을 생성한다. */
 export const createState = () => {
   if (globalThis.crypto?.randomUUID) {
+    // eslint-disable-next-line no-restricted-syntax -- 없으면 아래 폴백을 쓴다
     return globalThis.crypto.randomUUID();
   }
   const bytes = new Uint8Array(16);

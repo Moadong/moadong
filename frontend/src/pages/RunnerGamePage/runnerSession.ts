@@ -1,3 +1,5 @@
+import { createUuid } from '@/utils/createUuid';
+
 export const BEST_SCORE_KEY = 'bestScore';
 export const BEST_SCORE_RUN_TOKEN_KEY = 'bestScoreRunToken';
 export const SAVED_SCORE_KEY = 'runner_saved_score';
@@ -121,7 +123,7 @@ export function getRunTokenExpiresAt(runToken: string | null): number | null {
 export function getOrCreateSessionId(): string {
   const stored = localStorage.getItem(SESSION_ID_KEY);
   if (stored) return stored;
-  const id = crypto.randomUUID();
+  const id = createUuid();
   localStorage.setItem(SESSION_ID_KEY, id);
   return id;
 }

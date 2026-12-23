@@ -71,6 +71,24 @@ describe('getStudentOAuthUrl', () => {
       state,
     );
   });
+
+  it('crypto.randomUUID가 없는 구형 웹뷰에서도 state를 만든다', () => {
+    Object.defineProperty(globalThis.crypto, 'randomUUID', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+
+    const url = new URL(getStudentOAuthUrl('kakao'));
+    const state = url.searchParams.get('state');
+
+    expect(state).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(sessionStorage.getItem(STORAGE_KEYS.STUDENT_OAUTH_STATE)).toBe(
+      state,
+    );
+  });
 });
 
 describe('exchangeStudentOAuthCode', () => {
