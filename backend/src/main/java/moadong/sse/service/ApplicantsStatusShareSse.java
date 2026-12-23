@@ -142,12 +142,9 @@ public class ApplicantsStatusShareSse implements MessageListener {
                                 .name("applicant-status-changed")
                                 .data(event));
                     } catch (Exception e) {
+                        // send에서 난 IOException은 컨테이너가 onError로 정리하므로 completeWithError를 부르지 않는다
                         log.warn("SSE 이벤트 발송 실패: {}", e.getMessage());
                         clubEmitters.remove(key);
-                        try {
-                            emitter.completeWithError(e);
-                        } catch (Exception ignore) {
-                        }
                     }
                 });
     }
@@ -160,7 +157,8 @@ public class ApplicantsStatusShareSse implements MessageListener {
                     try {
                         emitter.send(SseEmitter.event().name("ping").data(""));
                     } catch (Exception e) {
-                        emitter.completeWithError(e);
+                        // send에서 난 IOException은 컨테이너가 onError로 정리하므로 completeWithError를 부르지 않는다
+                        log.debug("SSE 하트비트 전송 실패: {}", e.getMessage());
                     }
                 });
     }
