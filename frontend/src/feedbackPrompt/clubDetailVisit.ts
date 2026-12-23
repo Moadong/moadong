@@ -1,4 +1,4 @@
-import { createUuid } from '@/utils/feedbackPromptIdentity';
+import { createUuid } from '@/utils/createUuid';
 
 export interface ClubDetailVisit {
   id: string;

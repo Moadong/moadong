@@ -7,6 +7,7 @@ import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import { useUpdateClubDetail } from '@/hooks/Queries/useClub';
 import { TAG_COLORS } from '@/styles/clubTags';
 import { ClubDetail, SNSPlatform } from '@/types/club';
+import { createUuid } from '@/utils/createUuid';
 import { validateSocialLink } from '@/utils/validateSocialLink';
 
 const DIVISION_LABELS: Record<string, string> = {
@@ -168,7 +169,7 @@ const useClubInfoEdit = () => {
       onSuccess: () => {
         alert('동아리 정보가 성공적으로 수정되었습니다.');
         void requestFeedbackPrompt({
-          eventId: crypto.randomUUID(),
+          eventId: createUuid(),
           triggerType: 'ADMIN_CLUB_INFO_UPDATED',
           clubId: clubDetail.id,
           sourcePath: window.location.pathname,

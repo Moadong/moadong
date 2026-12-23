@@ -71,6 +71,18 @@ describe('getStudentOAuthUrl', () => {
       state,
     );
   });
+
+  it('crypto.randomUUID가 없는 구형 웹뷰에서도 state를 만든다', () => {
+    Object.defineProperty(globalThis.crypto, 'randomUUID', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+
+    const url = new URL(getStudentOAuthUrl('kakao'));
+
+    expect(url.searchParams.get('state')).toBeTruthy();
+  });
 });
 
 describe('exchangeStudentOAuthCode', () => {

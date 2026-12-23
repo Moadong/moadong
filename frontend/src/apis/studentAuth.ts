@@ -1,6 +1,7 @@
 import API_BASE_URL from '@/constants/api';
 import { GOOGLE_CLIENT_ID, KAKAO_CLIENT_ID } from '@/constants/oauthClient';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { createUuid } from '@/utils/createUuid';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
 
@@ -32,7 +33,7 @@ const OAUTH_PROVIDERS: Record<OAuthProvider, OAuthProviderConfig> = {
 };
 
 export const getStudentOAuthUrl = (provider: OAuthProvider): string => {
-  const state = crypto.randomUUID();
+  const state = createUuid();
   sessionStorage.setItem(STORAGE_KEYS.STUDENT_OAUTH_STATE, state);
 
   const { authUrl, clientId, extraParams = {} } = OAUTH_PROVIDERS[provider];
