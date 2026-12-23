@@ -46,7 +46,8 @@ const config = [
       'no-restricted-syntax': [
         'error',
         {
-          selector: "CallExpression[callee.property.name='randomUUID']",
+          selector:
+            "CallExpression:matches([callee.property.name='randomUUID'], [callee.property.value='randomUUID'])",
           message:
             '구형 Android 웹뷰에는 crypto.randomUUID가 없습니다. @/utils/createUuid의 createUuid를 쓰세요.',
         },
