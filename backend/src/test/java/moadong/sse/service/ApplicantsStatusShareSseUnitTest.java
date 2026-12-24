@@ -59,8 +59,8 @@ class ApplicantsStatusShareSseUnitTest {
         brokenEmitter = mock(SseEmitter.class);
         healthyEmitter = mock(SseEmitter.class);
 
-        // 클라이언트가 끊긴 연결: send가 IOException을 던진다
-        doThrow(new IOException("Broken pipe")).when(brokenEmitter).send(any(SseEmitter.SseEventBuilder.class));
+        // 클라이언트가 끊긴 연결: send가 IOException을 던진다. 직렬화 실패 테스트에서 덮어쓰므로 lenient로 둔다.
+        lenient().doThrow(new IOException("Broken pipe")).when(brokenEmitter).send(any(SseEmitter.SseEventBuilder.class));
         // Tomcat은 onError 처리 뒤 애플리케이션 스레드가 AsyncContext를 건드리면 IllegalStateException을 던진다.
         // 수정 후에는 호출되지 않아야 하므로 lenient로 둔다.
         lenient().doThrow(new IllegalStateException("AsyncContext already completed"))
@@ -88,6 +88,29 @@ class ApplicantsStatusShareSseUnitTest {
     @Test
     @DisplayName("상태 변경 이벤트 전송 중 한 연결이 끊겨 있으면 맵에서만 빼고 completeWithError를 부르지 않는다")
     void broadcast_removesBrokenEmitterWithoutCompletingIt() throws IOException {
+        applicantsStatusShareSse.onMessage(statusChangedMessage(), null);
+
+        verify(healthyEmitter).send(any(SseEmitter.SseEventBuilder.class));
+        verify(brokenEmitter, never()).completeWithError(any());
+        assertThat(clubEmitters).containsOnlyKeys(FORM_ID + "_healthy");
+    }
+
+    @Test
+    @DisplayName("상태 변경 이벤트 전송이 IOException이 아닌 예외로 실패하면 맵에서 빼고 completeWithError로 직접 닫는다")
+    void broadcast_completesEmitterWhenSendFailsWithoutIOException() throws IOException {
+        // 메시지 컨버터 직렬화 실패는 ResponseBodyEmitter가 IllegalStateException으로 감싸 던진다
+        IllegalStateException sendFailure = new IllegalStateException("Failed to send");
+        doThrow(sendFailure).when(brokenEmitter).send(any(SseEmitter.SseEventBuilder.class));
+
+        assertThatCode(() -> applicantsStatusShareSse.onMessage(statusChangedMessage(), null))
+                .doesNotThrowAnyException();
+
+        verify(brokenEmitter).completeWithError(sendFailure);
+        verify(healthyEmitter).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(clubEmitters).containsOnlyKeys(FORM_ID + "_healthy");
+    }
+
+    private Message statusChangedMessage() throws IOException {
         Message message = mock(Message.class);
         byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
         when(message.getChannel())
@@ -95,11 +118,6 @@ class ApplicantsStatusShareSseUnitTest {
         when(message.getBody()).thenReturn(body);
         when(objectMapper.readValue(body, ApplicantStatusEvent.class))
                 .thenReturn(new ApplicantStatusEvent("applicant-id", ApplicantStatus.SUBMITTED, "", LocalDateTime.now(), CLUB_ID, FORM_ID));
-
-        applicantsStatusShareSse.onMessage(message, null);
-
-        verify(healthyEmitter).send(any(SseEmitter.SseEventBuilder.class));
-        verify(brokenEmitter, never()).completeWithError(any());
-        assertThat(clubEmitters).containsOnlyKeys(FORM_ID + "_healthy");
+        return message;
     }
 }
