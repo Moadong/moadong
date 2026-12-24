@@ -98,7 +98,7 @@ export const useFeedItems = (clubId: string, originalFeeds: string[]) => {
     );
 
     uploadFeed(
-      { clubId, files: [targetFile] },
+      { clubId, files: [targetFile], isRetry: true },
       {
         onSuccess: ({ urlByFile }) => {
           const finalUrl = urlByFile.get(targetFile);

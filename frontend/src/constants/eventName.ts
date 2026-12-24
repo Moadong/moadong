@@ -243,6 +243,10 @@ export const ADMIN_EVENT = {
   // 활동 사진 수정
   /** 활동 사진 업로드 버튼 클릭 */
   CLUB_PHOTO_UPLOAD_BUTTON_CLICKED: 'Club Photo Upload Button Clicked',
+  /** 활동 사진 업로드 시작 (image_count, total_bytes, is_retry: 실패한 사진 재전송 여부) */
+  CLUB_PHOTO_UPLOAD_STARTED: 'Club Photo Upload Started',
+  /** 활동 사진 업로드 종료, 실패 포함 (시작 속성 + duration_seconds: 소수 첫째 자리까지, failed_count) */
+  CLUB_PHOTO_UPLOAD_FINISHED: 'Club Photo Upload Finished',
   /** 활동 사진 삭제 버튼 클릭 */
   CLUB_PHOTO_DELETE_BUTTON_CLICKED: 'Club Photo Delete Button Clicked',
 
