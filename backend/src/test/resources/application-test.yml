@@ -77,14 +77,3 @@ notion:
   client-secret: test-notion-client-secret
   redirect-uri: http://localhost:8080/api/calendar/notion/callback
   version: "2022-06-28"
-
-mixpanel:
-  enabled: false
-  server: data.mixpanel.com
-  project-id: test-mixpanel-project-id
-  service-account:
-    username: test-mixpanel-user
-    secret: test-mixpanel-secret
-  backfill:
-    request-limit: 100000
-    max-range-days: 31

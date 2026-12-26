@@ -2,12 +2,14 @@ package moadong.analytics.service;
 
 import com.mongodb.client.result.UpdateResult;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import moadong.analytics.payload.request.ClubDetailDurationRecordRequest;
 import moadong.analytics.support.AnalyticsTime;
 import moadong.club.entity.Club;
 import moadong.club.repository.ClubRepository;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -22,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ClubDetailDurationService {
@@ -81,11 +84,18 @@ public class ClubDetailDurationService {
     }
 
     private void validateRateLimit(String clubId, String clientIp) {
-        Long requestCount = stringRedisTemplate.execute(
-                RATE_LIMIT_SCRIPT,
-                List.of(rateLimitKey(clubId, clientIp)),
-                String.valueOf(RATE_LIMIT_WINDOW_SECONDS)
-        );
+        Long requestCount;
+        try {
+            requestCount = stringRedisTemplate.execute(
+                    RATE_LIMIT_SCRIPT,
+                    List.of(rateLimitKey(clubId, clientIp)),
+                    String.valueOf(RATE_LIMIT_WINDOW_SECONDS)
+            );
+        } catch (DataAccessException e) {
+            // 요청 제한은 보조 방어라, Redis 연결이 끊겨 셀 수 없을 때는 기록을 버리지 않고 통과시킨다.
+            log.warn("체류 시간 요청 제한 확인 실패, 제한 없이 기록. clubId={}", clubId, e);
+            return;
+        }
         if (requestCount != null && requestCount > RATE_LIMIT_MAX_REQUESTS) {
             throw new RestApiException(ErrorCode.STATISTICS_EVENT_RATE_LIMITED);
         }
