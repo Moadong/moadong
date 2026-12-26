@@ -17,6 +17,7 @@ import { useUpdateClubDescription } from '@/hooks/Queries/useClub';
 import useDevice from '@/hooks/useDevice';
 import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';
 import { ClubDetail } from '@/types/club';
+import { createUuid } from '@/utils/createUuid';
 import { recruitmentDateParser } from '@/utils/recruitmentDateParser';
 import DateTimeRangePicker from './components/DateTimeRangePicker/DateTimeRangePicker';
 import * as Styled from './RecruitEditTab.styles';
@@ -163,7 +164,7 @@ const RecruitEditTab = () => {
           recruitmentTarget,
         });
         void requestFeedbackPrompt({
-          eventId: crypto.randomUUID(),
+          eventId: createUuid(),
           triggerType: 'ADMIN_RECRUITMENT_INFO_SAVED',
           clubId: clubDetail.id,
           sourcePath: window.location.pathname,
