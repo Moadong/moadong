@@ -134,6 +134,23 @@ public class RunnerService {
         return getWeeklyLeaderboard(weekStartMonday(LocalDate.now(KST)).minusWeeks(1), limit);
     }
 
+    @Deprecated
+    public List<RunnerLeaderboardEntry> getDailyLeaderboard(LocalDate date, int limit) {
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("date").is(date)),
+                Aggregation.group("nickname").max("score").as("score"),
+                Aggregation.sort(Sort.Direction.DESC, "score"),
+                Aggregation.limit(limit),
+                Aggregation.project("score").and("_id").as("nickname")
+        );
+        AggregationResults<NicknameScore> results =
+                mongoTemplate.aggregate(aggregation, RunnerScore.class, NicknameScore.class);
+        List<NicknameScore> scores = results.getMappedResults();
+        return IntStream.range(0, scores.size())
+                .mapToObj(i -> new RunnerLeaderboardEntry(i + 1, scores.get(i).nickname(), scores.get(i).score()))
+                .toList();
+    }
+
     List<RunnerLeaderboardEntry> getWeeklyLeaderboard(LocalDate weekStart, int limit) {
         LocalDate weekEnd = weekStart.plusDays(6);
         Aggregation aggregation = Aggregation.newAggregation(
