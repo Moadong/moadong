@@ -1,5 +1,6 @@
 import { ColorItem, ColorPalette, Meta } from '@storybook/addon-docs/blocks';
 import { colors } from './theme/colors';
+import { semanticColors } from './theme/semanticColors';
 import { typography } from './theme/typography';
 
 <Meta title='Design System/Tokens' />
@@ -9,7 +10,31 @@ import { typography } from './theme/typography';
 `src/styles/theme/`의 값을 그대로 읽어 그린다. 토큰을 고치면 이 페이지도 따라 바뀐다.
 스타일에 색이나 글자 크기를 직접 쓰지 말고 아래 토큰을 쓴다(`src/components/CLAUDE.md`의 스타일 하드룰).
 
-## 색상
+## 역할별 색상
+
+[모아동 Figma 색상 가이드](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc?node-id=5-12)의 Light 모드를 따른다.
+예를 들어 오류 문구에는 `theme.semanticColors.fg.critical`, 오류 테두리에는 `theme.semanticColors.stroke.critical`을 쓴다.
+두 역할이 현재 같은 빨강을 가리켜도 각각의 용도에 맞춰 선택한다.
+
+<ColorPalette>
+  {Object.entries(semanticColors).map(([group, roles]) => (
+    <ColorItem
+      key={group}
+      title={group}
+      subtitle={`theme.semanticColors.${group}`}
+      colors={roles}
+    />
+  ))}
+</ColorPalette>
+
+- **기본 화면** — `bg.default` 위에 본문은 `fg.neutral`, 보조 동작은 `fg.neutralSecondary`, 입력 예시는 `fg.placeholder`를 쓴다.
+- **도움말** — `fg.neutralSubtle`은 기본 배경과 `bg.neutralSubtle` 위에서 사용한다. `fg.onDark`는 `bg.neutralSolid` 위에만 쓴다.
+- **입력 경계** — 기본 테두리는 `stroke.neutral`을 쓴다. `stroke.neutralSubtle`은 보조 구분선 전용이다.
+- **오류와 포커스** — 오류 테두리를 유지하고 흰 배경에 2px 간격을 두고 `stroke.focus` 링을 표시한다.
+
+일반 문구는 배경과 4.5:1 이상, 입력 경계와 포커스 링은 3:1 이상의 대비를 유지한다.
+
+## 원색 팔레트
 
 코드에서는 `colors.<그룹>.<키>`로 쓴다. 예: `colors.primary[900]`, `colors.secondary[1].main`.
 
