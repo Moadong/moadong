@@ -6,8 +6,8 @@ import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import {
   getRunnerScoreRejectionCode,
   usePostRunnerScore,
+  useRunnerLastWeekChampions,
   useRunnerLeaderboard,
-  useRunnerYesterdayChampions,
   type RunnerScoreRejectionCode,
 } from '@/hooks/Queries/useRunnerLeaderboard';
 import RunnerChampions from './components/RunnerChampions/RunnerChampions';
@@ -67,7 +67,7 @@ const RunnerGamePage = () => {
     isLoading: isLoadingLeaderboard,
     isError: leaderboardError,
   } = useRunnerLeaderboard();
-  const { data: yesterdayChampions = [] } = useRunnerYesterdayChampions();
+  const { data: lastWeekChampions = [] } = useRunnerLastWeekChampions();
   // 저장 기록은 훅 옵션으로 남긴다. 호출별 onSuccess는 응답 전에 페이지를 떠나면 불리지 않아,
   // 저장된 점수를 다음 방문 때 다시 보내고 1시간 지난 토큰이 990-3으로 거절된다
   const { mutate: submitScoreMutate } = usePostRunnerScore({
@@ -228,8 +228,8 @@ const RunnerGamePage = () => {
         )}
 
         <S.RankingRow>
-          {yesterdayChampions.length > 0 && (
-            <RunnerChampions entries={yesterdayChampions} />
+          {lastWeekChampions.length > 0 && (
+            <RunnerChampions entries={lastWeekChampions} />
           )}
 
           <RunnerLeaderboard

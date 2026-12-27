@@ -56,6 +56,6 @@ describe('RunnerChampions', () => {
 
   it('섹션 제목을 보여준다', () => {
     renderChampions([makeEntry(1)]);
-    expect(screen.getByText("Yesterday's Champions")).toBeInTheDocument();
+    expect(screen.getByText("Last Week's Champions")).toBeInTheDocument();
   });
 });

@@ -25,7 +25,7 @@ const RunnerChampions = ({ entries }: RunnerChampionsProps) => {
   return (
     <S.Section>
       <S.SectionTitleRow>
-        <S.SectionTitle>Yesterday's Champions</S.SectionTitle>
+        <S.SectionTitle>Last Week's Champions</S.SectionTitle>
       </S.SectionTitleRow>
       <S.Podium>
         {PODIUM_ORDER.filter((entryIdx) => top3[entryIdx] !== undefined).map(

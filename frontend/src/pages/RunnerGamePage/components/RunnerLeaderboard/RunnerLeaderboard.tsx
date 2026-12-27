@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RunnerLeaderboardEntry } from '@/types/game';
-import { getTimeUntilMidnightKST, pad } from '../../runnerCanvas';
+import { getTimeUntilNextMondayKST, pad } from '../../runnerCanvas';
 import * as S from './RunnerLeaderboard.styles';
 
 const MEDAL_EMOJIS = ['🥇', '🥈', '🥉'] as const;
@@ -18,17 +18,20 @@ const RunnerLeaderboard = ({
   hasError,
   currentNickname,
 }: RunnerLeaderboardProps) => {
-  const [countdown, setCountdown] = useState(getTimeUntilMidnightKST);
+  const [countdown, setCountdown] = useState(getTimeUntilNextMondayKST);
 
   useEffect(() => {
-    const id = setInterval(() => setCountdown(getTimeUntilMidnightKST()), 1000);
+    const id = setInterval(
+      () => setCountdown(getTimeUntilNextMondayKST()),
+      1000,
+    );
     return () => clearInterval(id);
   }, []);
 
   return (
     <S.Section>
       <S.SectionTitleRow>
-        <S.SectionTitle>Today's Ranking</S.SectionTitle>
+        <S.SectionTitle>This Week's Ranking</S.SectionTitle>
         <S.ResetBadge>리셋까지 {countdown}</S.ResetBadge>
       </S.SectionTitleRow>
       <S.Card>

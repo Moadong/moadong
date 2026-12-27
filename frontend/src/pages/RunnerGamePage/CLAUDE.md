@@ -14,8 +14,8 @@ RunnerGamePage/
 ├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
 ├── runnerSession.ts             # 로컬스토리지 세션 키·KST 자정 만료 (runnerSession.test.ts)
 ├── components/
-│   ├── RunnerLeaderboard/       # 오늘의 랭킹 목록 (카운트다운 포함)
-│   └── RunnerChampions/         # 어제의 챔피언 포디엄
+│   ├── RunnerLeaderboard/       # 이번 주 랭킹 목록 (주간 리셋 카운트다운 포함)
+│   └── RunnerChampions/         # 지난 주 챔피언 포디엄
 └── hooks/
     └── useRunnerGame.ts         # 게임 루프, 점프/저장 핸들러, 로컬스토리지 상태
 ```
