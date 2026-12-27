@@ -14,8 +14,8 @@
 
 - 1~3주차는 [첫 통합 PR #2632](https://github.com/Moadong/moadong/pull/2632)로 develop-fe에 병합했다. 4주차 버튼 시각 개선은 feature/design-system의 b037ab733까지 반영했다. 두 번째 develop-fe 통합 PR은 아직 열지 않았다. 운영 배포는 확인하지 않았다.
 - 5주차 공용 Button 이전 대상은 0곳이다. 6주차에는 [원본 Figma](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong)와 실제 구현을 비교했다. [팀 개선 시안](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color)은 원본과 자동 동기화되지 않는다.
-- 6주차는 `feat/spacing-radius`에서 기존 값 토큰화(`26164d541`)와 승인된 세 가지 변경(`a944b5b58`)을 분리했다. 통합 브랜치 병합 전이다.
-- 7주차는 `feat/motion`에서 버튼 누름 A안(`ef64bcc58`)을 적용하고 검증했다. 6주차까지 포함된 로컬 브랜치이며 아직 통합하지 않았다.
+- 6주차는 `feat/spacing-radius`에서 기존 값 토큰화(`26164d541`)와 승인된 세 가지 변경(`a944b5b58`)을 분리했다. 통합 브랜치에 #2639로 병합했다.
+- 7주차는 `feat/motion`에서 버튼 누름 A안(`ef64bcc58`)을 적용하고 검증했다. 가장자리 클릭과 키보드 피드백을 보완했다(`d955e4d81`). 6주차 통합 결과를 반영했으며 7주차 변경은 아직 로컬에 있다.
 - **다음 결정**은 8주차 재사용 검증에 참여할 동료와 과제, 사용할 자료의 범위다. 아래는 제안이며 참여 요청·시범 구현·측정은 시작하지 않았다.
 
 ### 통합 브랜치에 반영한 작업
@@ -28,6 +28,7 @@
 | 3주차 · 소개 정보 수정 | [#2630](https://github.com/Moadong/moadong/issues/2630) · [#2631](https://github.com/Moadong/moadong/pull/2631) | `8b0fdd8a7` | [CustomTextArea](../frontend/src/components/common/CustomTextArea/) |
 | 1~3주차 · develop-fe 통합 | [#2632](https://github.com/Moadong/moadong/pull/2632) | `6769f85b9` | 비밀번호·소개 정보 수정 |
 | 4주차 · 관리자 버튼 A안 | [#2635](https://github.com/Moadong/moadong/issues/2635) · [#2636](https://github.com/Moadong/moadong/pull/2636) | `b037ab733` | [버튼 상태](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=58-103) · [적용 화면](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=64-2) |
+| 6주차 · 간격과 모서리 | [#2638](https://github.com/Moadong/moadong/issues/2638) · [#2639](https://github.com/Moadong/moadong/pull/2639) | `4849f85cd` | [반응형 경계값 테스트](../frontend/scripts/layout-boundaries.test.mjs) |
 
 **로컬 참고 자료**　기존 작업 환경의 `docs/` 기준 `../../../outputs/`에 색상 비교(`semantic-color-preview.html`), 변수 값(`semantic-B.json`), 입력란 상태(`inputfield-states.html`), 변경 전 보고서(`password-audit.html`), 변경 후 화면(`admin-password-preview.html`)이 있다. 이 파일들은 저장소에 포함하지 않았다.
 
@@ -62,13 +63,13 @@
 | 3 | `feat/admin-password` | 병합 완료 | PC·모바일 비밀번호 수정 화면과 저장 동작 |
 | 4 | `feat/text-area` | 병합 완료 | 여러 줄 입력 비교와 검증, Field 추출 여부 결정 |
 | 5 | `feat/button` | 통합 브랜치 병합 완료 | 관리자 버튼 시각 개선 · 공용 이전 0곳 |
-| 6 | `feat/spacing-radius` | 로컬 커밋 완료 | 기존 값 토큰화 및 세 가지 조정 |
+| 6 | `feat/spacing-radius` | 통합 브랜치 병합 완료 | 기존 값 토큰화 및 세 가지 조정 |
 | 7 | `feat/motion` | 로컬 커밋 완료 | A안 적용과 취소·키보드·모션 감소 검증 |
 
 - 작업별 이슈와 PR 양쪽에 `🥕 Design System` 라벨을 붙이고 PR 첫 줄에 `Close #이슈번호`를 쓴다. 시안과 전후 화면 또는 토큰 표, 검증 결과와 미확인 범위를 첨부한다. 자동 검사 상태와 실제 리뷰 댓글을 모두 확인한 뒤 병합한다.
 
 - 통합 브랜치에 주기적으로 최신 `develop-fe`를 병합한다. 각 묶음을 올리기 전에 통합 상태에서 타입 검사, 관련 테스트, Storybook 빌드와 시각 검증을 다시 수행한다. 통합 브랜치 대상 PR에서 Chromatic이 실행되지 않으면 로컬 Storybook 확인 결과를 기록한다.
-- 첫 통합은 #2632로 완료했다. 다음 통합 전 최신 develop-fe를 반영하고 #2636의 시각 개선을 검증한다. 6번이 아직 통합되지 않아 7번은 6번의 `db3244cd5`에서 분기했다. 6번을 먼저 통합한 뒤 7번의 PR에 6번 변경이 다시 포함되지 않는지 확인한다. 병합과 운영 배포는 별도로 기록한다.
+- 첫 통합은 #2632로 완료했다. 다음 통합 전 최신 develop-fe를 반영하고 #2636의 시각 개선을 검증한다. 7번은 6번의 `db3244cd5`에서 분기한 뒤 통합 브랜치의 `4849f85cd`를 반영했다. 병합과 운영 배포는 별도로 기록한다.
 
 ## 2. 변경 전 기준과 작업 범위
 
@@ -164,7 +165,7 @@ npm test -- --runInBand --coverage=false --runTestsByPath src/styles/theme/seman
 
 - [x] 관리자 7곳을 비교했다. 기본·모집 정보 저장, 비밀번호 변경, 활동사진·지원서 관리 저장은 이미 공용 Button을 쓴다. 나머지 일정 저장은 원본과 규격이 다르고 학기 추가는 화면 전용 원본을 확인하지 못했다. 아래 표에 차이를 기록했다.
 - [x] **적격 0곳, 실제 이전 0곳.** 계획의 후보 없음 조건에 따라 이전을 종료했다. 항목 추가와 AI 초안은 각각 37px 채움형과 40px 윤곽형으로 상태도 다르다. 별도 제품 도메인에서 같은 규격과 동작을 요구할 때 재검토한다.
-- 공용 Button 신규 테스트와 포커스·비활성 스토리 보강, 이전 전후 렌더·동작 검증은 수행하지 않았다. 향후 이전 시 기본 type·명시적 submit·disabled 차단, 긴 문구·포커스·비활성을 확인하고 `npm run test:scripts`와 `npm test -- --runInBand --coverage=false Button.test`를 실행한다.
+- 5주차에는 공용 Button 신규 테스트와 포커스·비활성 스토리 보강, 이전 전후 렌더·동작 검증은 수행하지 않았다. 7주차에 `frontend/src/components/common/Button/Button.test.tsx`를 추가했다. 향후 이전 시 이 파일에 테스트를 보강해 기본 type·명시적 submit·disabled 클릭 차단을 검증한다. `frontend/`에서 `npm run test:scripts`와 `npm test -- --runInBand --coverage=false --runTestsByPath src/components/common/Button/Button.test.tsx`를 실행하고 Storybook에서 긴 문구·포커스·비활성 상태를 확인한다.
 
 ### 5주차 · 기존 저장소 유지 결정
 
@@ -216,10 +217,10 @@ npm test -- --runInBand --coverage=false --runTestsByPath src/styles/theme/seman
 
 ### 7주차 · 누름 피드백
 
-**선택 근거**　기존 `animated` 버튼은 호버 시 400ms 동안 105%까지 커졌다가 돌아왔다. Chrome에서 진입 165ms 뒤 누르니 호버 효과가 우선해 약 104%로 커졌고, 애니메이션이 끝나야 95%로 줄었다. 모션 감소 설정에서도 확대됐다. 누르는 순간을 구분하기 위해 A안을 선택했다. 색상만 바뀌는 B안의 피드백은 모션 감소 환경에 적용했다.
+**선택 근거**　기존 `animated` 버튼은 호버 시 400ms 동안 105%까지 커졌다가 돌아왔다. Chrome에서 진입 165ms 뒤 누르니 호버 효과가 우선해 약 104%로 커졌고, 애니메이션이 끝나야 95%로 줄었다. 모션 감소 설정에서도 확대됐다. 누르는 순간을 구분하기 위해 A안을 선택했다. 색상만 바뀌는 B안의 피드백은 키보드와 모션 감소 환경에 적용했다.
 
 - [x] [공용 Button](../frontend/src/components/common/Button/Button.tsx)의 기존 `animated` 사용처 8곳(관리자 6곳, 학생 지원서·프로필 설정)에 적용했다. 기본 버튼은 기존 200ms 색상 전환을 유지한다.
-- [x] A안은 호버 시 색상만 바꾸고 누르면 90ms에 98%로 축소한다. 놓으면 [테마](../frontend/src/styles/theme/transitions.ts)의 `fast`와 `easeOut`으로 150ms에 복귀한다. 터치 중 `:active`가 적용되지 않는 경우에도 표시를 갱신하고 실행은 네이티브 클릭에 맡겼다.
+- [x] A안은 호버 시 색상만 바꾸고 누르면 클릭 영역을 유지하면서 안쪽만 90ms에 98%로 축소한다. 놓으면 [테마](../frontend/src/styles/theme/transitions.ts)의 `fast`와 `easeOut`으로 150ms에 복귀한다. 터치 중 `:active`가 적용되지 않는 경우에도 표시를 갱신하고 실행은 네이티브 클릭에 맡겼다.
 - [x] [저장 버튼 누름 비교 스토리](../frontend/src/components/common/Button/Button.stories.tsx)와 [사용 문서](../frontend/docs/features/components/Button.md)에 선택 근거를 남겼다. 스토리의 이전 버튼도 모션 감소 설정에서는 움직이지 않는다.
 
 | Chrome에서 공용 버튼을 분리해 확인한 조건 | 적용 후 결과 |
@@ -229,7 +230,11 @@ npm test -- --runInBand --coverage=false --runTestsByPath src/styles/theme/seman
 | 키보드·비활성화 | Enter·Space 각 1회, 비활성 버튼은 Tab 이동에서 제외되고 클릭·탭 실행 0회 |
 | 모션 감소 | 크기 100%, 전환 0초, 누름 색상만 즉시 변경 |
 
-[회귀 테스트](../frontend/src/components/common/Button/Button.test.tsx) 포함 Jest 148개 스위트 1,137건과 타입 검사, 변경 파일 린트·포맷 검사, Storybook 빌드를 통과했다. 8개 사용 화면 전체와 실기기·앱 웹뷰에서의 동작은 확인하지 않았다.
+모의 데이터로 관리자 6개 화면과 학생 지원서·프로필 설정에서 클릭과 취소, 키보드, 비활성화, 모션 감소를 확인했다. 학생 지원서는 390px에서도 확인했다. 실제 저장·제출 요청은 차단하고 버튼 클릭을 집계했다. 실기기와 앱 웹뷰는 미검증이다.
+
+Storybook 실행 후 `frontend/`에서 `npm run test:layout`으로 6주차 경계값을, `npm run test:motion`으로 7주차 가장자리 클릭·영역 밖 해제·키보드·모션 감소를 확인한다.
+
+**통합 브랜치 반영 후 검증**　`4849f85cd`를 반영한 `feat/motion`에서 Storybook 빌드와 Chromium 회귀 테스트 13건(6주차 11건, 7주차 2건)이 통과했다. Jest 151개 스위트 1,175건, 타입 검사와 변경한 코드의 린트·포맷 검사도 통과했다.
 
 ### 8주차 · 팀 도입과 재사용 검증 제안 (미실행)
 
