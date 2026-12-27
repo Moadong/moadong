@@ -131,10 +131,22 @@ const ApplicationEditor = ({
     !isMobileLayout &&
     !formId &&
     applicationFormMode === ApplicationFormMode.INTERNAL;
-  const { data: draftQuota } = useAiDraftQuota(clubId, isDraftButtonVisible);
+  const { data: draftQuota, resetAt } = useAiDraftQuota(
+    clubId,
+    isDraftButtonVisible,
+  );
   // 생성 성공/429로 갱신된 값을 즉시 반영 (quota 조회 전·실패 시에도 동작)
-  const [remainingOverride, setRemainingOverride] = useState<number>();
-  const remaining = remainingOverride ?? draftQuota?.remaining;
+  const [remainingOverride, setRemainingOverride] = useState<{
+    clubId: typeof clubId;
+    resetAt: number;
+    remaining: number;
+  }>();
+  const remaining =
+    remainingOverride &&
+    remainingOverride.clubId === clubId &&
+    remainingOverride.resetAt === resetAt
+      ? remainingOverride.remaining
+      : draftQuota?.remaining;
   const isDraftLimitReached = remaining === 0;
   // 저장된 지원서가 AI 초안에서 출발했는지 구분한다
   const [draftSource, setDraftSource] = useState<'manual' | 'ai' | 'template'>(
@@ -238,7 +250,9 @@ const ApplicationEditor = ({
 
   const { mutate: generateDraft, isPending: isGenerating } = useMutation({
     mutationFn: generateApplicationDraft,
-    onSuccess: (draft) => {
+    // 월말에 시작한 요청이 다음 달에 끝나도 새 달의 횟수를 덮어쓰지 않는다.
+    onMutate: () => ({ clubId, resetAt }),
+    onSuccess: (draft, _, period) => {
       if (!draft) return;
       const nameQuestion = { ...INITIAL_FORM_DATA.questions![0] };
       const draftQuestions = draft.questions.map((q, index) => ({
@@ -258,7 +272,7 @@ const ApplicationEditor = ({
         remaining: draft.remaining,
       });
       if (typeof draft.remaining === 'number') {
-        setRemainingOverride(draft.remaining);
+        setRemainingOverride({ ...period, remaining: draft.remaining });
       }
       if (!draft.aiGenerated) {
         alert(
@@ -266,9 +280,9 @@ const ApplicationEditor = ({
         );
       }
     },
-    onError: (err: Error) => {
+    onError: (err: Error, _, period) => {
       if (err instanceof ApiError && err.status === 429) {
-        setRemainingOverride(0);
+        if (period) setRemainingOverride({ ...period, remaining: 0 });
         trackEvent(ADMIN_EVENT.AI_DRAFT_LIMIT_REACHED);
         alert('이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.');
         return;

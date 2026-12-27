@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import {
   generateApplicationDraft,
+  getAiDraftQuota,
   updateApplication,
 } from '@/apis/application';
 import { handleResponse } from '@/apis/utils/apiHelpers';
@@ -25,6 +26,7 @@ import ApplicationEditTab from './ApplicationEditTab';
 jest.mock('@/apis/application', () => ({
   createApplication: jest.fn(),
   generateApplicationDraft: jest.fn(),
+  getAiDraftQuota: jest.fn(),
   updateApplication: jest.fn(),
 }));
 jest.mock('@/hooks/Queries/useApplication', () => ({
@@ -485,6 +487,52 @@ describe('ApplicationEditTab', () => {
     afterEach(() => {
       alertSpy.mockRestore();
       confirmSpy.mockRestore();
+    });
+
+    it('429 이후 같은 달의 오래된 응답을 무시하고 한국 시간 새해 첫날에 다시 조회한다', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-31T23:59:55+09:00') });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const actual = jest.requireActual<
+        typeof import('@/hooks/Queries/useApplication')
+      >('@/hooks/Queries/useApplication');
+      const quota = jest.mocked(getAiDraftQuota);
+      quota.mockClear();
+      let resolveOldQuota!: () => void;
+      const oldQuota = new Promise<Awaited<ReturnType<typeof getAiDraftQuota>>>(
+        (resolve) => {
+          resolveOldQuota = () => resolve({ limit: 3, used: 2, remaining: 1 });
+        },
+      );
+      quota
+        .mockReturnValueOnce(oldQuota)
+        .mockResolvedValue({ limit: 3, used: 0, remaining: 3 });
+      jest.mocked(useAiDraftQuota).mockImplementation(actual.useAiDraftQuota);
+      try {
+        jest
+          .mocked(generateApplicationDraft)
+          .mockRejectedValueOnce(await errorFromServer(429, {}));
+        renderEditTab('/new');
+        await user.click(
+          screen.getByRole('button', { name: 'AI로 초안 생성' }),
+        );
+        expect(await screen.findByText('이번 달 0회 남음')).toBeDisabled();
+        await act(async () => {
+          resolveOldQuota();
+          await jest.advanceTimersByTimeAsync(100);
+        });
+        expect(screen.getByText('이번 달 0회 남음')).toBeDisabled();
+        expect(quota).toHaveBeenCalledTimes(1);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(5000);
+        });
+        expect(quota).toHaveBeenCalledTimes(2);
+        await screen.findByText('이번 달 3회 남음');
+        expect(
+          screen.getByRole('button', { name: 'AI로 초안 생성' }),
+        ).toBeEnabled();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('429 응답은 소진 상태로 바꾸고 잔여 횟수를 한 번만 표시한다', async () => {
