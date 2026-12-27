@@ -7,6 +7,7 @@ import ClubTypeIntro from './components/ClubTypeIntro';
 import ClubTypeQuiz from './components/ClubTypeQuiz';
 import ClubTypeResult from './components/ClubTypeResult';
 import { QUIZ_ID } from './constants/quizId';
+import { RESULT_VERSION } from './constants/resultVersion';
 import { CLUB_TYPE_ORDER, CLUB_TYPE_QUESTIONS } from './data/clubTypeData';
 import {
   parseAnswers,
@@ -97,7 +98,7 @@ const ClubTypePage = () => {
       setAnswers(next);
       // 쿼리만 바뀌면 공통 ScrollToTop이 실행되지 않는다. 상세에서 돌아올 때는 위치를 유지한다.
       window.scrollTo(0, 0);
-      navigate(`/club-type?a=${next.join('')}&v=2`, {
+      navigate(`/club-type?a=${next.join('')}&v=${RESULT_VERSION}`, {
         state: { recommendationStart: Math.random() },
       });
       return;
