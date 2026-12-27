@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  getRunnerLastWeekChampions,
   getRunnerLeaderboard,
-  getRunnerYesterdayChampions,
   patchRunnerNickname,
   postRunnerRun,
   postRunnerScore,
@@ -18,11 +18,11 @@ export const useRunnerLeaderboard = () => {
   });
 };
 
-export const useRunnerYesterdayChampions = () => {
+export const useRunnerLastWeekChampions = () => {
   return useQuery({
-    queryKey: queryKeys.runner.yesterday(),
-    queryFn: getRunnerYesterdayChampions,
-    staleTime: 60 * 60 * 1000, // 어제 데이터는 변하지 않으므로 1시간 캐시
+    queryKey: queryKeys.runner.lastWeek(),
+    queryFn: getRunnerLastWeekChampions,
+    staleTime: 60 * 60 * 1000,
   });
 };
 
