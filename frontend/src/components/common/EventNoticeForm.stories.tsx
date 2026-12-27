@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, within } from 'storybook/test';
 import styled from 'styled-components';
@@ -94,13 +94,6 @@ function EventNoticeForm({
   const titleError = submitted && !title.trim();
   const contentError = submitted && !content.trim();
 
-  useEffect(() => {
-    // 저장 중 스토리는 화면 비교를 위해 상태를 고정한다.
-    if (!saving || previewSaving) return;
-    const timer = window.setTimeout(() => setStatus('saved'), MOCK_SAVE_MS);
-    return () => window.clearTimeout(timer);
-  }, [saving, previewSaving]);
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
@@ -114,6 +107,7 @@ function EventNoticeForm({
     }
     setSaveCount((count) => count + 1);
     setStatus('saving');
+    window.setTimeout(() => setStatus('saved'), MOCK_SAVE_MS);
   }
 
   const changeTitle = (value: string) => {

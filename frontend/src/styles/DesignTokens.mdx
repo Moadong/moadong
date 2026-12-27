@@ -1,8 +1,8 @@
 import { ColorItem, ColorPalette, Meta } from '@storybook/addon-docs/blocks';
 import { colors } from './theme/colors';
 import { radius } from './theme/radius';
-import { semanticColors } from './theme/semanticColors';
 import { spacing } from './theme/spacing';
+import { semanticColors } from './theme/semanticColors';
 import { typography } from './theme/typography';
 
 <Meta title='Design System/Tokens' />
@@ -45,41 +45,17 @@ import { typography } from './theme/typography';
 
 <table>
   <thead>
-    <tr>
-      <th>역할</th>
-      <th>토큰</th>
-      <th>현재 값</th>
-    </tr>
+    <tr><th>역할</th><th>토큰</th><th>현재 값</th></tr>
   </thead>
   <tbody>
     {[
       ['라벨과 입력란 사이', 'spacing.field.labelGap', spacing.field.labelGap],
-      [
-        '입력란 아래 안내와 글자 수 간격',
-        'spacing.field.contentGap',
-        spacing.field.contentGap,
-      ],
+      ['입력란 아래 안내와 글자 수 간격', 'spacing.field.contentGap', spacing.field.contentGap],
       ['입력 묶음 사이', 'spacing.field.groupGap', spacing.field.groupGap],
-      [
-        '입력란 좌우 여백',
-        'spacing.field.horizontalInset',
-        spacing.field.horizontalInset,
-      ],
-      [
-        '관리자 섹션 본문 항목 사이',
-        'spacing.section.contentGap',
-        spacing.section.contentGap,
-      ],
-      [
-        '하단 버튼 영역 위',
-        'spacing.bottomAction.paddingTop',
-        spacing.bottomAction.paddingTop,
-      ],
-      [
-        '하단 버튼 영역 아래',
-        'spacing.bottomAction.paddingBottom',
-        spacing.bottomAction.paddingBottom,
-      ],
+      ['입력란 좌우 여백', 'spacing.field.horizontalInset', spacing.field.horizontalInset],
+      ['관리자 섹션 본문 항목 사이', 'spacing.section.contentGap', spacing.section.contentGap],
+      ['하단 버튼 영역 위', 'spacing.bottomAction.paddingTop', spacing.bottomAction.paddingTop],
+      ['하단 버튼 영역 아래', 'spacing.bottomAction.paddingBottom', spacing.bottomAction.paddingBottom],
       ['시맨틱 입력란', 'radius.field', radius.field],
       ['기본 버튼', 'radius.button', radius.button],
       ['하단 영역 기본 버튼', 'radius.bottomAction', radius.bottomAction],
@@ -87,9 +63,7 @@ import { typography } from './theme/typography';
     ].map(([role, token, value]) => (
       <tr key={token}>
         <td>{role}</td>
-        <td>
-          <code>theme.{token}</code>
-        </td>
+        <td><code>theme.{token}</code></td>
         <td>{value}</td>
       </tr>
     ))}
