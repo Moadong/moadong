@@ -163,7 +163,7 @@ npm test -- --runInBand --coverage=false --runTestsByPath src/styles/theme/seman
 
 - [x] 관리자 7곳을 비교했다. 기본·모집 정보 저장, 비밀번호 변경, 활동사진·지원서 관리 저장은 이미 공용 Button을 쓴다. 나머지 일정 저장은 원본과 규격이 다르고 학기 추가는 화면 전용 원본을 확인하지 못했다. 아래 표에 차이를 기록했다.
 - [x] **적격 0곳, 실제 이전 0곳.** 계획의 후보 없음 조건에 따라 이전을 종료했다. 항목 추가와 AI 초안은 각각 37px 채움형과 40px 윤곽형으로 상태도 다르다. 별도 제품 도메인에서 같은 규격과 동작을 요구할 때 재검토한다.
-- 공용 Button 신규 테스트와 포커스·비활성 스토리 보강, 이전 전후 렌더·동작 검증은 수행하지 않았다. 향후 이전 시 기본 type·명시적 submit·disabled 차단, 긴 문구·포커스·비활성을 확인하고 `npm run test:scripts`와 `npm test -- --runInBand --coverage=false Button.test`를 실행한다.
+- 공용 Button 신규 테스트와 포커스·비활성 스토리 보강, 이전 전후 렌더·동작 검증은 수행하지 않았다. 향후 이전 시 먼저 `frontend/src/components/common/Button/Button.test.tsx`를 작성해 기본 type·명시적 submit·disabled 클릭 차단을 검증한다. `frontend/`에서 `npm run test:scripts`와 `npm test -- --runInBand --coverage=false --runTestsByPath src/components/common/Button/Button.test.tsx`를 실행하고 Storybook에서 긴 문구·포커스·비활성 상태를 확인한다.
 
 ### 5주차 · 기존 저장소 유지 결정
 
