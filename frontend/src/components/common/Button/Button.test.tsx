@@ -75,3 +75,18 @@ it('Enter를 누른 채 포커스를 옮겨도 누름 표시가 남지 않고 �
   expect(onBlur).toHaveBeenCalledTimes(1);
   expect(onClick).not.toHaveBeenCalled();
 });
+
+it.each(['key', 'touch'] as const)(
+  '%s 입력 중 비활성화되면 종료 이벤트 없이 다시 활성화해도 눌림이 남지 않는다',
+  (input) => {
+    const { rerender } = render(button({}));
+    const save = screen.getByRole('button');
+    if (input === 'key') fireEvent.keyDown(save, { key: 'Enter' });
+    else fireEvent.touchStart(save);
+    expect(save).toHaveAttribute(`data-${input}-pressed`);
+
+    rerender(button({ disabled: true }));
+    rerender(button({ disabled: false }));
+    expect(save).not.toHaveAttribute(`data-${input}-pressed`);
+  },
+);

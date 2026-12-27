@@ -117,7 +117,7 @@ export const MotionComparison: Story = {
     docs: {
       description: {
         story:
-          '호버 직후 눌러 보세요. 기존 확대가 눌림을 가려 A안은 누를 때만 축소합니다. 색상만 바꾸는 B안은 모션 감소 설정에서 사용합니다.',
+          '호버 직후 눌러 보세요. 변경안은 누를 때만 안쪽이 축소됩니다. 키보드나 모션 감소 설정에서는 크기가 유지되고 색상만 즉시 바뀝니다.',
       },
     },
   },
@@ -128,7 +128,7 @@ export const MotionComparison: Story = {
         <PreviousButton {...args} animated={false} />
       </div>
       <div>
-        <p>A안 · 누를 때 축소</p>
+        <p>변경 · 누를 때 축소</p>
         <Button {...args} animated />
       </div>
     </div>

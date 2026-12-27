@@ -97,3 +97,54 @@ test('키보드와 모션 감소 환경에서는 크기 변화 없이 누름 색
   await page.mouse.up();
   assert.deepEqual(await appearance(), hover);
 });
+
+test(':active 없이 터치해도 축소와 색상 변경이 나타나고 종료·취소 후 복귀한다', async (t) => {
+  const { page, button } = await openButton(t);
+  const face = button.locator('span').first();
+  const initial = await face.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  for (const end of ['touchend', 'touchcancel']) {
+    await button.dispatchEvent('touchstart');
+    assert.equal(await button.evaluate((el) => el.matches(':active')), false);
+    await page.waitForFunction(
+      ({ el, initial }) => {
+        const style = getComputedStyle(el);
+        return (
+          style.backgroundColor !== initial &&
+          style.transform !== 'none' &&
+          Math.abs(new DOMMatrix(style.transform).a - 0.98) < 0.001
+        );
+      },
+      { el: await face.elementHandle(), initial },
+      { timeout: 2000 },
+    );
+    await button.dispatchEvent(end);
+    await page.waitForFunction(
+      ({ el, initial }) => {
+        const style = getComputedStyle(el);
+        return style.backgroundColor === initial && style.transform === 'none';
+      },
+      { el: await face.elementHandle(), initial },
+      { timeout: 2000 },
+    );
+  }
+  assert.equal(await button.getAttribute('data-clicks'), null);
+});
+
+test('기본 버튼과 모션 버튼은 같은 여백과 배경 변수로 꾸밀 수 있다', async (t) => {
+  const { page } = await openButton(t);
+  const buttons = page.getByRole('button', { name: '저장하기' });
+  assert.equal(await buttons.count(), 2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const button of await buttons.all()) {
+    const actual = await button.evaluate((el) => {
+      el.style.setProperty('--button-padding', '4px 20px');
+      el.style.setProperty('--button-background', 'rgb(30, 60, 90)');
+      const surface = el.firstElementChild ?? el;
+      const style = getComputedStyle(surface);
+      return [style.padding, style.backgroundColor];
+    });
+    assert.deepEqual(actual, ['4px 20px', 'rgb(30, 60, 90)']);
+  }
+});
