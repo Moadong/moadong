@@ -1,8 +1,7 @@
 import { useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ChevronRight from '@/assets/images/icons/chevron_right_small.svg?react';
 import defaultLogo from '@/assets/images/logos/default_profile_image.svg';
-import ClubStateBox from '@/components/ClubStateBox/ClubStateBox';
 import useRecommendedClubs from '@/hooks/Queries/useRecommendedClubs';
 import { useCategoryStore } from '@/store/useCategoryStore';
 import { useSearchStore } from '@/store/useSearchStore';
@@ -14,6 +13,11 @@ import * as Styled from './ClubRecommendations.styles';
 const PAGE_SIZE = 3;
 // 주소로 바로 들어온 경우에도 상세에서 돌아오면 같은 순서로 보인다.
 const initialStart = Math.random();
+
+const resetMainFilters = () => {
+  useSearchStore.getState().resetSearch();
+  useCategoryStore.getState().setSelectedCategory('all');
+};
 
 interface Props {
   category: ClubTypeId;
@@ -75,14 +79,7 @@ const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
       errorNotice || (
         <>
           <Styled.Notice>아직 추천할 동아리가 없어요.</Styled.Notice>
-          <Styled.All
-            type='button'
-            onClick={() => {
-              useSearchStore.getState().resetSearch();
-              useCategoryStore.getState().setSelectedCategory('all');
-              navigate('/');
-            }}
-          >
+          <Styled.All as={Link} to='/' onClick={resetMainFilters}>
             전체 동아리 둘러보기
           </Styled.All>
         </>
@@ -118,7 +115,7 @@ const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
               <Styled.Info>
                 <Styled.Heading>
                   <Styled.Name>{club.name}</Styled.Name>
-                  <ClubStateBox state={club.recruitmentStatus} />
+                  <Styled.Status state={club.recruitmentStatus} />
                 </Styled.Heading>
                 <Styled.Intro>
                   {club.introduction?.trim() || '동아리 자세히 보기'}

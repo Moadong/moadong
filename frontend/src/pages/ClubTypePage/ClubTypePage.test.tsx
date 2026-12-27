@@ -175,7 +175,9 @@ describe('ClubTypePage 결과', () => {
     useCategoryStore.getState().setSelectedCategory('학술');
     useSearchStore.getState().setKeyword('코딩');
     renderPage('/club-type?friend=공연');
-    await user.click(option(/전체 동아리 둘러보기/));
+    const link = screen.getByRole('link', { name: '전체 동아리 둘러보기' });
+    expect(link).toHaveAttribute('href', '/');
+    await user.click(link);
     expect(screen.getByText('메인 목록')).toBeInTheDocument();
     expect(useCategoryStore.getState().selectedCategory).toBe('all');
     expect(useSearchStore.getState().keyword).toBe('');

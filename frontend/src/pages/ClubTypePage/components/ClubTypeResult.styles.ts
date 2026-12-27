@@ -38,13 +38,6 @@ export const Portrait = styled.div`
   display: grid;
   place-items: center;
   height: 200px;
-  @media (max-height: 700px) {
-    height: 152px;
-    svg {
-      width: 132px;
-      height: 132px;
-    }
-  }
   margin-bottom: 8px;
   border: 8px solid ${CHALKBOARD.frame};
   border-radius: 12px;
@@ -52,6 +45,14 @@ export const Portrait = styled.div`
     radial-gradient(ellipse at 30% 30%, ${CHALKBOARD.dust} 0%, transparent 55%),
     ${CHALKBOARD.board};
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
+
+  @media (max-height: 700px) {
+    height: 152px;
+    svg {
+      width: 132px;
+      height: 132px;
+    }
+  }
 `;
 
 export const ResultName = styled.h1`
@@ -76,8 +77,13 @@ export const Tags = styled.div`
 `;
 
 export const Hashtag = styled.span<{ $accent: string }>`
+  /* color-mix를 지원하지 않는 브라우저에서는 회색으로 표시한다. */
   color: ${colors.gray[900]};
-  color: color-mix(in srgb, ${({ $accent }) => $accent} 55%, black);
+  color: color-mix(
+    in srgb,
+    ${({ $accent }) => $accent} 55%,
+    ${colors.base.black}
+  );
   ${setTypography(typography.paragraph.p5)};
 `;
 

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
+import ClubStateBox from '@/components/ClubStateBox/ClubStateBox';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
 
@@ -106,13 +107,12 @@ export const All = styled(Retry)`
 `;
 
 export const Heading = styled.div`
-  /* 밝은 모집 상태 배지의 글자색만 이 화면에서 조정한다. */
-  > div {
-    color: ${colors.gray[950]};
-  }
-
   display: grid;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
+`;
+
+export const Status = styled(ClubStateBox)`
+  color: ${colors.gray[950]};
 `;

@@ -36,11 +36,6 @@ export const Board = styled.section`
   flex-direction: column;
   gap: 18px;
   min-height: 200px;
-  @media (max-height: 700px) {
-    min-height: 0;
-    padding: 12px 14px 24px;
-    gap: 10px;
-  }
   padding: 18px 20px 34px;
   border: 10px solid ${CHALKBOARD.frame};
   border-bottom-width: 0;
@@ -51,6 +46,12 @@ export const Board = styled.section`
   background:
     radial-gradient(ellipse at 25% 30%, ${CHALKBOARD.dust} 0%, transparent 50%),
     ${CHALKBOARD.board};
+
+  @media (max-height: 700px) {
+    min-height: 0;
+    padding: 12px 14px 24px;
+    gap: 10px;
+  }
 `;
 
 export const BoardTop = styled.div`
@@ -179,10 +180,6 @@ export const Option = styled.button`
   gap: 14px;
   width: 100%;
   padding: 16px 14px;
-  @media (max-height: 700px) {
-    padding: 8px 10px;
-    gap: 10px;
-  }
   border: none;
   background: none;
   color: ${colors.gray[950]};
@@ -195,6 +192,11 @@ export const Option = styled.button`
   &:focus-visible {
     outline: 3px solid ${colors.accent[1][950]};
     outline-offset: -3px;
+  }
+
+  @media (max-height: 700px) {
+    padding: 8px 10px;
+    gap: 10px;
   }
 `;
 
