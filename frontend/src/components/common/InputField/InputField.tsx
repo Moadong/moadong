@@ -3,6 +3,7 @@ import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
 import * as Styled from './InputField.styles';
 
 interface CustomInputProps {
+  variant?: 'legacy' | 'semantic';
   placeholder?: string;
   width?: string;
   maxLength?: number;
@@ -23,6 +24,7 @@ interface CustomInputProps {
 }
 
 const InputField = ({
+  variant = 'legacy',
   placeholder = '입력하세요',
   width = '100%',
   maxLength,
@@ -43,18 +45,34 @@ const InputField = ({
   const id = useId();
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
-  const getActiveButtonVariant = () => {
-    if (disabled) return 'none';
-    if (type === 'password') return 'password';
-    if (showClearButton) return 'text';
+  const isSemantic = variant === 'semantic';
+
+  // 기존 화면에서는 읽기 전용이어도 보조 버튼을 쓸 수 있어 새 스타일에서만 숨긴다.
+  const canUseActionButton = !disabled && !(isSemantic && readOnly);
+  const showToggle = canUseActionButton && type === 'password';
+  const showClear =
+    canUseActionButton &&
+    type === 'text' &&
+    showClearButton &&
+    (!isSemantic || Boolean(value && onClear));
+  const getButtonVariant = () => {
+    if (showToggle) return 'password';
+    if (showClear) return 'text';
     return 'none';
   };
+  const fieldName = ariaLabel || label;
+  const toggleText = isPasswordVisible ? '숨기기' : '보기';
+  const showHelper = Boolean(
+    helperText && (isSemantic || isError || isSuccess),
+  );
+  const showCount = showMaxChar && maxLength !== undefined;
+  const description = [showHelper && id + '-helper', showCount && id + '-count']
+    .filter(Boolean)
+    .join(' ');
 
-  const togglePasswordVisibility = () => {
-    if (!disabled) {
-      setIsPasswordVisible(!isPasswordVisible);
-    }
-  };
+  if (!showToggle && isPasswordVisible) {
+    setIsPasswordVisible(false);
+  }
 
   const clearInput = () => {
     if (!disabled && onClear) {
@@ -63,12 +81,20 @@ const InputField = ({
   };
 
   return (
-    <Styled.InputContainer $width={width}>
+    <Styled.Container
+      $width={width}
+      $semantic={isSemantic}
+      $disabled={disabled}
+      $readOnly={readOnly}
+      $error={isError}
+    >
       {label && <Styled.Label htmlFor={id}>{label}</Styled.Label>}
       <Styled.InputWrapper>
         <Styled.Input
           id={id}
           aria-label={ariaLabel}
+          aria-invalid={isError || undefined}
+          aria-describedby={description || undefined}
           type={type === 'password' && !isPasswordVisible ? 'password' : 'text'}
           value={value}
           onChange={onChange}
@@ -78,28 +104,37 @@ const InputField = ({
           $hasError={isError}
           $isSuccess={isSuccess}
           readOnly={readOnly}
-          $variant={getActiveButtonVariant()}
+          $variant={getButtonVariant()}
         />
-        {showClearButton && type !== 'password' && !disabled && (
+        {showClear && (
           <Styled.ClearButton type='button' onClick={clearInput}>
             <img src={clearButton} alt='삭제' />
           </Styled.ClearButton>
         )}
-        {type === 'password' && !disabled && (
-          <Styled.ToggleButton type='button' onClick={togglePasswordVisibility}>
-            {isPasswordVisible ? '숨기기' : '보기'}
+        {showToggle && (
+          <Styled.ToggleButton
+            aria-label={fieldName ? fieldName + ' ' + toggleText : undefined}
+            type='button'
+            onClick={() => setIsPasswordVisible((visible) => !visible)}
+          >
+            {toggleText}
           </Styled.ToggleButton>
         )}
+        {isSemantic && readOnly && !disabled && (
+          <Styled.ReadOnlyText>읽기 전용</Styled.ReadOnlyText>
+        )}
       </Styled.InputWrapper>
-      {showMaxChar && maxLength !== undefined && (
-        <Styled.CharCount>
+      {showHelper && (
+        <Styled.HelperText id={id + '-helper'} $isError={isError}>
+          {helperText}
+        </Styled.HelperText>
+      )}
+      {showCount && (
+        <Styled.CharCount id={id + '-count'}>
           {value.length}/{maxLength}
         </Styled.CharCount>
       )}
-      {(isError || isSuccess) && helperText && (
-        <Styled.HelperText $isError={isError}>{helperText}</Styled.HelperText>
-      )}
-    </Styled.InputContainer>
+    </Styled.Container>
   );
 };
 
