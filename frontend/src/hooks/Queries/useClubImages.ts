@@ -1,12 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { feedApi, logoApi, uploadToStorage } from '@/apis/image';
+import { ADMIN_EVENT } from '@/constants/eventName';
 import { queryKeys } from '@/constants/queryKeys';
+import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 
 type ItemStatus = 'pending' | 'uploading' | 'failed';
 
 interface FeedUploadParams {
   clubId: string;
   files: File[];
+  isRetry?: boolean;
   onItemStatusChange?: (file: File, status: ItemStatus) => void;
 }
 
@@ -21,15 +24,25 @@ interface LogoUploadParams {
 }
 
 export const useUploadFeed = () => {
+  const trackEvent = useMixpanelTrack();
+
   return useMutation({
+    onMutate: ({ clubId, files, isRetry = false }: FeedUploadParams) => {
+      const uploadInfo = {
+        club_id: clubId,
+        image_count: files.length,
+        total_bytes: files.reduce((sum, file) => sum + file.size, 0),
+        is_retry: isRetry,
+      };
+      trackEvent(ADMIN_EVENT.CLUB_PHOTO_UPLOAD_STARTED, uploadInfo);
+      return { uploadInfo, startedAt: performance.now() };
+    },
     mutationFn: async ({
       clubId,
       files,
       onItemStatusChange,
     }: FeedUploadParams) => {
       // 1. presigned URL 요청
-      // presign에 실은 값과 PUT의 Content-Type이 어긋나면 서명이 깨져 R2가 403을 낸다.
-      // uploadToStorage가 file.type || 'image/jpeg'를 보내므로 같은 식을 쓴다.
       const uploadRequests = files.map((file) => ({
         fileName: file.name,
         contentType: file.type || 'image/jpeg',
@@ -52,7 +65,7 @@ export const useUploadFeed = () => {
               new Error(res?.failureReason ?? 'presigned URL 생성 실패'),
             );
           }
-          return uploadToStorage(res.presignedUrl, file);
+          return uploadToStorage(res.presignedUrl, file, res.requiredHeaders);
         }),
       );
 
@@ -82,6 +95,17 @@ export const useUploadFeed = () => {
 
     onError: () => {
       console.error('Error uploading feed images');
+    },
+
+    // mutate에 넘긴 콜백과 달리 업로드 중 탭을 옮겨 언마운트돼도 실행된다.
+    onSettled: (data, _error, { files }, context) => {
+      if (!context) return;
+      const durationMs = performance.now() - context.startedAt;
+      trackEvent(ADMIN_EVENT.CLUB_PHOTO_UPLOAD_FINISHED, {
+        ...context.uploadInfo,
+        failed_count: data ? data.failedFiles.length : files.length,
+        duration_seconds: Math.round(durationMs / 100) / 10,
+      });
     },
   });
 };
@@ -121,10 +145,10 @@ export const useUploadLogo = () => {
         throw new Error('로고 업로드 URL 생성 실패');
       }
 
-      const { presignedUrl, finalUrl } = uploadUrlData;
+      const { presignedUrl, finalUrl, requiredHeaders } = uploadUrlData;
 
       // 2. r2 업로드
-      await uploadToStorage(presignedUrl, file);
+      await uploadToStorage(presignedUrl, file, requiredHeaders);
 
       // 3. 완료 처리
       await logoApi.completeUpload(clubId, finalUrl);

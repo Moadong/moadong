@@ -1,17 +1,17 @@
 import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
 import useAutoGrow from '@/hooks/useAutoGrow';
 import * as Styled from './CustomTextArea.styles';
+import SemanticTextArea from './SemanticTextArea';
 
-//Todo : InputField 컴포넌트와 중복되는 부분이 많아 추후 리팩토링 검토
-
-interface CustomTextAreaProps {
+export interface CustomTextAreaProps {
   placeholder?: string;
   width?: string;
   maxLength?: number;
   label?: string;
   showMaxChar?: boolean;
   showClearButton?: boolean;
-  variant?: 'outlined' | 'filled';
+  variant?: 'outlined' | 'filled' | 'semantic';
+  readOnly?: boolean;
   disabled?: boolean;
   value?: string;
   onChange?: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -20,7 +20,7 @@ interface CustomTextAreaProps {
   helperText?: string;
 }
 
-const CustomTextArea = ({
+const LegacyTextArea = ({
   placeholder = '입력하세요',
   width = '100%',
   maxLength,
@@ -29,13 +29,17 @@ const CustomTextArea = ({
   showClearButton = false,
   variant = 'outlined',
   disabled = false,
+  readOnly = false,
   value = '',
   onChange,
   onClear,
   isError,
   helperText,
-}: CustomTextAreaProps) => {
+}: Omit<CustomTextAreaProps, 'variant'> & {
+  variant?: 'outlined' | 'filled';
+}) => {
   const textAreaRef = useAutoGrow(disabled ? '' : value);
+  const showCount = showMaxChar && maxLength !== undefined;
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const inputValue = e.target.value;
@@ -61,17 +65,18 @@ const CustomTextArea = ({
           placeholder={placeholder}
           maxLength={maxLength}
           disabled={disabled}
+          readOnly={readOnly}
           $hasError={isError}
           value={value}
           $variant={variant}
         />
-        {showClearButton && !disabled && (
+        {showClearButton && !disabled && !readOnly && (
           <Styled.ClearButton type='button' onClick={handleClear}>
             <img src={clearButton} alt='삭제' />
           </Styled.ClearButton>
         )}
       </Styled.TextAreaWrapper>
-      {showMaxChar && maxLength !== undefined && (
+      {showCount && (
         <Styled.CharCount>
           {value.length}/{maxLength}
         </Styled.CharCount>
@@ -82,5 +87,12 @@ const CustomTextArea = ({
     </Styled.TextAreaContainer>
   );
 };
+
+const CustomTextArea = ({ variant, ...props }: CustomTextAreaProps) =>
+  variant === 'semantic' ? (
+    <SemanticTextArea {...props} />
+  ) : (
+    <LegacyTextArea {...props} variant={variant} />
+  );
 
 export default CustomTextArea;

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import BottomNavigation from '@/components/common/BottomNavigation/BottomNavigation';
 import usePromotionNotification from '@/hooks/Queries/usePromotionNotification';
@@ -20,7 +21,11 @@ const AppLayout = () => {
   return (
     <>
       <Styled.Content $hasBottomNav={showBottomNav}>
-        <Outlet />
+        {/* 페이지 청크를 기다리는 동안 본문만 비우고 바텀네비는 남긴다.
+            여기서 받지 않으면 AppRoutes의 최상위 Suspense까지 올라가 바텀네비도 같이 사라진다 */}
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
       </Styled.Content>
       {showBottomNav && <BottomNavigationWithNotification />}
     </>

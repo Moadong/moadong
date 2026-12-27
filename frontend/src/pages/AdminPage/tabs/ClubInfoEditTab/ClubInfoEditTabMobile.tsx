@@ -22,7 +22,7 @@ import LinkEditPage from './components/mobile/LinkEditPage/LinkEditPage';
 import MobileBannerSection from './components/mobile/MobileBannerSection/MobileBannerSection';
 import NavField from './components/mobile/NavField/NavField';
 import TextField from './components/mobile/TextField/TextField';
-import { categories } from './hooks/useClubInfoEdit';
+import { categories, EDITABLE_SNS_PLATFORMS } from './hooks/useClubInfoEdit';
 
 interface ClubInfoEditTabMobileProps {
   clubDetail: ClubDetail | null;
@@ -69,7 +69,7 @@ const ClubInfoEditTabMobile = ({
   const [activePage, setActivePage] = useState<ActivePage>('main');
 
   const bannerColor = TAG_COLORS[selectedCategory] || colors.gray[400];
-  const snsLinkCount = (['instagram', 'youtube'] as const).filter(
+  const snsLinkCount = EDITABLE_SNS_PLATFORMS.filter(
     (key) => socialLinks[key].trim() !== '',
   ).length;
   const filledTags = clubTags.filter((t) => t.trim() !== '');

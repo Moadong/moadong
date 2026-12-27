@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -11,7 +12,9 @@ import {
   updateClubDescription,
   updateClubDetail,
 } from '@/apis/club';
+import { ADMIN_EVENT, RECRUITMENT_SAVED_BY } from '@/constants/eventName';
 import { queryKeys } from '@/constants/queryKeys';
+import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import {
   ClubCalendarEvent,
   ClubDescription,
@@ -27,13 +30,21 @@ interface UseGetCardListProps {
   division: string;
 }
 
+export const clubQueries = {
+  detail: (clubParam: string) =>
+    queryOptions({
+      queryKey: queryKeys.club.detail(clubParam),
+      queryFn: () => getClubDetail(clubParam),
+      staleTime: 60 * 1000,
+    }),
+};
+
 export const useGetClubDetail = (
   clubParam: string,
   options?: { enabled?: boolean; staleTime?: number; gcTime?: number },
 ) => {
-  return useQuery<ClubDetail>({
-    queryKey: queryKeys.club.detail(clubParam),
-    queryFn: () => getClubDetail(clubParam as string),
+  return useQuery({
+    ...clubQueries.detail(clubParam),
     staleTime: options?.staleTime ?? 60 * 1000,
     gcTime: options?.gcTime,
     enabled: !!clubParam && (options?.enabled ?? true),
@@ -96,11 +107,18 @@ export const useGetCardList = ({
 
 export const useUpdateClubDescription = () => {
   const queryClient = useQueryClient();
+  const trackEvent = useMixpanelTrack();
 
   return useMutation({
     mutationFn: (updatedData: ClubDescription) =>
       updateClubDescription(updatedData),
-    onSuccess: () => {
+    // 저장 성공 이벤트는 mutate(…, { onSuccess })가 아니라 여기서 보낸다.
+    // mutate에 넘긴 콜백은 응답 전에 다시 저장하거나 화면을 떠나면 불리지 않아 성공 수가 빠진다.
+    onSuccess: (_data, variables) => {
+      trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_SAVED, {
+        club_id: variables.id,
+        saved_by: RECRUITMENT_SAVED_BY.ADMIN,
+      });
       queryClient.invalidateQueries({
         queryKey: queryKeys.club.allDetails,
       });

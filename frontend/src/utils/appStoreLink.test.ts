@@ -1,6 +1,7 @@
 import {
   APP_STORE_LINKS,
   detectPlatform,
+  getAndroidStoreLink,
   getAppStoreLink,
 } from './appStoreLink';
 
@@ -105,7 +106,7 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink()).toBe(APP_STORE_LINKS.iphone);
+      expect(getAppStoreLink('main_popup')).toBe(APP_STORE_LINKS.iphone);
     });
 
     it('iPad에서 itms-apps 딥링크를 반환한다', () => {
@@ -118,7 +119,7 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink()).toBe(APP_STORE_LINKS.apple);
+      expect(getAppStoreLink('main_popup')).toBe(APP_STORE_LINKS.apple);
     });
 
     it('Mac에서 itms-apps 딥링크를 반환한다', () => {
@@ -131,10 +132,10 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink()).toBe(APP_STORE_LINKS.apple);
+      expect(getAppStoreLink('main_popup')).toBe(APP_STORE_LINKS.apple);
     });
 
-    it('Android 기기에서 Play Store 링크를 반환한다', () => {
+    it('Android 기기에서 진입점을 실은 Play Store 링크를 반환한다', () => {
       Object.defineProperty(global, 'navigator', {
         value: {
           userAgent:
@@ -144,10 +145,12 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink()).toBe(APP_STORE_LINKS.android);
+      expect(getAppStoreLink('main_popup')).toBe(
+        getAndroidStoreLink('main_popup'),
+      );
     });
 
-    it('기타 플랫폼에서 기본 링크를 반환한다', () => {
+    it('기타 플랫폼에서는 Play Store 링크를 반환한다', () => {
       Object.defineProperty(global, 'navigator', {
         value: {
           userAgent:
@@ -157,7 +160,9 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink()).toBe(APP_STORE_LINKS.default);
+      expect(getAppStoreLink('introduce')).toBe(
+        getAndroidStoreLink('introduce'),
+      );
     });
   });
 
@@ -176,9 +181,23 @@ describe('appStoreLink 유틸 함수 테스트', () => {
       expect(APP_STORE_LINKS.android).toContain('play.google.com');
       expect(APP_STORE_LINKS.android).toContain('com.moadong.moadong');
     });
+  });
 
-    it('기본 링크가 Android 링크와 동일하다', () => {
-      expect(APP_STORE_LINKS.default).toBe(APP_STORE_LINKS.android);
+  describe('getAndroidStoreLink', () => {
+    it('Play Console이 읽는 referrer에 utm_source와 진입점(utm_campaign)을 싣는다', () => {
+      const url = new URL(getAndroidStoreLink('main_banner'));
+
+      expect(url.searchParams.get('id')).toBe('com.moadong.moadong');
+      expect(url.searchParams.get('pcampaignid')).toBe('web_share');
+      const referrer = new URLSearchParams(url.searchParams.get('referrer')!);
+      expect(referrer.get('utm_source')).toBe('moadong_web');
+      expect(referrer.get('utm_campaign')).toBe('main_banner');
+    });
+
+    it('referrer 값을 인코딩해 스토어 링크의 다른 파라미터와 섞이지 않게 한다', () => {
+      expect(getAndroidStoreLink('kakao_inapp')).toContain(
+        '&referrer=utm_source%3Dmoadong_web%26utm_campaign%3Dkakao_inapp',
+      );
     });
   });
 });

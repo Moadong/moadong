@@ -1,5 +1,6 @@
 import { ComponentProps, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Button from '../Button/Button';
 import Snackbar from './Snackbar';
 
@@ -7,6 +8,7 @@ const meta = {
   title: 'Components/Common/Snackbar',
   component: Snackbar,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   argTypes: {

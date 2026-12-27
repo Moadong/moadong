@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { APP_STORE_LINKS, detectPlatform } from '@/utils/appStoreLink';
+import {
+  APP_STORE_LINKS,
+  detectPlatform,
+  getAndroidStoreLink,
+} from '@/utils/appStoreLink';
 
 const ANDROID_PACKAGE = 'com.moadong.moadong';
 const APP_HOST = 'www.moadong.com';
@@ -21,7 +25,7 @@ const useOpenAppFromKakao = () => {
 
     if (platform === 'Android') {
       const url = new URL(currentUrl);
-      const fallback = encodeURIComponent(APP_STORE_LINKS.android);
+      const fallback = encodeURIComponent(getAndroidStoreLink('kakao_inapp'));
       const intentUrl =
         `intent://${APP_HOST}${url.pathname}${url.search}${url.hash}` +
         `#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${fallback};end`;

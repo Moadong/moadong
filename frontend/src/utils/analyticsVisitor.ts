@@ -3,7 +3,8 @@ export const ANALYTICS_VISITOR_ID_KEY = 'moadong.analytics.visitor_id';
 export const createAnalyticsId = (prefix: string) => {
   const randomId =
     typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
+      ? // eslint-disable-next-line no-restricted-syntax -- 없으면 아래 폴백을 쓴다
+        crypto.randomUUID()
       : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
   return `${prefix}_${randomId}`;

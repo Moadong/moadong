@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import isChromatic from 'chromatic/isChromatic';
 import { colors } from '@/styles/theme/colors';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Button from '../Button/Button';
 import ResponsiveSheet from './ResponsiveSheet';
 
@@ -8,6 +10,7 @@ const meta = {
   title: 'Components/Common/ResponsiveSheet',
   component: ResponsiveSheet,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
   },
   tags: ['autodocs'],
@@ -72,7 +75,8 @@ const SheetTemplate = (args: Story['args']) => {
 
 export const Default: Story = {
   args: {
-    isOpen: false,
+    // Chromatic에서는 열린 상태를 찍는다. 닫힌 채면 열기 버튼만 찍힌다.
+    isOpen: isChromatic(),
     onClose: () => {},
     children: null,
   },
@@ -82,7 +86,8 @@ export const Default: Story = {
 // 배경색을 바꾼 경우. 바텀시트·모달 카드 모두에 적용된다.
 export const CustomBackground: Story = {
   args: {
-    isOpen: false,
+    // Chromatic에서는 열린 상태를 찍는다. 닫힌 채면 열기 버튼만 찍힌다.
+    isOpen: isChromatic(),
     onClose: () => {},
     children: null,
     sheetBackground: colors.gray[100],

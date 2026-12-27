@@ -76,6 +76,11 @@ export const queryKeys = {
     all: ['game'] as const,
     ranking: () => ['game', 'ranking'] as const,
   },
+  runner: {
+    all: ['runner'] as const,
+    leaderboard: () => ['runner', 'leaderboard'] as const,
+    yesterday: () => ['runner', 'yesterday'] as const,
+  },
   statistics: {
     overview: (startDate: string, endDate: string) =>
       ['statistics', 'overview', startDate, endDate] as const,

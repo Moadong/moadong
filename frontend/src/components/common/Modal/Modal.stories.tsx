@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import isChromatic from 'chromatic/isChromatic';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Button from '../Button/Button';
 import Modal from './Modal';
 
@@ -7,6 +9,7 @@ const meta = {
   title: 'Components/Common/Modal',
   component: Modal,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   argTypes: {
@@ -53,7 +56,8 @@ const ModalContent = ({
 // 기본 모달 스토리(Backdrop 클릭 시 닫힘)
 export const Default: Story = {
   args: {
-    isOpen: false,
+    // Chromatic에서는 열린 상태를 찍는다. 닫힌 채면 열기 버튼만 찍힌다.
+    isOpen: isChromatic(),
     onClose: () => {},
     closeOnBackdrop: true,
     children: null,
@@ -83,7 +87,8 @@ export const Default: Story = {
 // Backdrop 클릭해도 닫히지 않는 케이스
 export const NoBackdropClose: Story = {
   args: {
-    isOpen: false,
+    // Chromatic에서는 열린 상태를 찍는다. 닫힌 채면 열기 버튼만 찍힌다.
+    isOpen: isChromatic(),
     onClose: () => {},
     closeOnBackdrop: false,
     children: null,

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import SearchField from './SearchField';
 
 const meta = {
   title: 'Components/Common/SearchField',
   component: SearchField,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   tags: ['autodocs'],

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import ChevronRightIcon from '@/assets/images/icons/chevron_right_small.svg?react';
 import { PAGE_VIEW } from '@/constants/eventName';
+import useScrollTracking from '@/hooks/Mixpanel/useScrollTracking';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import PaintIllustration from './components/PositionIllustration/PaintIllustration';
 import SpaceIllustration from './components/PositionIllustration/SpaceIllustration';
@@ -27,6 +28,7 @@ const POSITION_ILLUSTRATIONS: Record<RecruitPositionId, ComponentType> = {
 
 const RecruitPage = () => {
   useTrackPageView(PAGE_VIEW.RECRUIT_PAGE);
+  useScrollTracking(PAGE_VIEW.RECRUIT_PAGE);
 
   return (
     <RecruitLayout>

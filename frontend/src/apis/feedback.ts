@@ -32,6 +32,7 @@ export const createFeedback = async (payload: CreateFeedbackRequest) => {
 interface FeedbackImagePresigned {
   presignedUrl: string;
   finalUrl: string;
+  requiredHeaders: Record<string, string>;
   success: boolean;
   failureReason: string | null;
 }
@@ -80,7 +81,7 @@ export const uploadFeedbackImages = async (
           item?.failureReason ?? '이미지 업로드 준비에 실패했습니다.',
         );
       }
-      await uploadToStorage(item.presignedUrl, file, file.type);
+      await uploadToStorage(item.presignedUrl, file, item.requiredHeaders);
       return item.finalUrl;
     }),
   );

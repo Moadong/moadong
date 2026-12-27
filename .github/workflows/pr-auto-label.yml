@@ -64,6 +64,37 @@ jobs:
             if (filenames.some(f => f.startsWith('frontend/'))) labelsToAdd.push('💻 FE');
             if (filenames.some(f => f.startsWith('backend/')))  labelsToAdd.push('💾 BE');
 
+            // 3. 릴리즈 PR 라벨. 기준은 .github/PULL_REQUEST_TEMPLATE/release.md
+            // 사람이 고친 버전 라벨을 되돌리지 않도록 PR이 열릴 때만 붙인다.
+            const { base, head } = context.payload.pull_request;
+            const releaseService = { 'develop-fe': '💻 FE', 'develop/be': '💾 BE' }[head.ref];
+
+            if (base.ref === 'main' && releaseService && context.payload.action === 'opened') {
+              labelsToAdd.push('📈 release');
+              // frontend/·backend/ 밖만 바뀐 릴리즈도 서비스 라벨이 있어야 태그가 만들어진다.
+              if (!labelsToAdd.includes(releaseService)) labelsToAdd.push(releaseService);
+
+              // PR을 만들면서 고른 라벨은 이벤트 payload에 없을 수 있어 새로 조회한다.
+              const { data: currentLabels } = await github.rest.issues.listLabelsOnIssue({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: prNumber,
+              });
+              const versionLabels = ['🚨 MAJOR', '➕ MINOR', '🔧 PATCH'];
+
+              if (!currentLabels.some(l => versionLabels.includes(l.name))) {
+                const commits = await github.paginate(github.rest.pulls.listCommits, {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: prNumber,
+                  per_page: 100,
+                });
+                // 호환이 깨지는 변경은 커밋 제목으로 알 수 없어 MAJOR는 사람이 붙인다.
+                const hasFeature = commits.some(c => /^feat[(:!]/i.test(c.commit.message));
+                labelsToAdd.push(hasFeature ? '➕ MINOR' : '🔧 PATCH');
+              }
+            }
+
             if (labelsToAdd.length > 0) {
               await github.rest.issues.addLabels({
                 owner: context.repo.owner,

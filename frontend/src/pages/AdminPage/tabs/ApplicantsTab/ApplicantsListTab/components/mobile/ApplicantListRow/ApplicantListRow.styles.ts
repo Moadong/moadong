@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import checkIcon from '@/assets/images/icons/checkBox.svg';
+import checkIcon from '@/assets/images/icons/checkBoxMobile.svg';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
 

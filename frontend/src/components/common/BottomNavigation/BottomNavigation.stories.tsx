@@ -1,11 +1,13 @@
 import { MemoryRouter } from 'react-router-dom';
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import BottomNavigation from './BottomNavigation';
 
 const meta = {
   title: 'Components/Common/BottomNavigation',
   component: BottomNavigation,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
     docs: {
       description: {

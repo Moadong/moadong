@@ -7,6 +7,7 @@ import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import { useUpdateClubDetail } from '@/hooks/Queries/useClub';
 import { TAG_COLORS } from '@/styles/clubTags';
 import { ClubDetail, SNSPlatform } from '@/types/club';
+import { createUuid } from '@/utils/createUuid';
 import { validateSocialLink } from '@/utils/validateSocialLink';
 
 const DIVISION_LABELS: Record<string, string> = {
@@ -35,6 +36,10 @@ export const categories = [
   { value: '운동', label: '운동', color: TAG_COLORS['운동'] },
   { value: '공연', label: '공연', color: TAG_COLORS['공연'] },
 ];
+
+// 관리자가 편집하는 SNS. X는 상세 페이지에 노출되지 않아 입력란을 두지 않는다.
+// 이미 저장된 x 값은 socialLinks 상태에 남아 저장 시 그대로 전송된다.
+export const EDITABLE_SNS_PLATFORMS: SNSPlatform[] = ['instagram', 'youtube'];
 
 interface InitialValues {
   clubName: string;
@@ -164,7 +169,7 @@ const useClubInfoEdit = () => {
       onSuccess: () => {
         alert('동아리 정보가 성공적으로 수정되었습니다.');
         void requestFeedbackPrompt({
-          eventId: crypto.randomUUID(),
+          eventId: createUuid(),
           triggerType: 'ADMIN_CLUB_INFO_UPDATED',
           clubId: clubDetail.id,
           sourcePath: window.location.pathname,

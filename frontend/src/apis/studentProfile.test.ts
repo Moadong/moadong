@@ -32,7 +32,8 @@ describe('uploadProfileImage', () => {
       data: {
         presignedUrl: PRESIGNED_URL,
         finalUrl: FINAL_URL,
-        requiredHeaders: { 'Content-Type': 'image/jpeg' },
+        // 파일 type(image/jpeg)과 다르게 둬서 서버 값을 그대로 쓰는지 확인한다
+        requiredHeaders: { 'Content-Type': 'image/pjpeg' },
       },
     });
     fetchMock.mockResponseOnce('', { status: 200 }); // S3 PUT
@@ -44,6 +45,9 @@ describe('uploadProfileImage', () => {
     expect(fetchMock.mock.calls[0][0]).toBe(`${PROFILE_IMAGE_URL}/upload-url`);
     expect(fetchMock.mock.calls[1][0]).toBe(PRESIGNED_URL);
     expect(fetchMock.mock.calls[1][1]?.method).toBe('PUT');
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({
+      'Content-Type': 'image/pjpeg',
+    });
     expect(fetchMock.mock.calls[2][0]).toBe(`${PROFILE_IMAGE_URL}/complete`);
     expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string)).toEqual({
       fileUrl: FINAL_URL,
@@ -64,7 +68,7 @@ describe('uploadProfileImage', () => {
     });
 
     await expect(uploadProfileImage(makeFile())).rejects.toThrow(
-      'S3 이미지 업로드에 실패했습니다.',
+      'S3 업로드 실패 : 403',
     );
     expect(fetchMock.mock.calls).toHaveLength(2); // upload-url + S3 PUT
   });

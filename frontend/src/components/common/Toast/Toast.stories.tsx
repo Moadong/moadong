@@ -1,6 +1,7 @@
 import { ComponentProps, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { colors } from '@/styles/theme/colors';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Button from '../Button/Button';
 import Toast from './Toast';
 
@@ -8,6 +9,7 @@ const meta = {
   title: 'Components/Common/Toast',
   component: Toast,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   argTypes: {

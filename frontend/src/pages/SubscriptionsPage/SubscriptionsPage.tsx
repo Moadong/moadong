@@ -90,7 +90,11 @@ const SubscriptionsPage = () => {
     trackEvent(USER_EVENT.APP_DOWNLOAD_SUBSCRIPTIONS_CLICKED, {
       platform: detectPlatform(),
     });
-    window.open(getAppStoreLink(), '_blank', 'noopener,noreferrer');
+    window.open(
+      getAppStoreLink('subscriptions'),
+      '_blank',
+      'noopener,noreferrer',
+    );
   };
 
   if (!isInAppWebView()) {

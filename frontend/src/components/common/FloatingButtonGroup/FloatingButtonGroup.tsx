@@ -30,11 +30,12 @@ export const FloatingButtonGroup = () => {
       const url = `${MOADONG_BASE_URL}@${clubDetail.name}`;
       const text = `지금 모아동에서 ${clubDetail.name} 동아리를 확인해보세요!\n${url}`;
 
-      await handleShare({ title: clubDetail.name, text, url });
+      const method = await handleShare({ title: clubDetail.name, text, url });
 
       trackEvent(USER_EVENT.SHARE_BUTTON_CLICKED, {
         club_id: clubDetail.id,
         club_name: clubDetail.name,
+        method,
       });
       return;
     }

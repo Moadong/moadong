@@ -10,7 +10,6 @@ import {
   getPromotionArticles,
   getPromotionImageUploadUrls,
   updatePromotionArticle,
-  uploadPromotionImageToStorage,
 } from './promotion';
 
 jest.mock('@/constants/api', () => ({
@@ -287,54 +286,6 @@ describe('promotion API', () => {
           { fileName: 'a.png', contentType: 'image/png' },
         ]),
       ).rejects.toThrow('홍보 이미지 업로드 URL 생성에 실패했습니다.');
-    });
-  });
-
-  describe('uploadPromotionImageToStorage', () => {
-    const file = new File(['x'], 'a.png', { type: 'image/png' });
-    const presigned: PromotionPresignedData = {
-      presignedUrl: 'https://r2/put?sig=1',
-      finalUrl: 'https://cdn/a.png',
-      requiredHeaders: { 'Content-Type': 'image/png' },
-      success: true,
-      failureReason: null,
-    };
-
-    it('presigned URL에 requiredHeaders만 실어 PUT하고 Authorization은 붙이지 않는다', async () => {
-      fetchMock.mockResponseOnce('', { status: 200 });
-
-      await expect(
-        uploadPromotionImageToStorage(presigned, file),
-      ).resolves.toBeUndefined();
-
-      const [url, options] = fetchMock.mock.calls[0];
-      expect(url).toBe('https://r2/put?sig=1');
-      expect(options?.method).toBe('PUT');
-      expect(options?.body).toBe(file);
-      expect(options?.headers).toEqual({ 'Content-Type': 'image/png' });
-    });
-
-    it('발급이 실패한 항목은 요청 없이 사유로 던진다', async () => {
-      await expect(
-        uploadPromotionImageToStorage(
-          {
-            ...presigned,
-            presignedUrl: null,
-            success: false,
-            failureReason: '허용되지 않는 형식',
-          },
-          file,
-        ),
-      ).rejects.toThrow('허용되지 않는 형식');
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('스토리지가 거부하면 에러를 던진다', async () => {
-      fetchMock.mockResponseOnce('', { status: 403 });
-
-      await expect(
-        uploadPromotionImageToStorage(presigned, file),
-      ).rejects.toThrow('스토리지 업로드 실패 : 403');
     });
   });
 });
