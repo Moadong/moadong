@@ -2,6 +2,8 @@ import useRecommendedClubs from '@/hooks/Queries/useRecommendedClubs';
 import { Club } from '@/types/club';
 import * as Styled from './RecommendedClubs.styles';
 
+const MAX_CLUBS = 3;
+
 interface RecommendedClubsProps {
   /** CategoryButtonList와 같은 한글 분과 라벨 */
   category: string;
@@ -26,7 +28,7 @@ const RecommendedClubs = ({
 
   return (
     <Styled.TagList>
-      {clubs.slice(0, 3).map((club) => (
+      {clubs.slice(0, MAX_CLUBS).map((club) => (
         <Styled.Tag
           key={club.id}
           to={`/clubDetail/@${encodeURIComponent(club.name)}`}
