@@ -264,6 +264,7 @@ export const Container = styled(InputContainer)<
   ${({ $semantic, $width }) =>
     $semantic &&
     css`
+      /* 작은 화면에서도 지정한 너비를 유지하고 max-width로 부모 폭을 넘지 않게 한다. */
       width: ${$width};
       ${semanticStyles}
     `}

@@ -34,6 +34,7 @@ describe('InputField', () => {
     );
     const { rerender } = render(fields(true));
     const first = screen.getByLabelText('새 비밀번호');
+    expect(screen.getByRole('button', { name: '재입력 보기' })).toBeVisible();
     const second = screen.getByLabelText('재입력');
     expect(first).toHaveAccessibleDescription('너무 짧습니다');
     expect(first).toBeInvalid();
@@ -49,9 +50,11 @@ describe('InputField', () => {
     const user = userEvent.setup();
     render(<InputField {...password} value='example' />);
     const input = screen.getByLabelText('새 비밀번호');
-    await user.click(screen.getByRole('button', { name: '보기' }));
+    await user.click(screen.getByRole('button', { name: '새 비밀번호 보기' }));
     expect(input).toHaveAttribute('type', 'text');
-    await user.click(screen.getByRole('button', { name: '숨기기' }));
+    await user.click(
+      screen.getByRole('button', { name: '새 비밀번호 숨기기' }),
+    );
     expect(input).toHaveAttribute('type', 'password');
     expect(input).toHaveAccessibleName('새 비밀번호');
     expect(input).toHaveValue('example');
@@ -108,15 +111,15 @@ describe('InputField', () => {
     await user.click(screen.getByRole('button', { name: '삭제' }));
     expect(onClear).toHaveBeenCalledTimes(1);
   });
-});
 
-it('비밀번호를 보던 중 읽기 전용으로 바뀌면 다시 가린다', async () => {
-  const user = userEvent.setup();
-  const { rerender } = render(<InputField {...password} value='example' />);
-  await user.click(screen.getByRole('button', { name: '보기' }));
-  rerender(<InputField {...password} value='example' readOnly />);
-  expect(screen.getByLabelText('새 비밀번호')).toHaveAttribute(
-    'type',
-    'password',
-  );
+  it('비밀번호를 보던 중 읽기 전용으로 바뀌면 다시 가린다', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<InputField {...password} value='example' />);
+    await user.click(screen.getByRole('button', { name: '새 비밀번호 보기' }));
+    rerender(<InputField {...password} value='example' readOnly />);
+    expect(screen.getByLabelText('새 비밀번호')).toHaveAttribute(
+      'type',
+      'password',
+    );
+  });
 });

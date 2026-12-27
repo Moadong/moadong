@@ -45,16 +45,26 @@ const InputField = ({
   const id = useId();
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
-  const semantic = variant === 'semantic';
+  const isSemantic = variant === 'semantic';
 
-  const canAct = !disabled && !(semantic && readOnly);
-  const showToggle = canAct && type === 'password';
+  // 기존 화면에서는 읽기 전용이어도 보조 버튼을 쓸 수 있어 새 스타일에서만 숨긴다.
+  const canUseActionButton = !disabled && !(isSemantic && readOnly);
+  const showToggle = canUseActionButton && type === 'password';
   const showClear =
-    canAct &&
+    canUseActionButton &&
     type === 'text' &&
     showClearButton &&
-    (!semantic || Boolean(value && onClear));
-  const showHelper = Boolean(helperText && (semantic || isError || isSuccess));
+    (!isSemantic || Boolean(value && onClear));
+  const getButtonVariant = () => {
+    if (showToggle) return 'password';
+    if (showClear) return 'text';
+    return 'none';
+  };
+  const fieldName = ariaLabel || label;
+  const toggleText = isPasswordVisible ? '숨기기' : '보기';
+  const showHelper = Boolean(
+    helperText && (isSemantic || isError || isSuccess),
+  );
   const showCount = showMaxChar && maxLength !== undefined;
   const description = [showHelper && id + '-helper', showCount && id + '-count']
     .filter(Boolean)
@@ -73,7 +83,7 @@ const InputField = ({
   return (
     <Styled.Container
       $width={width}
-      $semantic={semantic}
+      $semantic={isSemantic}
       $disabled={disabled}
       $readOnly={readOnly}
       $error={isError}
@@ -94,7 +104,7 @@ const InputField = ({
           $hasError={isError}
           $isSuccess={isSuccess}
           readOnly={readOnly}
-          $variant={showToggle ? 'password' : showClear ? 'text' : 'none'}
+          $variant={getButtonVariant()}
         />
         {showClear && (
           <Styled.ClearButton type='button' onClick={clearInput}>
@@ -103,13 +113,14 @@ const InputField = ({
         )}
         {showToggle && (
           <Styled.ToggleButton
+            aria-label={fieldName ? fieldName + ' ' + toggleText : undefined}
             type='button'
             onClick={() => setIsPasswordVisible((visible) => !visible)}
           >
-            {isPasswordVisible ? '숨기기' : '보기'}
+            {toggleText}
           </Styled.ToggleButton>
         )}
-        {semantic && readOnly && !disabled && (
+        {isSemantic && readOnly && !disabled && (
           <Styled.ReadOnlyText>읽기 전용</Styled.ReadOnlyText>
         )}
       </Styled.InputWrapper>
