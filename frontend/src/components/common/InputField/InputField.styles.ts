@@ -1,7 +1,9 @@
 import styled, { css } from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
+import { radius } from '@/styles/theme/radius';
 import { semanticColors } from '@/styles/theme/semanticColors';
+import { spacing } from '@/styles/theme/spacing';
 import { setTypography, typography } from '@/styles/theme/typography';
 
 const INPUT_RIGHT_PADDING = {
@@ -160,7 +162,7 @@ export const ReadOnlyText = styled.span`
   color: ${fg.neutralSecondary};
   ${setTypography(typography.paragraph.p5)}
   white-space: nowrap;
-  padding-right: 15px;
+  padding-right: ${spacing.field.horizontalInset};
 `;
 
 interface SemanticState {
@@ -177,7 +179,7 @@ const getBorderColor = ({ $disabled, $error }: SemanticState) => {
 
 const semanticStyles = css<SemanticState>`
   min-width: 0;
-  gap: 9px;
+  gap: ${spacing.field.contentGap};
   color: ${fg.neutral};
 
   ${Label} {
@@ -193,7 +195,7 @@ const semanticStyles = css<SemanticState>`
 
     min-height: 48px;
     border: 1px solid ${getBorderColor};
-    border-radius: 8px;
+    border-radius: ${radius.field};
     background: ${({ $disabled, $readOnly }) =>
       $disabled || $readOnly ? bg.neutralSubtle : bg.default};
 
@@ -208,9 +210,9 @@ const semanticStyles = css<SemanticState>`
     min-width: 0;
     align-self: stretch;
     height: auto;
-    padding: 0 10px 0 15px;
+    padding: 0 10px 0 ${spacing.field.horizontalInset};
     &:last-child {
-      padding-right: 15px;
+      padding-right: ${spacing.field.horizontalInset};
     }
     border: none;
     border-radius: 0;
@@ -232,7 +234,7 @@ const semanticStyles = css<SemanticState>`
     position: static;
     transform: none;
     align-self: stretch;
-    padding-right: 15px;
+    padding-right: ${spacing.field.horizontalInset};
     min-height: 44px;
     min-width: 24px;
     flex-shrink: 0;

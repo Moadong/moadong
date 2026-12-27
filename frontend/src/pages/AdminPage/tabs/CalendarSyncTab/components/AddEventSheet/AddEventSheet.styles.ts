@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 import { colors } from '@/styles/theme/colors';
+import { radius } from '@/styles/theme/radius';
+import { spacing } from '@/styles/theme/spacing';
 
 export const Body = styled.div`
   display: flex;
@@ -23,7 +25,8 @@ export const SaveArea = styled.div`
   flex-direction: column;
   gap: 8px;
   margin: 0 -20px ${SHEET_PADDING_BOTTOM};
-  padding: 10px 24px calc(20px + env(safe-area-inset-bottom));
+  padding: ${spacing.bottomAction.paddingTop} 24px
+    calc(${spacing.bottomAction.paddingBottom} + env(safe-area-inset-bottom));
 `;
 
 /** 버튼 영역이 투명이라 배경을 깔지 않으면 뒤 내용과 겹쳐 읽히지 않는다 */
@@ -40,7 +43,7 @@ export const SaveButton = styled.button`
   width: 100%;
   height: 52px;
   border: none;
-  border-radius: 14px;
+  border-radius: ${radius.bottomAction};
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;

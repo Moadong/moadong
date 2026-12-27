@@ -1,7 +1,9 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
+import { radius } from '@/styles/theme/radius';
 import { semanticColors } from '@/styles/theme/semanticColors';
+import { spacing } from '@/styles/theme/spacing';
 import { setTypography, typography } from '@/styles/theme/typography';
 
 export const TextAreaContainer = styled.div<{ $width: string }>`
@@ -104,7 +106,7 @@ const { fg, bg, stroke } = semanticColors;
 
 export const SemanticContainer = styled(TextAreaContainer)`
   min-width: 0;
-  gap: 9px;
+  gap: ${spacing.field.contentGap};
   color: ${fg.neutral};
 `;
 
@@ -149,7 +151,7 @@ export const Control = styled.div<{
   display: flex;
   align-items: flex-start;
 
-  border-radius: 8px;
+  border-radius: ${radius.field};
   background: ${({ $disabled, $readOnly }) =>
     $disabled || $readOnly ? bg.neutralSubtle : bg.default};
   border: 1px solid ${getBorderColor};
@@ -166,7 +168,7 @@ export const Multiline = styled.textarea`
   overflow: hidden;
   outline: none;
   border: 0;
-  padding: 13px 15px;
+  padding: 13px ${spacing.field.horizontalInset};
   box-sizing: border-box;
   background: transparent;
   ${setTypography(typography.paragraph.p4)}
@@ -182,7 +184,7 @@ export const Multiline = styled.textarea`
 `;
 
 export const ReadOnly = styled.span`
-  margin: 13px 15px 0 0;
+  margin: 13px ${spacing.field.horizontalInset} 0 0;
   ${setTypography(typography.paragraph.p5)}
   color: ${fg.neutralSecondary};
   white-space: nowrap;
@@ -196,7 +198,7 @@ export const Message = styled.div<{ $error?: boolean }>`
 `;
 
 export const ClearAction = styled.button`
-  margin: 13px 15px 0 0;
+  margin: 13px ${spacing.field.horizontalInset} 0 0;
   width: 24px;
   height: 24px;
   flex-shrink: 0;

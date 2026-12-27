@@ -1,6 +1,8 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
+import { radius } from '@/styles/theme/radius';
+import { spacing } from '@/styles/theme/spacing';
 import { setTypography, typography } from '@/styles/theme/typography';
 import { Z_INDEX } from '@/styles/zIndex';
 
@@ -20,7 +22,7 @@ export const ButtonArea = styled.div`
   button {
     width: 517px;
     height: 60px;
-    border-radius: 14px;
+    border-radius: ${radius.bottomAction};
     font-size: 20px;
     font-weight: 700;
   }
@@ -32,7 +34,8 @@ export const ButtonArea = styled.div`
     transform: translateX(-50%);
     width: 100%;
     max-width: 500px;
-    padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+    padding: ${spacing.bottomAction.paddingTop} 20px
+      calc(${spacing.bottomAction.paddingBottom} + env(safe-area-inset-bottom));
     background: transparent;
     box-shadow: none;
 

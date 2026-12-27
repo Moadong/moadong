@@ -5,6 +5,7 @@ import {
   FIXED_BOTTOM_BUTTON_AREA_HEIGHT,
 } from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea.styles';
 import { media } from '@/styles/mediaQuery';
+import { radius } from '@/styles/theme/radius';
 import { semanticColors } from '@/styles/theme/semanticColors';
 import { setTypography, typography } from '@/styles/theme/typography';
 
@@ -89,7 +90,7 @@ export const MobileActions = styled(ButtonArea)`
 export const SubmitButton = styled(Button)`
   && {
     ${setTypography(typography.etc.semibold15)}
-    border-radius: 10px;
+    border-radius: ${radius.button};
     color: ${fg.onDark};
     background: ${bg.neutralSolid};
     &:disabled {
