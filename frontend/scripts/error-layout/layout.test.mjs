@@ -167,16 +167,73 @@ for (const width of widths) {
         }
       });
 
-      await t.test('내용이 제목의 오류 설명을 참조하면 실패', async () => {
-        await page.locator('fieldset textarea').evaluate((content) => {
-          const title = content.form.querySelector('input');
-          content.setAttribute('aria-describedby', title.id + '-helper');
-        });
-        await assert.rejects(
-          page.evaluate(inspectErrors),
+      await t.test(
+        '숨겨진 오류 문구는 화면 밖에 있어도 숨김만 보고',
+        async () => {
+          const style = await page.addStyleTag({
+            content:
+              'fieldset > :first-child [id$="-helper"] { opacity: 0; transform: translateX(100vw); }',
+          });
+          try {
+            const [title] = await page.evaluate(inspectErrors);
+            assert.deepEqual(title.errors, ['오류 문구 숨김']);
+          } finally {
+            await style.evaluate((el) => el.remove());
+          }
+        },
+      );
+
+      for (const [name, keepOwn, expected] of [
+        [
+          '내용이 제목의 오류 설명만 참조',
+          false,
           /공지 내용 오류 설명 연결 누락/,
-        );
-      });
+        ],
+        [
+          '내용이 제목의 오류 설명도 함께 참조',
+          true,
+          /공지 내용 오류 설명 중복 연결/,
+        ],
+      ]) {
+        await t.test(name, async () => {
+          const content = page.locator('fieldset textarea');
+          const original = await content.evaluate((el, keep) => {
+            const ids = el.getAttribute('aria-describedby');
+            const other = el.form.querySelector('input').id + '-helper';
+            el.setAttribute(
+              'aria-describedby',
+              keep ? ids + ' ' + other : other,
+            );
+            return ids;
+          }, keepOwn);
+          try {
+            await assert.rejects(page.evaluate(inspectErrors), expected);
+          } finally {
+            await content.evaluate(
+              (el, ids) => el.setAttribute('aria-describedby', ids),
+              original,
+            );
+          }
+        });
+      }
+
+      await t.test(
+        '연결된 라벨이 없으면 aria-label과 ID 순으로 식별',
+        async () => {
+          const id = await page.locator('fieldset input').evaluate((input) => {
+            input.labels[0].remove();
+            input.setAttribute('aria-label', '대체 제목');
+            return input.id;
+          });
+          const [named] = await page.evaluate(inspectErrors);
+          assert.equal(named.label, '대체 제목');
+          await page
+            .locator('fieldset input')
+            .evaluate((input) => input.removeAttribute('aria-label'));
+          const [unnamed] = await page.evaluate(inspectErrors);
+          assert.equal(unnamed.label, id);
+        },
+      );
     } finally {
       await page.close();
     }

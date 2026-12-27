@@ -13,22 +13,29 @@ export function inspectErrors() {
       'input[aria-invalid="true"], textarea[aria-invalid="true"]',
     ),
   ].map((input) => {
-    const label = input.labels[0].innerText;
-    const helper = input.ariaDescribedByElements?.find(
-      (el) => el.id === input.id + '-helper',
+    const label =
+      input.labels[0]?.innerText.trim() ||
+      input.getAttribute('aria-label')?.trim() ||
+      input.id;
+    // 글자 수 등 다른 안내는 함께 연결할 수 있다.
+    const helpers = (input.ariaDescribedByElements ?? []).filter((el) =>
+      el.id.endsWith('-helper'),
     );
+    const helper = helpers.find((el) => el.id === input.id + '-helper');
     if (!helper?.textContent.trim())
       throw new Error(label + ' 오류 설명 연결 누락');
+    if (helpers.length > 1) throw new Error(label + ' 오류 설명 중복 연결');
 
     const range = document.createRange();
     range.selectNodeContents(helper);
     const rects = [...range.getClientRects()].filter(
       (r) => r.width && r.height,
     );
-    const errors = new Set();
+    const size = parseFloat(getComputedStyle(helper).fontSize);
     if (!rects.length || !helper.checkVisibility(visibility)) {
-      errors.add('오류 문구 숨김');
+      return { label, size, lines: 0, errors: ['오류 문구 숨김'] };
     }
+    const errors = new Set();
     // 조상까지 포함해 실제 표시 가능한 영역을 구한다. 잘려서 보이지 않는
     // 글자가 다음 라벨을 침범해도 겹침으로 중복 보고하지 않는다.
     const clip = {
@@ -83,7 +90,7 @@ export function inspectErrors() {
     }
     return {
       label,
-      size: parseFloat(getComputedStyle(helper).fontSize),
+      size,
       lines: new Set(rects.map((r) => r.top)).size,
       errors: [...errors],
     };
