@@ -51,7 +51,7 @@ import { typography } from './theme/typography';
     {[
       ['라벨과 입력란 사이', 'spacing.field.labelGap', spacing.field.labelGap],
       ['입력란 아래 안내와 글자 수 간격', 'spacing.field.contentGap', spacing.field.contentGap],
-      ['소개 정보 입력 묶음 사이', 'spacing.field.groupGap', spacing.field.groupGap],
+      ['입력 묶음 사이', 'spacing.field.groupGap', spacing.field.groupGap],
       ['입력란 좌우 여백', 'spacing.field.horizontalInset', spacing.field.horizontalInset],
       ['관리자 섹션 본문 항목 사이', 'spacing.section.contentGap', spacing.section.contentGap],
       ['하단 버튼 영역 위', 'spacing.bottomAction.paddingTop', spacing.bottomAction.paddingTop],
@@ -69,6 +69,25 @@ import { typography } from './theme/typography';
     ))}
   </tbody>
 </table>
+
+### 입력 폼 배치
+
+[행사 공지 작성 폼](?path=/story/design-system-event-notice-form--default)에서 한 줄과 여러 줄 입력을 같은 폭으로 배치한 예를 확인할 수 있다.
+
+- **입력란 내부**　두 입력란에 `variant="semantic"`과 `width="100%"`를 지정한다. 라벨 간격 8px, 하단 안내 간격 9px, 좌우 여백 15px와 반경 8px는 컴포넌트가 처리한다. 안내 문구가 길어지면 아래 항목이 밀릴 수 있도록 높이를 고정하지 않는다.
+- **입력란 사이**　부모가 최대 폭을 정하고 세로로 배치한다. 입력 묶음 사이에는 `spacing.field.groupGap`을 쓴다. 같은 16px이라도 관리자 섹션 본문의 `spacing.section.contentGap`과 용도가 다르다.
+- **저장 영역**　이 예제는 본문 안에 버튼을 둔다. PC에서는 오른쪽에 135px, `media.mobile`에서는 가용 폭 전체를 쓴다. 이 폭은 예제의 선택이다. 화면 하단에 고정할 때 쓰는 `spacing.bottomAction`은 적용하지 않는다.
+
+```tsx
+import styled from 'styled-components';
+import { spacing } from '@/styles/theme/spacing';
+
+const Fields = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${spacing.field.groupGap};
+`;
+```
 
 ## 원색 팔레트
 

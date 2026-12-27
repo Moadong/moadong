@@ -10,6 +10,12 @@ const meta = {
   parameters: {
     chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
+    docs: {
+      description: {
+        component:
+          '한 줄 제목은 SemanticText를 참고하세요. 기본 variant는 legacy입니다. semantic에서는 helperText가 항상 보이고 isError로 오류를 표시합니다. 글자 수는 하단에 표시합니다. [행사 공지 작성 폼](?path=/story/design-system-event-notice-form--default)에서 두 입력란을 함께 사용해 보세요.',
+      },
+    },
   },
   tags: ['autodocs'],
   argTypes: {
@@ -214,6 +220,19 @@ export const SemanticDefault: Story = {
   },
   args: field,
   render: InputRender,
+};
+
+export const SemanticText: Story = {
+  ...SemanticDefault,
+  args: {
+    variant: 'semantic',
+    type: 'text',
+    label: '공지 제목',
+    width: '100%',
+    maxLength: 50,
+    placeholder: '예) 봄 학기 동아리 설명회',
+    helperText: '행사 이름을 포함해 50자 이내로 작성해 주세요.',
+  },
 };
 
 export const SemanticFocused: Story = {
