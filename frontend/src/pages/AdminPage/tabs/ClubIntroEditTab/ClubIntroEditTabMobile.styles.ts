@@ -14,6 +14,16 @@ export const MobileContainer = styled.div`
   margin: 0 auto;
   box-shadow: 0px 2px 12px rgba(0, 0, 0, 0.04);
 
+  > header {
+    min-height: 48px;
+    height: auto;
+    word-break: keep-all;
+
+    @media (max-width: 188px) {
+      padding-inline: 4px;
+    }
+  }
+
   ${media.mobile} {
     max-width: 100%;
     margin: 0;
