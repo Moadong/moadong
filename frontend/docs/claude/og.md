@@ -35,6 +35,8 @@ React SPA는 클라이언트 사이드 렌더링이라 카카오톡/페이스북
 - `@graph`에 `WebPage` + `FAQPage`
 - `<body>` — `h1`, 서비스 설명, `학생이 자주 묻는 질문`·`동아리 운영진이 자주 묻는 질문` `dl`
 
+**동아리 유형 테스트 `/club-type`** (`buildClubTypeHtml`) — 친구 링크(`?friend=공연`)는 그 유형의 이름과 설명을, 시작 주소와 본인 결과 주소(`?a=`)는 테스트 소개를 내려준다. 문구는 화면과 같은 `src/pages/ClubTypePage/clubTypeData.ts`를 읽으므로 이 파일도 `@/` 별칭이나 다른 모듈을 import하지 않는다. `og:url`에는 `friend`를 남긴다. 시작 주소를 넣으면 봇이 그쪽을 대표로 읽어 친구 캐릭터가 빠질 수 있다. 이미지는 유형과 무관하게 기본 `og_image.png`다.
+
 `/club-union`은 커버하지 않는다. 문구가 React 컴포넌트·상수에 있어 middleware로 옮기면 복제본이 생기고 드리프트하는데, 답변엔진 관점의 이득은 작다.
 
 값이 비어 있으면 해당 항목·섹션은 통째로 생략된다(`nonEmpty` / `buildSection`). JSON-LD는 `</script>` 조기 종료를 막기 위해 모든 `<`를 유니코드 이스케이프 시퀀스 `\u003c`로 치환한다(`toJsonLdScript`).
@@ -45,6 +47,7 @@ React SPA는 클라이언트 사이드 렌더링이라 카카오톡/페이스북
 
 - `/` — 홈 (동아리 목록)
 - `/introduce` — 서비스 소개 (자주 묻는 질문)
+- `/club-type` — 동아리 유형 테스트 (`?friend=`면 친구 캐릭터)
 - `/club/:objectId` — 클럽 상세 (ObjectId)
 - `/clubDetail/:objectId`
 - `/club/@:clubName` — 클럽 상세 (이름)

@@ -1,6 +1,12 @@
 /// <reference types="node" />
 
 import {
+  CLUB_TYPE_ORDER,
+  CLUB_TYPE_QUESTIONS,
+  CLUB_TYPE_TITLE,
+  CLUB_TYPES,
+} from './src/pages/ClubTypePage/clubTypeData';
+import {
   CLUB_FAQ,
   STUDENT_FAQ,
   type IntroduceFaqItem,
@@ -375,6 +381,49 @@ function buildIntroduceHtml(): string {
 </html>`;
 }
 
+/**
+ * 동아리 유형 테스트: 친구 링크(`?friend=공연`)는 그 유형의 이름과 설명을, 나머지는 테스트 소개를 내려준다.
+ * 문구는 화면과 같은 clubTypeData.ts를 읽는다.
+ */
+function buildClubTypeHtml(friend: string | null): string {
+  const id = CLUB_TYPE_ORDER.find((typeId) => typeId === friend);
+  const type = id && CLUB_TYPES[id];
+  const start = `${SITE_URL}/club-type`;
+  // og:url이 시작 주소면 스크랩 봇이 그쪽을 대표로 읽어 친구 캐릭터가 빠질 수 있다
+  const canonical = id ? `${start}?friend=${encodeURIComponent(id)}` : start;
+  const title = escapeHtml(
+    type
+      ? `친구의 동아리 캐릭터는 ${type.name}`
+      : `${CLUB_TYPE_TITLE} - 모아동`,
+  );
+  const description = escapeHtml(
+    type
+      ? `${type.description.join(' ')} 나는 어떤 캐릭터일까요?`
+      : `${CLUB_TYPE_QUESTIONS.length}가지 질문으로 내 캐릭터를 찾고, 어울리는 부경대학교 동아리를 만나 보세요.`,
+  );
+
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>${title}</title>
+  <meta name="description" content="${description}" />
+  <link rel="canonical" href="${canonical}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:image" content="${DEFAULT_OG_IMAGE}" />
+  <meta property="og:url" content="${canonical}" />
+  <meta property="og:site_name" content="모아동" />
+</head>
+<body>
+  <h1>${title}</h1>
+  <p>${description}</p>
+  <p><a href="${start}">${CLUB_TYPE_TITLE}</a></p>
+</body>
+</html>`;
+}
+
 function htmlResponse(html: string): Response {
   return new Response(html, {
     headers: {
@@ -419,10 +468,12 @@ export default async function middleware(request: Request) {
   const ua = request.headers.get('user-agent') ?? '';
   if (!CRAWLER_PATTERN.test(ua)) return;
 
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
 
   if (pathname === '/') return renderHome();
   if (pathname === '/introduce') return htmlResponse(buildIntroduceHtml());
+  if (pathname === '/club-type')
+    return htmlResponse(buildClubTypeHtml(searchParams.get('friend')));
 
   // /club/:clubId, /clubDetail/:clubId, /club/@:clubName, /clubDetail/@:clubName 매칭
   const match = pathname.match(/^\/club(?:Detail)?\/([a-f0-9]{24}|@[^/]+)$/i);
@@ -469,5 +520,11 @@ export default async function middleware(request: Request) {
 }
 
 export const config = {
-  matcher: ['/', '/introduce', '/club/:path*', '/clubDetail/:path*'],
+  matcher: [
+    '/',
+    '/introduce',
+    '/club-type',
+    '/club/:path*',
+    '/clubDetail/:path*',
+  ],
 };

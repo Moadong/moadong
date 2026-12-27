@@ -9,6 +9,7 @@ import { Club } from '@/types/club';
 import {
   CLUB_TYPE_ORDER,
   CLUB_TYPE_QUESTIONS,
+  CLUB_TYPE_TITLE,
   CLUB_TYPES,
   ClubTypeId,
 } from './clubTypeData';
@@ -20,7 +21,6 @@ import ClubTypeQuiz from './components/ClubTypeQuiz';
 import { parseAnswers, rankClubTypes, resultReasons } from './rankClubTypes';
 import { saveClubTypeImage } from './saveClubTypeImage';
 
-const TITLE = '나의 동아리 캐릭터 찾기';
 const TOTAL = CLUB_TYPE_QUESTIONS.length;
 /**
  * Quiz 이벤트를 평화축제 퀴즈와 같이 쓰고 `quiz` 속성으로 가른다. 상시 기능이라 시즌 행사용 `festival`은 쓰지 않는다
@@ -130,7 +130,7 @@ const ClubTypePage = () => {
       link.searchParams.set('friend', mainId);
       const url = link.href;
       handleShare({
-        title: TITLE,
+        title: CLUB_TYPE_TITLE,
         text: `나의 동아리 캐릭터는 '${main.name}'! 너는 뭐야?\n${url}`,
         url,
       });

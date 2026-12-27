@@ -1,3 +1,6 @@
+// middleware.ts도 이 파일을 읽어 공유 미리보기를 만든다. `@/` 별칭이나 다른 모듈을 import하지 않는다.
+export const CLUB_TYPE_TITLE = '나의 동아리 캐릭터 찾기';
+
 /** 메인 카테고리 id와 같은 값이다. 종교는 성향 테스트로 권하지 않기로 해서 채점하지 않는다. */
 export type ClubTypeId = '운동' | '공연' | '학술' | '봉사' | '취미교양';
 
