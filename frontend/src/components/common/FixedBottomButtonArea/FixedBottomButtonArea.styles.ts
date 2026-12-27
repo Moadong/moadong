@@ -9,11 +9,11 @@ import { Z_INDEX } from '@/styles/zIndex';
 const FIXED_BUTTON_HEIGHT = 50;
 const { paddingTop, paddingBottom } = spacing.bottomAction;
 
+const pxToNumber = (value: `${number}px`) => Number.parseFloat(value);
+
 /** 모바일·태블릿 고정 영역 높이(px). 안전 영역은 화면별로 더한다. */
 export const FIXED_BOTTOM_BUTTON_AREA_HEIGHT =
-  Number.parseFloat(paddingTop) +
-  FIXED_BUTTON_HEIGHT +
-  Number.parseFloat(paddingBottom);
+  pxToNumber(paddingTop) + FIXED_BUTTON_HEIGHT + pxToNumber(paddingBottom);
 
 export const ButtonArea = styled.div<{ $save?: boolean }>`
   position: sticky;
