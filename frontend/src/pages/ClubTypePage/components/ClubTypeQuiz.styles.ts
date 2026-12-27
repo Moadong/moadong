@@ -1,7 +1,7 @@
 import styled, { css, keyframes } from 'styled-components';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
-import { CHALKBOARD } from '../clubTypeColors';
+import { CHALKBOARD } from '../constants/clubTypeColors';
 
 // 새 문항이 칠판에 적히는 한 번의 등장. 그 외에는 움직이지 않는다.
 const write = keyframes`

@@ -5,7 +5,7 @@ import ClubStateBox from '@/components/ClubStateBox/ClubStateBox';
 import useRecommendedClubs from '@/hooks/Queries/useRecommendedClubs';
 import { Club } from '@/types/club';
 import cdnImage from '@/utils/cdnImage';
-import { ClubTypeId } from '../clubTypeData';
+import { ClubTypeId } from '../data/clubTypeData';
 import * as Styled from './ClubRecommendations.styles';
 
 const PAGE_SIZE = 3;

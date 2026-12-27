@@ -1,6 +1,6 @@
 import { ReactNode, useId } from 'react';
-import { ANIMAL_CHALK as C } from '../clubTypeColors';
-import { ClubTypeId } from '../clubTypeData';
+import { ANIMAL_CHALK as C } from '../constants/clubTypeColors';
+import { ClubTypeId } from '../data/clubTypeData';
 import * as Styled from './ClubTypeAnimal.styles';
 
 const Eye = ({ cx, cy, r = 4 }: { cx: number; cy: number; r?: number }) => (

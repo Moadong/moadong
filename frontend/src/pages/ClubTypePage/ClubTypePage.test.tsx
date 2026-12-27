@@ -6,7 +6,7 @@ import { ThemeProvider } from 'styled-components';
 import { USER_EVENT } from '@/constants/eventName';
 import { theme } from '@/styles/theme';
 import ClubTypePage from './ClubTypePage';
-import * as imageExport from './saveClubTypeImage';
+import * as imageExport from './utils/saveClubTypeImage';
 
 jest.mock(
   '@/assets/images/logos/default_profile_image.svg',

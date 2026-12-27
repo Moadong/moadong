@@ -2,7 +2,7 @@ import {
   CLUB_TYPE_ORDER,
   CLUB_TYPE_QUESTIONS,
   ClubTypeId,
-} from './clubTypeData';
+} from '../data/clubTypeData';
 
 /** 문항 수만큼 0~3 숫자를 이은 문자열. 결과 링크의 `?a=` 값이다 */
 export const ANSWERS_PATTERN = new RegExp(

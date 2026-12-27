@@ -1,6 +1,6 @@
 import logoUrl from '@/assets/images/logos/moadong_name_logo.svg';
-import { CHALKBOARD as chalk } from './clubTypeColors';
-import { ClubType } from './clubTypeData';
+import { CHALKBOARD as chalk } from '../constants/clubTypeColors';
+import { ClubType } from '../data/clubTypeData';
 
 const loadImage = async (src: string) => {
   const image = new Image();

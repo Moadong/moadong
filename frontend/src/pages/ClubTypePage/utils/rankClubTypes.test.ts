@@ -1,4 +1,4 @@
-import { CLUB_TYPE_ORDER, CLUB_TYPE_QUESTIONS } from './clubTypeData';
+import { CLUB_TYPE_ORDER, CLUB_TYPE_QUESTIONS } from '../data/clubTypeData';
 import { parseAnswers, rankClubTypes, scoreClubTypes } from './rankClubTypes';
 
 describe('동아리 유형 테스트 데이터', () => {

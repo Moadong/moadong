@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ClubTypeQuestion } from '../clubTypeData';
+import { ClubTypeQuestion } from '../data/clubTypeData';
 import * as Styled from './ClubTypeQuiz.styles';
 
 /** 칸이 칠해진 걸 보여 준 뒤 다음 문항으로 넘어가기까지의 시간 */

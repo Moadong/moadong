@@ -1,7 +1,7 @@
 import styled, { css, keyframes } from 'styled-components';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
-import { CHALKBOARD } from '../clubTypeColors';
+import { CHALKBOARD } from '../constants/clubTypeColors';
 
 // 분필로 그리는 한 번의 등장 동작. 그 외에는 움직이지 않는다.
 const draw = keyframes`

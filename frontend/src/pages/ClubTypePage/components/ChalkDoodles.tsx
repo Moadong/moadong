@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { CHALKBOARD } from '../clubTypeColors';
+import { CHALKBOARD } from '../constants/clubTypeColors';
 
 /**
  * 칠판에 분필로 끄적인 동아리 낙서. 모든 선에 pathLength=1을 줘서

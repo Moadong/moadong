@@ -1,4 +1,4 @@
-import { CHALKBOARD } from '../clubTypeColors';
+import { CHALKBOARD } from '../constants/clubTypeColors';
 import { DOODLES } from './ChalkDoodles';
 import * as Styled from './ClubTypeIntro.styles';
 

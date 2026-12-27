@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
-import { CHALKBOARD } from './clubTypeColors';
+import { CHALKBOARD } from '../constants/clubTypeColors';
 
 export const Page = styled.main`
   display: flex;

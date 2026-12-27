@@ -5,7 +5,7 @@ import {
   CLUB_TYPE_QUESTIONS,
   CLUB_TYPE_TITLE,
   CLUB_TYPES,
-} from './src/pages/ClubTypePage/clubTypeData';
+} from './src/pages/ClubTypePage/data/clubTypeData';
 import {
   CLUB_FAQ,
   STUDENT_FAQ,

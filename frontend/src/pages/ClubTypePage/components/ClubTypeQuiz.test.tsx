@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { theme } from '@/styles/theme';
-import { CLUB_TYPE_QUESTIONS } from '../clubTypeData';
+import { CLUB_TYPE_QUESTIONS } from '../data/clubTypeData';
 import ClubTypeQuiz from './ClubTypeQuiz';
 
 const renderQuiz = (onSelect: jest.Mock) =>
