@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { changePassword } from '@/apis/auth';
 import InputField from '@/components/common/InputField/InputField';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
-import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/constants/adminContact';
 import { PASSWORD_MAX } from '@/constants/adminFieldLimits';
 import { ADMIN_EVENT, INPUT_FIELD, PAGE_VIEW } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useDevice from '@/hooks/useDevice';
+import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminContact';
 import * as Styled from './AccountEditTab.styles';
 
 const PASSWORD_REGEX =
@@ -17,6 +17,7 @@ const PASSWORD_REGEX =
 const AccountEditTab = () => {
   const { isMobile, isTablet } = useDevice();
   const compact = isMobile || isTablet;
+  const Actions = compact ? Styled.MobileActions : Styled.DesktopActions;
   const navigate = useNavigate();
   const trackEvent = useMixpanelTrack();
   useTrackPageView(PAGE_VIEW.ADMIN_ACCOUNT_EDIT_PAGE);
@@ -99,59 +100,67 @@ const AccountEditTab = () => {
           </a>
           에게 <span>연락해 주세요.</span>
         </Styled.GuidanceBox>
-        <Styled.FieldList>
-          <InputField
-            variant='semantic'
-            label='새 비밀번호'
-            placeholder='새 비밀번호 입력'
-            type='password'
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            onClear={() => {
-              setNewPassword('');
-              trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
-                field: INPUT_FIELD.NEW_PASSWORD,
-              });
-            }}
-            maxLength={PASSWORD_MAX}
-            isError={isPasswordInvalid}
-            helperText={
-              isPasswordInvalid
-                ? '영문, 숫자, 특수문자(!@#$%^)를 포함해 8~20자로 입력해 주세요.'
-                : '영문, 숫자, 특수문자(!@#$%^) 포함 8~20자'
-            }
-          />
-          <InputField
-            variant='semantic'
-            label='새 비밀번호 재입력'
-            placeholder='한 번 더 입력해 주세요'
-            type='password'
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            onClear={() => {
-              setConfirmPassword('');
-              trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
-                field: INPUT_FIELD.CONFIRM_PASSWORD,
-              });
-            }}
-            maxLength={PASSWORD_MAX}
-            isError={isMismatch}
-            helperText={
-              isMismatch
-                ? '비밀번호가 일치하지 않습니다.'
-                : '위와 같은 비밀번호를 입력해 주세요.'
-            }
-          />
-        </Styled.FieldList>
-        <Styled.Actions>
-          <Styled.SubmitButton
-            width='100%'
-            onClick={handleChangePassword}
-            disabled={isLoading || (compact && !canSubmit)}
-          >
-            {isLoading ? '변경 중...' : '비밀번호 변경하기'}
-          </Styled.SubmitButton>
-        </Styled.Actions>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (compact && !canSubmit) return;
+            void handleChangePassword();
+          }}
+        >
+          <Styled.FieldList>
+            <InputField
+              variant='semantic'
+              label='새 비밀번호'
+              placeholder='새 비밀번호 입력'
+              type='password'
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              onClear={() => {
+                setNewPassword('');
+                trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
+                  field: INPUT_FIELD.NEW_PASSWORD,
+                });
+              }}
+              maxLength={PASSWORD_MAX}
+              isError={isPasswordInvalid}
+              helperText={
+                isPasswordInvalid
+                  ? '영문, 숫자, 특수문자(!@#$%^)를 포함해 8~20자로 입력해 주세요.'
+                  : '영문, 숫자, 특수문자(!@#$%^) 포함 8~20자'
+              }
+            />
+            <InputField
+              variant='semantic'
+              label='새 비밀번호 재입력'
+              placeholder='한 번 더 입력해 주세요'
+              type='password'
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              onClear={() => {
+                setConfirmPassword('');
+                trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
+                  field: INPUT_FIELD.CONFIRM_PASSWORD,
+                });
+              }}
+              maxLength={PASSWORD_MAX}
+              isError={isMismatch}
+              helperText={
+                isMismatch
+                  ? '비밀번호가 일치하지 않습니다.'
+                  : '위와 같은 비밀번호를 입력해 주세요.'
+              }
+            />
+          </Styled.FieldList>
+          <Actions>
+            <Styled.SubmitButton
+              width='100%'
+              type='submit'
+              disabled={isLoading || (compact && !canSubmit)}
+            >
+              {isLoading ? '변경 중...' : '비밀번호 변경하기'}
+            </Styled.SubmitButton>
+          </Actions>
+        </form>
       </Styled.Content>
     </Styled.Container>
   );

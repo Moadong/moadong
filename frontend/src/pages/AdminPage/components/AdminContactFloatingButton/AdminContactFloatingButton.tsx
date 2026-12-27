@@ -1,6 +1,6 @@
 import KakaoIcon from '@/assets/images/icons/kakao.svg?react';
-import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/constants/adminContact';
 import { useScrollTrigger } from '@/hooks/Scroll/useScrollTrigger';
+import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminContact';
 import * as Styled from './AdminContactFloatingButton.styles';
 
 const AdminContactFloatingButton = () => {

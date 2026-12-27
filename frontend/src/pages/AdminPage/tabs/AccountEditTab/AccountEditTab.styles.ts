@@ -1,10 +1,12 @@
 import styled from 'styled-components';
 import Button from '@/components/common/Button/Button';
-import { FIXED_BOTTOM_BUTTON_AREA_HEIGHT } from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea.styles';
+import {
+  ButtonArea,
+  FIXED_BOTTOM_BUTTON_AREA_HEIGHT,
+} from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea.styles';
 import { media } from '@/styles/mediaQuery';
 import { semanticColors } from '@/styles/theme/semanticColors';
 import { setTypography, typography } from '@/styles/theme/typography';
-import { Z_INDEX } from '@/styles/zIndex';
 
 const { bg, fg } = semanticColors;
 
@@ -69,15 +71,17 @@ export const FieldList = styled.div`
   gap: 24px;
 `;
 
-export const Actions = styled.div`
+export const DesktopActions = styled.div`
   margin-top: 38px;
-  ${media.tablet} {
-    position: fixed;
-    z-index: ${Z_INDEX.clubDetailFooter};
-    inset: auto 0 0;
-    max-width: 500px;
-    margin: 0 auto;
-    padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+
+  button {
+    height: 48px;
+  }
+`;
+
+// 공통 하단 영역의 높이와 safe area를 유지하고 이 화면의 배경색만 적용한다.
+export const MobileActions = styled(ButtonArea)`
+  && {
     background: ${bg.default};
   }
 `;
@@ -85,16 +89,13 @@ export const Actions = styled.div`
 export const SubmitButton = styled(Button)`
   && {
     ${setTypography(typography.etc.semibold15)}
-    height: 48px;
+    border-radius: 10px;
     color: ${fg.onDark};
     background: ${bg.neutralSolid};
     &:disabled {
       color: ${fg.neutralSubtle};
       background: ${bg.neutralSubtle};
       opacity: 1;
-    }
-    ${media.tablet} {
-      height: 50px;
     }
   }
 `;

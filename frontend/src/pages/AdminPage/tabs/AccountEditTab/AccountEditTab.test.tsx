@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { changePassword } from '@/apis/auth';
 import { ADMIN_EVENT } from '@/constants/eventName';
@@ -70,6 +71,16 @@ describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
     expect(submit).toBeEnabled();
   });
 
+  it('재입력란에서 Enter로 한 번 제출한다', async () => {
+    const user = userEvent.setup();
+    const { confirm, fill } = setup(width);
+    fill(valid, valid);
+    await user.click(confirm);
+    await user.keyboard('{Enter}');
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    expect(changePassword).toHaveBeenCalledWith({ password: valid });
+  });
+
   it('저장 중 중복 요청을 막고 성공하면 입력을 비우고 길이만 기록한다', async () => {
     jest.mocked(changePassword).mockResolvedValueOnce(undefined);
     const { password, confirm, submit, fill } = setup(width);
@@ -127,4 +138,15 @@ it('안내 문구에서 기존 운영진 문의 채널을 새 탭으로 연다',
   expect(link).toHaveAttribute('href', 'https://open.kakao.com/o/s21dRWjh');
   expect(link).toHaveAttribute('target', '_blank');
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+it('모바일에서 두 값이 다르면 Enter로도 제출하지 않는다', async () => {
+  const user = userEvent.setup();
+  const alert = jest.spyOn(window, 'alert').mockImplementation(() => {});
+  const { confirm, fill } = setup(390);
+  fill(valid, valid + '!');
+  await user.click(confirm);
+  await user.keyboard('{Enter}');
+  expect(changePassword).not.toHaveBeenCalled();
+  expect(alert).not.toHaveBeenCalled();
 });
