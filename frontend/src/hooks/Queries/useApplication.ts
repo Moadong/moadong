@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   deleteApplication,
@@ -31,16 +32,40 @@ export const useGetApplicationList = () => {
   });
 };
 
+// 서버는 한국 시간 매월 1일 0시에 동아리별 생성 횟수를 초기화한다.
+const nextQuotaReset = () => {
+  const kstOffset = 9 * 60 * 60 * 1000;
+  const now = new Date(Date.now() + kstOffset);
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) - kstOffset;
+};
+
 export const useAiDraftQuota = (
   clubId: string | undefined,
   enabled: boolean = true,
 ) => {
-  return useQuery({
-    queryKey: queryKeys.application.aiDraftQuota(clubId || 'unknown'),
+  const active = !!clubId && enabled;
+  const [resetAt, setResetAt] = useState(nextQuotaReset);
+
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const next = nextQuotaReset();
+      setResetAt(next);
+      // 한 달은 브라우저 타이머의 최대 지연 시간(약 24.8일)을 넘을 수 있다.
+      timer = setTimeout(schedule, Math.min(next - Date.now(), 2_147_483_647));
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [active]);
+
+  const { data } = useQuery({
+    queryKey: queryKeys.application.aiDraftQuota(clubId || 'unknown', resetAt),
     queryFn: () => getAiDraftQuota(),
-    enabled: !!clubId && enabled,
+    enabled: active,
     staleTime: 60 * 1000,
   });
+  return { data, resetAt };
 };
 
 export const useDeleteApplication = () => {

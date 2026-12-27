@@ -27,8 +27,8 @@ export const queryKeys = {
     all: ['applicationForm'] as const,
     detail: (clubId: string, applicationFormId: string) =>
       ['applicationForm', clubId, applicationFormId] as const,
-    aiDraftQuota: (clubId: string) =>
-      ['applicationForm', 'aiDraftQuota', clubId] as const,
+    aiDraftQuota: (clubId: string, resetAt: number) =>
+      ['applicationForm', 'aiDraftQuota', clubId, resetAt] as const,
   },
   club: {
     all: ['clubs'] as const,

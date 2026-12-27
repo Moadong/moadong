@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import addIcon from '@/assets/images/icons/add_icon.svg';
 import closeCircleIcon from '@/assets/images/icons/close_circle_icon.svg';
 import ClearButtonIcon from '@/assets/images/icons/dark_clear_button_icon.svg?react';
 import AddItemButton from '@/pages/AdminPage/components/AddItemButton/AddItemButton';
@@ -66,8 +65,7 @@ const AwardSemesterCard = ({
         </Styled.AchievementRow>
       ))}
 
-      <AddItemButton type='button' onClick={handleAddAchievement}>
-        <img src={addIcon} alt='' width={16} height={16} />
+      <AddItemButton withIcon type='button' onClick={handleAddAchievement}>
         수상내역 추가
       </AddItemButton>
     </Styled.Card>

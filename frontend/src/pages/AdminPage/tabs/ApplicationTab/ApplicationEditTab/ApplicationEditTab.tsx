@@ -47,6 +47,7 @@ import { useQuestionEditor } from './hooks/useQuestionEditor';
 import { getSaveFailureType } from './utils/getSaveFailureType';
 import { hasUserInput } from './utils/hasUserInput';
 
+const AI_DRAFT_LIMIT_ID = 'ai-draft-limit';
 const AI_DRAFT_COACHMARK_DESCRIPTION_ID = 'ai-draft-coachmark-description';
 
 const ApplicationEditTab = () => {
@@ -130,10 +131,22 @@ const ApplicationEditor = ({
     !isMobileLayout &&
     !formId &&
     applicationFormMode === ApplicationFormMode.INTERNAL;
-  const { data: draftQuota } = useAiDraftQuota(clubId, isDraftButtonVisible);
+  const { data: draftQuota, resetAt } = useAiDraftQuota(
+    clubId,
+    isDraftButtonVisible,
+  );
   // 생성 성공/429로 갱신된 값을 즉시 반영 (quota 조회 전·실패 시에도 동작)
-  const [remainingOverride, setRemainingOverride] = useState<number>();
-  const remaining = remainingOverride ?? draftQuota?.remaining;
+  const [remainingOverride, setRemainingOverride] = useState<{
+    clubId: typeof clubId;
+    resetAt: number;
+    remaining: number;
+  }>();
+  const remaining =
+    remainingOverride &&
+    remainingOverride.clubId === clubId &&
+    remainingOverride.resetAt === resetAt
+      ? remainingOverride.remaining
+      : draftQuota?.remaining;
   const isDraftLimitReached = remaining === 0;
   // 저장된 지원서가 AI 초안에서 출발했는지 구분한다
   const [draftSource, setDraftSource] = useState<'manual' | 'ai' | 'template'>(
@@ -237,7 +250,9 @@ const ApplicationEditor = ({
 
   const { mutate: generateDraft, isPending: isGenerating } = useMutation({
     mutationFn: generateApplicationDraft,
-    onSuccess: (draft) => {
+    // 월말에 시작한 요청이 다음 달에 끝나도 새 달의 횟수를 덮어쓰지 않는다.
+    onMutate: () => ({ clubId, resetAt }),
+    onSuccess: (draft, _, period) => {
       if (!draft) return;
       const nameQuestion = { ...INITIAL_FORM_DATA.questions![0] };
       const draftQuestions = draft.questions.map((q, index) => ({
@@ -257,7 +272,7 @@ const ApplicationEditor = ({
         remaining: draft.remaining,
       });
       if (typeof draft.remaining === 'number') {
-        setRemainingOverride(draft.remaining);
+        setRemainingOverride({ ...period, remaining: draft.remaining });
       }
       if (!draft.aiGenerated) {
         alert(
@@ -265,9 +280,9 @@ const ApplicationEditor = ({
         );
       }
     },
-    onError: (err: Error) => {
+    onError: (err: Error, _, period) => {
       if (err instanceof ApiError && err.status === 429) {
-        setRemainingOverride(0);
+        if (period) setRemainingOverride({ ...period, remaining: 0 });
         trackEvent(ADMIN_EVENT.AI_DRAFT_LIMIT_REACHED);
         alert('이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.');
         return;
@@ -289,6 +304,24 @@ const ApplicationEditor = ({
       );
     },
   });
+
+  const showDraftLimit = !isGenerating && isDraftLimitReached;
+
+  const getDraftButtonLabel = () => {
+    if (isGenerating) return '초안 생성 중…';
+    if (showDraftLimit) return '이번 달 0회 남음';
+    return (
+      <>
+        <span aria-hidden='true'>✦</span> AI로 초안 생성
+      </>
+    );
+  };
+
+  const getDraftButtonDescriptionId = () => {
+    if (showDraftLimit) return AI_DRAFT_LIMIT_ID;
+    if (isCoachmarkVisible) return AI_DRAFT_COACHMARK_DESCRIPTION_ID;
+    return undefined;
+  };
 
   const handleGenerateDraft = () => {
     // 보이는지가 아니라 본 적 있는지로 판단한다. 남은 횟수를 받기 전에 눌러도 생성 응답의 남은 횟수로 나중에 뜨지 않게 하려는 것이다
@@ -374,7 +407,9 @@ const ApplicationEditor = ({
       {isGenerating && (
         <Styled.AiLoadingOverlay>
           <Spinner height='auto' />
-          <Styled.AiLoadingText>지원서 자동 생성 중...</Styled.AiLoadingText>
+          <Styled.AiLoadingText role='status'>
+            지원서 자동 생성 중...
+          </Styled.AiLoadingText>
         </Styled.AiLoadingOverlay>
       )}
       <PageContainer>
@@ -399,26 +434,36 @@ const ApplicationEditor = ({
           </Styled.ChangeButtonWrapper>
           {isDraftButtonVisible && (
             <Styled.AiDraftActions>
-              {typeof remaining === 'number' && (
-                <Styled.AiDraftRemaining>
-                  이번 달 {remaining}회 남음
+              {showDraftLimit ? (
+                <Styled.AiDraftRemaining id={AI_DRAFT_LIMIT_ID}>
+                  다음 달에 다시 이용할 수 있어요.
                 </Styled.AiDraftRemaining>
+              ) : (
+                typeof remaining === 'number' &&
+                remaining > 0 && (
+                  <Styled.AiDraftRemaining>
+                    이번 달 {remaining}회 남음
+                  </Styled.AiDraftRemaining>
+                )
               )}
               <Styled.AiDraftButton
+                type='button'
                 onClick={handleGenerateDraft}
                 disabled={isGenerating || isDraftLimitReached}
+                aria-busy={isGenerating}
+                aria-label={
+                  showDraftLimit
+                    ? 'AI로 초안 생성, 이번 달 0회 남음'
+                    : undefined
+                }
                 title={
-                  isDraftLimitReached
+                  showDraftLimit
                     ? '이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'
                     : undefined
                 }
-                aria-describedby={
-                  isCoachmarkVisible
-                    ? AI_DRAFT_COACHMARK_DESCRIPTION_ID
-                    : undefined
-                }
+                aria-describedby={getDraftButtonDescriptionId()}
               >
-                ✨ AI로 초안 생성
+                {getDraftButtonLabel()}
               </Styled.AiDraftButton>
               {isCoachmarkVisible && (
                 <AiDraftCoachmark
