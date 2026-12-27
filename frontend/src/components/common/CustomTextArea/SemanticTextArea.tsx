@@ -32,7 +32,7 @@ const SemanticTextArea = ({
   return (
     <Styled.SemanticContainer $width={width}>
       {(label || showCount) && (
-        <Styled.Header>
+        <Styled.Header $hasLabel={Boolean(label)}>
           {label && (
             <Styled.SemanticLabel htmlFor={id}>{label}</Styled.SemanticLabel>
           )}

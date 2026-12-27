@@ -8,4 +8,5 @@ export const radius = {
   field: radii[8],
   button: radii[10],
   bottomAction: radii[14],
+  mobileSave: radii[10],
 } as const;

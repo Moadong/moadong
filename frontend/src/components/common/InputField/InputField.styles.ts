@@ -179,12 +179,11 @@ const getBorderColor = ({ $disabled, $error }: SemanticState) => {
 
 const semanticStyles = css<SemanticState>`
   min-width: 0;
-  gap: ${spacing.field.contentGap};
   color: ${fg.neutral};
 
   ${Label} {
     ${setTypography(typography.etc.semibold15)}
-    margin: 0;
+    margin: 0 0 ${spacing.field.labelGap};
     line-height: 22px;
     word-break: keep-all;
     overflow-wrap: anywhere;
@@ -247,7 +246,7 @@ const semanticStyles = css<SemanticState>`
 
   ${HelperText}, ${CharCount} {
     position: static;
-    margin: 0;
+    margin: ${spacing.field.contentGap} 0 0;
     white-space: normal;
     word-break: keep-all;
     overflow-wrap: anywhere;

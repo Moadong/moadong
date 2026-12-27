@@ -49,7 +49,8 @@ import { typography } from './theme/typography';
   </thead>
   <tbody>
     {[
-      ['라벨·입력·안내 사이', 'spacing.field.contentGap', spacing.field.contentGap],
+      ['라벨과 입력란 사이', 'spacing.field.labelGap', spacing.field.labelGap],
+      ['입력란 아래 안내와 글자 수 간격', 'spacing.field.contentGap', spacing.field.contentGap],
       ['소개 정보 입력 묶음 사이', 'spacing.field.groupGap', spacing.field.groupGap],
       ['입력란 좌우 여백', 'spacing.field.horizontalInset', spacing.field.horizontalInset],
       ['관리자 섹션 본문 항목 사이', 'spacing.section.contentGap', spacing.section.contentGap],
@@ -57,7 +58,8 @@ import { typography } from './theme/typography';
       ['하단 버튼 영역 아래', 'spacing.bottomAction.paddingBottom', spacing.bottomAction.paddingBottom],
       ['시맨틱 입력란', 'radius.field', radius.field],
       ['기본 버튼', 'radius.button', radius.button],
-      ['하단 영역 버튼', 'radius.bottomAction', radius.bottomAction],
+      ['하단 영역 기본 버튼', 'radius.bottomAction', radius.bottomAction],
+      ['모바일 저장 버튼 (500px 이하)', 'radius.mobileSave', radius.mobileSave],
     ].map(([role, token, value]) => (
       <tr key={token}>
         <td>{role}</td>

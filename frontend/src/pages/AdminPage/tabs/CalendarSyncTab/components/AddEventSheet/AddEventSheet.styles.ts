@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
 import { radius } from '@/styles/theme/radius';
 import { spacing } from '@/styles/theme/spacing';
@@ -44,6 +45,9 @@ export const SaveButton = styled.button`
   height: 52px;
   border: none;
   border-radius: ${radius.bottomAction};
+  ${media.mobile} {
+    border-radius: ${radius.mobileSave};
+  }
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;

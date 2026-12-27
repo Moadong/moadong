@@ -1,4 +1,5 @@
 const space = {
+  8: '8px',
   9: '9px',
   10: '10px',
   15: '15px',
@@ -8,6 +9,7 @@ const space = {
 
 export const spacing = {
   field: {
+    labelGap: space[8],
     contentGap: space[9],
     groupGap: space[16],
     horizontalInset: space[15],

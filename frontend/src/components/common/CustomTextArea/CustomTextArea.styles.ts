@@ -106,11 +106,12 @@ const { fg, bg, stroke } = semanticColors;
 
 export const SemanticContainer = styled(TextAreaContainer)`
   min-width: 0;
-  gap: ${spacing.field.contentGap};
   color: ${fg.neutral};
 `;
 
-export const Header = styled.div`
+export const Header = styled.div<{ $hasLabel: boolean }>`
+  margin-bottom: ${({ $hasLabel }) =>
+    $hasLabel ? spacing.field.labelGap : spacing.field.contentGap};
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -191,6 +192,7 @@ export const ReadOnly = styled.span`
 `;
 
 export const Message = styled.div<{ $error?: boolean }>`
+  margin-top: ${spacing.field.contentGap};
   ${setTypography(typography.paragraph.p6r)}
   color: ${({ $error }) => ($error ? fg.critical : fg.neutralSubtle)};
   word-break: keep-all;

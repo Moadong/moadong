@@ -9,7 +9,7 @@ import { Z_INDEX } from '@/styles/zIndex';
 /** 모바일·태블릿 고정 영역 높이(px). padding 10 + 버튼 50 + padding 20. safe-area는 제외 */
 export const FIXED_BOTTOM_BUTTON_AREA_HEIGHT = 80;
 
-export const ButtonArea = styled.div`
+export const ButtonArea = styled.div<{ $save?: boolean }>`
   position: sticky;
   bottom: 0;
   display: flex;
@@ -50,6 +50,11 @@ export const ButtonArea = styled.div`
     left: 0;
     transform: none;
     max-width: 100%;
+
+    button {
+      border-radius: ${({ $save }) =>
+        $save ? radius.mobileSave : radius.bottomAction};
+    }
   }
 
   button:disabled {
