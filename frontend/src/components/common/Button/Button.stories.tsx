@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import styled, { keyframes } from 'styled-components';
 import { responsiveModes } from '../../../../.storybook/modes';
 import Button from './Button';
 
@@ -21,7 +22,8 @@ const meta = {
     },
     animated: {
       control: 'boolean',
-      description: '버튼의 애니메이션 효과를 활성화/비활성화합니다.',
+      description:
+        '누를 때만 98%로 축소합니다. 모션 감소 설정에서는 색상만 바뀝니다.',
     },
     onClick: {
       description: '버튼 클릭 시 실행될 함수입니다.',
@@ -82,4 +84,53 @@ export const AnimatedWithCustomWidth: Story = {
       console.log('애니메이션 + 너비 지정 버튼이 클릭되었습니다.');
     },
   },
+};
+
+// 이전 동작은 비교용 스토리에만 남긴다. 모션 감소 설정은 양쪽 모두 존중한다.
+const previousPulse = keyframes`
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+`;
+
+const PreviousButton = styled(Button)`
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover:not(:disabled) {
+      animation: ${previousPulse} 0.4s ease-in-out;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+export const MotionComparison: Story = {
+  name: '저장 버튼 누름 비교',
+  args: { width: '135px', children: '저장하기' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '호버 직후 눌러 보세요. 기존 확대가 눌림을 가려 A안은 누를 때만 축소합니다. 색상만 바꾸는 B안은 모션 감소 설정에서 사용합니다.',
+      },
+    },
+  },
+  render: (args) => (
+    <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+      <div>
+        <p>이전 · 호버 확대</p>
+        <PreviousButton {...args} animated={false} />
+      </div>
+      <div>
+        <p>A안 · 누를 때 축소</p>
+        <Button {...args} animated />
+      </div>
+    </div>
+  ),
 };
