@@ -77,7 +77,7 @@ export const DOODLES: Doodle[] = [
   {
     id: 'bulb',
     top: 20,
-    left: 64,
+    left: 72,
     size: 42,
     rotate: -10,
     color: CHALKBOARD.chalkYellow,
@@ -140,7 +140,7 @@ export const DOODLES: Doodle[] = [
   },
   {
     id: 'sparkle',
-    top: 63,
+    top: 77,
     left: 8,
     size: 28,
     rotate: 0,

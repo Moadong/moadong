@@ -85,6 +85,8 @@ const ClubTypePage = () => {
       trackEvent(USER_EVENT.QUIZ_COMPLETED, { quiz: QUIZ_ID, type });
       // 결과에서 뒤로 와도 마지막 문항에 고른 칸이 보이게 저장해 둔다
       setAnswers(next);
+      // 쿼리만 바뀌면 공통 ScrollToTop이 실행되지 않는다. 상세에서 돌아올 때는 위치를 유지한다.
+      window.scrollTo(0, 0);
       navigate(`/club-type?a=${next.join('')}`, {
         state: { recommendationStart: Math.random() },
       });

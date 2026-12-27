@@ -11,11 +11,16 @@ export const Page = styled.main`
   min-height: 100dvh;
   margin: 0 auto;
   padding: 48px 20px 40px;
+
+  @media (max-height: 700px) {
+    gap: 12px;
+    padding-block: 16px;
+  }
 `;
 
 export const Eyebrow = styled.p`
   margin: 0;
-  color: ${colors.gray[700]};
+  color: ${colors.gray[750]};
   ${setTypography(typography.paragraph.p5)};
 `;
 
@@ -33,6 +38,13 @@ export const Portrait = styled.div`
   display: grid;
   place-items: center;
   height: 200px;
+  @media (max-height: 700px) {
+    height: 152px;
+    svg {
+      width: 132px;
+      height: 132px;
+    }
+  }
   margin-bottom: 8px;
   border: 8px solid ${CHALKBOARD.frame};
   border-radius: 12px;
@@ -64,7 +76,8 @@ export const Tags = styled.div`
 `;
 
 export const Hashtag = styled.span<{ $accent: string }>`
-  color: ${({ $accent }) => $accent};
+  color: ${colors.gray[900]};
+  color: color-mix(in srgb, ${({ $accent }) => $accent} 55%, black);
   ${setTypography(typography.paragraph.p5)};
 `;
 
@@ -84,7 +97,6 @@ export const Actions = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: auto;
 `;
 
 export const PrimaryButton = styled.button`
@@ -92,7 +104,7 @@ export const PrimaryButton = styled.button`
   border: none;
   border-radius: 12px;
   background: ${colors.primary[900]};
-  color: ${colors.base.white};
+  color: ${colors.gray[950]};
   cursor: pointer;
   ${setTypography(typography.title.title6)};
 `;

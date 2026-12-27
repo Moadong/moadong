@@ -51,7 +51,7 @@ const ClubTypeIntro = ({ total, onStart }: ClubTypeIntroProps) => (
       <Styled.Lede>
         OT부터 종강까지,
         <br />
-        캠퍼스에서 생길 법한 상황 {total}개
+        나와 어울리는 우리 학교 동아리를 찾아봐요
       </Styled.Lede>
 
       <Styled.Ledge>

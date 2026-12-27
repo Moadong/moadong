@@ -4,6 +4,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { USER_EVENT } from '@/constants/eventName';
+import { useCategoryStore } from '@/store/useCategoryStore';
+import { useSearchStore } from '@/store/useSearchStore';
 import { theme } from '@/styles/theme';
 import ClubTypePage from './ClubTypePage';
 import * as imageExport from './utils/saveClubTypeImage';
@@ -43,6 +45,7 @@ const renderPage = (entry = '/club-type') =>
     <ThemeProvider theme={theme}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
+          <Route path='/' element={<p>메인 목록</p>} />
           <Route path='/clubDetail/:name' element={<p>동아리 상세</p>} />
           <Route
             path='/club-type'
@@ -61,7 +64,12 @@ const renderPage = (entry = '/club-type') =>
 const option = (label: RegExp) => screen.getByRole('button', { name: label });
 
 beforeEach(() => {
+  jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
   mockList.mockReturnValue({ data: { clubs: [] } });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 describe('ClubTypePage 문항 넘기기', () => {
@@ -123,6 +131,56 @@ describe('ClubTypePage 문항 넘기기', () => {
 });
 
 describe('ClubTypePage 결과', () => {
+  it('시작 전에 우리 학교 동아리를 추천받는다는 점을 안내한다', () => {
+    renderPage();
+    expect(screen.getByText(/우리 학교 동아리/)).toBeInTheDocument();
+  });
+
+  it('추천 목록보다 먼저 공유와 저장을 제공한다', () => {
+    renderPage('/club-type?a=0000000000');
+    const heading = screen.getByRole('heading', { name: /우리 학교/ });
+    for (const action of [option(/결과 공유/), option(/이미지 저장/)]) {
+      expect(
+        action.compareDocumentPosition(heading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+
+  it('친구 추천을 펼친 뒤 클릭한 위치는 전체 목록에서 1부터 센다', async () => {
+    const user = userEvent.setup();
+    mockList.mockReturnValue({
+      data: {
+        clubs: Array.from({ length: 4 }, (_, i) => ({
+          id: String(i),
+          name: '동아리' + i,
+          recruitmentStatus: 'OPEN',
+        })),
+      },
+    });
+    renderPage('/club-type?friend=공연');
+    await user.click(option(/다른 동아리/));
+    await user.click(screen.getAllByRole('link')[3]);
+    expect(mockTrack).toHaveBeenCalledWith(
+      USER_EVENT.RECOMMENDED_CLUB_CLICKED,
+      expect.objectContaining({
+        result_view: 'friend',
+        position: 4,
+        recruitment_status: 'OPEN',
+      }),
+    );
+  });
+  it('추천이 없을 때 전체 목록으로 이동하면 이전 검색과 분과 필터를 해제한다', async () => {
+    const user = userEvent.setup();
+    useCategoryStore.getState().setSelectedCategory('학술');
+    useSearchStore.getState().setKeyword('코딩');
+    renderPage('/club-type?friend=공연');
+    await user.click(option(/전체 동아리 둘러보기/));
+    expect(screen.getByText('메인 목록')).toBeInTheDocument();
+    expect(useCategoryStore.getState().selectedCategory).toBe('all');
+    expect(useSearchStore.getState().keyword).toBe('');
+  });
+
   it('기존 결과 링크에서 캐릭터 하나와 추천 영역을 보여 준다', () => {
     renderPage('/club-type?a=3001012123');
 
@@ -169,7 +227,15 @@ describe('ClubTypePage 결과', () => {
     expect(mockTrack).toHaveBeenCalledTimes(1);
     expect(mockTrack).toHaveBeenCalledWith(
       USER_EVENT.RECOMMENDED_CLUB_CLICKED,
-      { quiz: 'club_type', type: '운동', club_id: 'a', club_name: 'A B' },
+      {
+        quiz: 'club_type',
+        type: '운동',
+        club_id: 'a',
+        club_name: 'A B',
+        result_view: 'own',
+        position: 1,
+        recruitment_status: 'OPEN',
+      },
     );
   });
 
@@ -223,6 +289,7 @@ describe('ClubTypePage 이벤트', () => {
         type: '공연',
       }),
     );
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
   it('다시 하기는 시작 화면을 건너뛰므로 다시 하기와 시작을 함께 보낸다', async () => {
@@ -314,9 +381,11 @@ describe('동아리 탐색과 공유', () => {
     ]);
     await user.click(option(/다른 동아리/));
     expect(names()).toHaveLength(6);
+    expect(screen.getAllByRole('link')[3]).toHaveFocus();
     expect(names().slice(0, 3)).toEqual(first);
     await user.click(option(/공연 동아리 전체/));
     expect(new Set(names()).size).toBe(10);
+    expect(screen.getAllByRole('link')[6]).toHaveFocus();
     expect(mockTrack.mock.calls).toEqual([
       [
         'Quiz Recommendations Expanded',

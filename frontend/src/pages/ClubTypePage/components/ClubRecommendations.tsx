@@ -1,8 +1,11 @@
+import { useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ChevronRight from '@/assets/images/icons/chevron_right_small.svg?react';
 import defaultLogo from '@/assets/images/logos/default_profile_image.svg';
 import ClubStateBox from '@/components/ClubStateBox/ClubStateBox';
 import useRecommendedClubs from '@/hooks/Queries/useRecommendedClubs';
+import { useCategoryStore } from '@/store/useCategoryStore';
+import { useSearchStore } from '@/store/useSearchStore';
 import { Club } from '@/types/club';
 import cdnImage from '@/utils/cdnImage';
 import { ClubTypeId } from '../data/clubTypeData';
@@ -14,7 +17,7 @@ const initialStart = Math.random();
 
 interface Props {
   category: ClubTypeId;
-  onClubClick: (club: Club) => void;
+  onClubClick: (club: Club, position: number) => void;
   onExpand: (
     action: 'more' | 'all',
     visibleCount: number,
@@ -23,6 +26,7 @@ interface Props {
 }
 
 const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
+  const focusIndex = useRef<number | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const start = location.state?.recommendationStart ?? initialStart;
@@ -40,6 +44,7 @@ const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
       action === 'all'
         ? clubs.length
         : Math.min(limit + PAGE_SIZE, clubs.length);
+    focusIndex.current = visible.length;
     onExpand(action, next, clubs.length);
     navigate(location, {
       replace: true,
@@ -67,18 +72,38 @@ const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
   );
   if (!clubs.length)
     return (
-      errorNotice || <Styled.Notice>아직 추천할 동아리가 없어요.</Styled.Notice>
+      errorNotice || (
+        <>
+          <Styled.Notice>아직 추천할 동아리가 없어요.</Styled.Notice>
+          <Styled.All
+            type='button'
+            onClick={() => {
+              useSearchStore.getState().resetSearch();
+              useCategoryStore.getState().setSelectedCategory('all');
+              navigate('/');
+            }}
+          >
+            전체 동아리 둘러보기
+          </Styled.All>
+        </>
+      )
     );
 
   return (
     <>
       {errorNotice}
       <Styled.List>
-        {visible.map((club) => (
+        {visible.map((club, index) => (
           <li key={club.id}>
             <Styled.Card
               to={`/clubDetail/@${encodeURIComponent(club.name)}`}
-              onClick={() => onClubClick(club)}
+              ref={(link) => {
+                if (link && focusIndex.current === index) {
+                  focusIndex.current = null;
+                  link.focus();
+                }
+              }}
+              onClick={() => onClubClick(club, index + 1)}
             >
               <Styled.Logo
                 src={cdnImage(club.logo || defaultLogo, 'logo')}

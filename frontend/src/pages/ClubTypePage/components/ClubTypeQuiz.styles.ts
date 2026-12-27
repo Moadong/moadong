@@ -23,6 +23,11 @@ export const Page = styled.main`
   min-height: 100dvh;
   margin: 0 auto;
   padding: 28px 16px 32px;
+
+  @media (max-height: 700px) {
+    gap: 8px;
+    padding-block: 10px;
+  }
 `;
 
 export const Board = styled.section`
@@ -31,6 +36,11 @@ export const Board = styled.section`
   flex-direction: column;
   gap: 18px;
   min-height: 200px;
+  @media (max-height: 700px) {
+    min-height: 0;
+    padding: 12px 14px 24px;
+    gap: 10px;
+  }
   padding: 18px 20px 34px;
   border: 10px solid ${CHALKBOARD.frame};
   border-bottom-width: 0;
@@ -87,7 +97,9 @@ export const Dot = styled.span<{ $state: 'done' | 'now' | 'todo' }>`
 export const Question = styled.h1`
   margin: 0;
   color: ${CHALKBOARD.chalk};
-  font-size: 24px;
+  font-size: clamp(20px, 6.25vw, 24px);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   font-weight: 800;
   line-height: 1.35;
   letter-spacing: -0.02em;
@@ -167,10 +179,16 @@ export const Option = styled.button`
   gap: 14px;
   width: 100%;
   padding: 16px 14px;
+  @media (max-height: 700px) {
+    padding: 8px 10px;
+    gap: 10px;
+  }
   border: none;
   background: none;
   color: ${colors.gray[950]};
   text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   cursor: pointer;
   ${setTypography(typography.paragraph.p3)};
 
@@ -219,10 +237,11 @@ export const Bubble = styled.span<{ $marked: boolean }>`
 
 export const BackButton = styled.button`
   align-self: flex-start;
-  padding: 4px 0;
+  min-height: 44px;
+  padding: 4px 8px;
   border: none;
   background: none;
-  color: ${colors.gray[600]};
+  color: ${colors.gray[800]};
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;

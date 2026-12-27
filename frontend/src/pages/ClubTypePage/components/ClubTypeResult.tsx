@@ -93,12 +93,15 @@ const ClubTypeResult = ({ mainId, answers, onRetry }: ClubTypeResultProps) => {
     });
   };
 
-  const trackClubClick = (club: Club) => {
+  const trackClubClick = (club: Club, position: number) => {
     trackEvent(USER_EVENT.RECOMMENDED_CLUB_CLICKED, {
       quiz: QUIZ_ID,
       type: mainId,
       club_id: club.id,
       club_name: club.name,
+      result_view: isFriend ? 'friend' : 'own',
+      position,
+      recruitment_status: club.recruitmentStatus,
     });
   };
 
@@ -118,6 +121,30 @@ const ClubTypeResult = ({ mainId, answers, onRetry }: ClubTypeResultProps) => {
         <Styled.PrimaryButton type='button' onClick={onRetry}>
           나도 테스트하기
         </Styled.PrimaryButton>
+      )}
+      {!isFriend && (
+        <Styled.Actions>
+          <Styled.PrimaryButton type='button' onClick={handleShareClick}>
+            결과 공유하기
+          </Styled.PrimaryButton>
+          {/* 앱에는 파일 다운로드 처리가 없어 눌러도 저장되지 않는다 */}
+          {!isInAppWebView() && (
+            <Styled.SecondaryButton
+              type='button'
+              onClick={handleSave}
+              disabled={imageState === 'saving'}
+            >
+              {imageState === 'saving'
+                ? '이미지 만드는 중'
+                : '결과 이미지 저장'}
+            </Styled.SecondaryButton>
+          )}
+          {imageState === 'error' && (
+            <Styled.ResultLine role='alert'>
+              이미지를 저장하지 못했어요. 다시 시도해 주세요.
+            </Styled.ResultLine>
+          )}
+        </Styled.Actions>
       )}
       <Styled.Section>
         <Styled.SectionTitle>
@@ -142,31 +169,9 @@ const ClubTypeResult = ({ mainId, answers, onRetry }: ClubTypeResultProps) => {
       </Styled.Section>
 
       {!isFriend && (
-        <Styled.Actions>
-          <Styled.PrimaryButton type='button' onClick={handleShareClick}>
-            결과 공유하기
-          </Styled.PrimaryButton>
-          {/* 앱에는 파일 다운로드 처리가 없어 눌러도 저장되지 않는다 */}
-          {!isInAppWebView() && (
-            <Styled.SecondaryButton
-              type='button'
-              onClick={handleSave}
-              disabled={imageState === 'saving'}
-            >
-              {imageState === 'saving'
-                ? '이미지 만드는 중'
-                : '결과 이미지 저장'}
-            </Styled.SecondaryButton>
-          )}
-          {imageState === 'error' && (
-            <Styled.ResultLine role='alert'>
-              이미지를 저장하지 못했어요. 다시 시도해 주세요.
-            </Styled.ResultLine>
-          )}
-          <Styled.SecondaryButton type='button' onClick={onRetry}>
-            다시 하기
-          </Styled.SecondaryButton>
-        </Styled.Actions>
+        <Styled.SecondaryButton type='button' onClick={onRetry}>
+          다시 하기
+        </Styled.SecondaryButton>
       )}
     </Styled.Page>
   );

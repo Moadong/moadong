@@ -25,13 +25,18 @@ export const Page = styled.main`
   min-height: 100dvh;
   margin: 0 auto;
   padding: 28px 16px 32px;
+
+  @media (max-height: 700px) {
+    gap: 10px;
+    padding-block: 12px;
+  }
 `;
 
 export const Board = styled.section`
   position: relative;
   width: 100%;
   height: min(640px, calc(100dvh - 150px));
-  min-height: 480px;
+  min-height: 390px;
   padding: 0 20px;
   border: 12px solid ${CHALKBOARD.frame};
   border-bottom-width: 0;
@@ -51,7 +56,7 @@ export const Board = styled.section`
 
 export const Note = styled.p`
   position: absolute;
-  top: 18%;
+  top: min(18%, calc(50% - 132px));
   left: 18px;
   margin: 0;
   padding: 6px 10px 8px;
@@ -105,7 +110,7 @@ export const Headline = styled.h1`
   align-self: flex-start;
   margin: 0 0 14px;
   color: ${CHALKBOARD.chalk};
-  font-size: 40px;
+  font-size: clamp(34px, 10.6vw, 40px);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -142,6 +147,7 @@ export const Scribble = styled.svg`
 export const Lede = styled.p`
   align-self: flex-start;
   margin: 0;
+  word-break: keep-all;
   color: ${CHALKBOARD.chalkBlue};
   ${setTypography(typography.paragraph.p3)};
 `;
@@ -174,7 +180,7 @@ export const StartButton = styled.button`
   border: 3px solid ${colors.gray[950]};
   border-radius: 14px;
   background: ${colors.primary[900]};
-  color: ${colors.base.white};
+  color: ${colors.gray[950]};
   box-shadow: 0 5px 0 ${colors.gray[950]};
   cursor: pointer;
   ${setTypography(typography.title.title5)};
@@ -192,6 +198,6 @@ export const StartButton = styled.button`
 
 export const Hint = styled.p`
   margin: 0;
-  color: ${colors.gray[700]};
+  color: ${colors.gray[750]};
   ${setTypography(typography.paragraph.p6)};
 `;

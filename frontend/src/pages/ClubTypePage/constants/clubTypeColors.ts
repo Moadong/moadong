@@ -13,9 +13,9 @@ export const CHALKBOARD = {
   chalkBlue: '#9ED8F0',
   /** 실제 OMR 카드: 연노랑 종이, 청록 칸선·글씨, 주황빛 빨강 번호 칸, 검은 타이밍 마크 */
   omrPaper: '#FBF7D6',
-  omrLine: '#2C8C7E',
+  omrLine: '#20685E',
   omrLineSoft: 'rgba(44, 140, 126, 0.1)',
-  omrBubble: '#E4583B',
+  omrBubble: '#BA3C26',
   omrMark: '#1E1E1E',
   /** 칠판 위 분필 가루 얼룩 */
   dust: 'rgba(244, 241, 230, 0.06)',

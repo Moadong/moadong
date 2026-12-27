@@ -59,13 +59,13 @@ export const Intro = styled.span`
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: ${colors.gray[700]};
+  color: ${colors.gray[750]};
   ${setTypography(typography.paragraph.p6)};
 `;
 
 export const Notice = styled.p`
   margin: 0;
-  color: ${colors.gray[700]};
+  color: ${colors.gray[750]};
   ${setTypography(typography.paragraph.p6r)};
 `;
 
@@ -99,12 +99,18 @@ export const More = styled.div`
 
 export const All = styled(Retry)`
   border: none;
-  color: ${colors.gray[700]};
+  color: ${colors.gray[750]};
+  text-align: center;
   text-decoration: underline;
   text-underline-offset: 3px;
 `;
 
 export const Heading = styled.div`
+  /* 밝은 모집 상태 배지의 글자색만 이 화면에서 조정한다. */
+  > div {
+    color: ${colors.gray[950]};
+  }
+
   display: grid;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto;
