@@ -8,7 +8,7 @@ export interface TabCategory {
   items: TabItem[];
 }
 
-export const ADMIN_TAB_PATHS = {
+export const INLINE_CONTACT_TAB_PATHS = {
   accountEdit: '/admin/account-edit',
   clubIntro: '/admin/club-intro',
 } as const;
@@ -18,7 +18,7 @@ export const ADMIN_TABS: TabCategory[] = [
     category: '동아리 정보',
     items: [
       { label: '기본 정보 수정', path: '/admin/club-info' },
-      { label: '소개 정보 수정', path: ADMIN_TAB_PATHS.clubIntro },
+      { label: '소개 정보 수정', path: INLINE_CONTACT_TAB_PATHS.clubIntro },
       { label: '활동 사진 수정', path: '/admin/photo-edit' },
       { label: '동아리 일정 관리', path: '/admin/calendar-sync' },
     ],
@@ -41,6 +41,6 @@ export const ADMIN_TABS: TabCategory[] = [
   },
   {
     category: '계정 관리',
-    items: [{ label: '비밀번호 수정', path: ADMIN_TAB_PATHS.accountEdit }],
+    items: [{ label: '비밀번호 수정', path: INLINE_CONTACT_TAB_PATHS.accountEdit }],
   },
 ];
