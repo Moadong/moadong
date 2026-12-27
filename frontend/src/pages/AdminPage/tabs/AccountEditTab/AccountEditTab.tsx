@@ -33,8 +33,6 @@ const AccountEditTab = () => {
     confirmPassword.length > 0 && newPassword !== confirmPassword;
 
   const handleChangePassword = async () => {
-    if (isLoading) return;
-
     if (!newPassword || !confirmPassword) {
       alert('새 비밀번호와 확인 필드를 모두 입력해주세요.');
       return;
@@ -76,6 +74,8 @@ const AccountEditTab = () => {
   const canSubmit =
     !!newPassword && !!confirmPassword && !isPasswordInvalid && !isMismatch;
 
+  const isSubmitBlocked = isLoading || (compact && !canSubmit);
+
   return (
     <Styled.Container>
       {compact && (
@@ -103,7 +103,7 @@ const AccountEditTab = () => {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (compact && !canSubmit) return;
+            if (isSubmitBlocked) return;
             void handleChangePassword();
           }}
         >
@@ -155,7 +155,7 @@ const AccountEditTab = () => {
             <Styled.SubmitButton
               width='100%'
               type='submit'
-              disabled={isLoading || (compact && !canSubmit)}
+              disabled={isSubmitBlocked}
             >
               {isLoading ? '변경 중...' : '비밀번호 변경하기'}
             </Styled.SubmitButton>
