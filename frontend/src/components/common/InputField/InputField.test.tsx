@@ -122,4 +122,23 @@ describe('InputField', () => {
       'password',
     );
   });
+
+  it('저장 중 비활성화가 풀려도 이전에 표시한 비밀번호를 다시 노출하지 않는다', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<InputField {...password} value='example' />);
+    await user.click(screen.getByRole('button', { name: '새 비밀번호 보기' }));
+    expect(screen.getByLabelText('새 비밀번호')).toHaveAttribute(
+      'type',
+      'text',
+    );
+    rerender(<InputField {...password} value='example' disabled />);
+    rerender(<InputField {...password} value='example' />);
+    expect(screen.getByLabelText('새 비밀번호')).toHaveAttribute(
+      'type',
+      'password',
+    );
+    expect(
+      screen.getByRole('button', { name: '새 비밀번호 보기' }),
+    ).toBeEnabled();
+  });
 });

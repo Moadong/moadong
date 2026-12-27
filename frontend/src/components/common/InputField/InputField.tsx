@@ -70,6 +70,7 @@ const InputField = ({
     .filter(Boolean)
     .join(' ');
 
+  // 저장 실패로 입력이 다시 활성화돼도 비밀번호가 노출되지 않도록 표시 상태를 초기화한다.
   if (!showToggle && isPasswordVisible) {
     setIsPasswordVisible(false);
   }

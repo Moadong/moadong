@@ -169,6 +169,12 @@ interface SemanticState {
   $error?: boolean;
 }
 
+const getBorderColor = ({ $disabled, $error }: SemanticState) => {
+  if ($disabled) return stroke.neutralSubtle;
+  if ($error) return stroke.critical;
+  return stroke.neutral;
+};
+
 const semanticStyles = css<SemanticState>`
   min-width: 0;
   gap: 9px;
@@ -186,13 +192,7 @@ const semanticStyles = css<SemanticState>`
     align-items: center;
 
     min-height: 48px;
-    border: 1px solid
-      ${({ $disabled, $error }) =>
-        $disabled
-          ? stroke.neutralSubtle
-          : $error
-            ? stroke.critical
-            : stroke.neutral};
+    border: 1px solid ${getBorderColor};
     border-radius: 8px;
     background: ${({ $disabled, $readOnly }) =>
       $disabled || $readOnly ? bg.neutralSubtle : bg.default};
