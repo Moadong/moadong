@@ -36,6 +36,7 @@ async function checkButton(page, story, width, radius, height) {
     height: el.offsetHeight,
     width: el.offsetWidth,
     position: getComputedStyle(el.parentElement).position,
+    areaHeight: el.parentElement.offsetHeight,
   }));
   assert.equal(actual.radius, `${radius}px`, `${width}px 반경`);
   assert.equal(actual.height, height, `${width}px 높이`);
@@ -43,6 +44,9 @@ async function checkButton(page, story, width, radius, height) {
     assert.equal(actual.width, 135, 'PC 기본 정보 저장 버튼 너비');
   } else if (story !== calendar) {
     assert.equal(actual.position, width <= 700 ? 'fixed' : 'sticky');
+    if (width <= 700) {
+      assert.equal(actual.areaHeight, 80, `${width}px 고정 영역 높이`);
+    }
   }
 }
 

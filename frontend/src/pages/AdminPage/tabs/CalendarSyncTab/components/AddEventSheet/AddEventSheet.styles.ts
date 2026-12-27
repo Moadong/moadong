@@ -45,15 +45,16 @@ export const SaveButton = styled.button`
   height: 52px;
   border: none;
   border-radius: ${radius.bottomAction};
-  ${media.mobile} {
-    border-radius: ${radius.mobileSave};
-  }
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
   background: ${colors.primary[900]};
   color: ${colors.base.white};
   transition: background 0.15s;
+
+  ${media.mobile} {
+    border-radius: ${radius.mobileSave};
+  }
 
   &:disabled {
     background: ${colors.gray[300]};

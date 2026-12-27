@@ -6,8 +6,14 @@ import { spacing } from '@/styles/theme/spacing';
 import { setTypography, typography } from '@/styles/theme/typography';
 import { Z_INDEX } from '@/styles/zIndex';
 
-/** 모바일·태블릿 고정 영역 높이(px). padding 10 + 버튼 50 + padding 20. safe-area는 제외 */
-export const FIXED_BOTTOM_BUTTON_AREA_HEIGHT = 80;
+const FIXED_BUTTON_HEIGHT = 50;
+const { paddingTop, paddingBottom } = spacing.bottomAction;
+
+/** 모바일·태블릿 고정 영역 높이(px). 안전 영역은 화면별로 더한다. */
+export const FIXED_BOTTOM_BUTTON_AREA_HEIGHT =
+  Number.parseFloat(paddingTop) +
+  FIXED_BUTTON_HEIGHT +
+  Number.parseFloat(paddingBottom);
 
 export const ButtonArea = styled.div<{ $save?: boolean }>`
   position: sticky;
@@ -34,14 +40,14 @@ export const ButtonArea = styled.div<{ $save?: boolean }>`
     transform: translateX(-50%);
     width: 100%;
     max-width: 500px;
-    padding: ${spacing.bottomAction.paddingTop} 20px
-      calc(${spacing.bottomAction.paddingBottom} + env(safe-area-inset-bottom));
+    padding: ${paddingTop} 20px
+      calc(${paddingBottom} + env(safe-area-inset-bottom));
     background: transparent;
     box-shadow: none;
 
     button {
       width: 100%;
-      height: 50px;
+      height: ${FIXED_BUTTON_HEIGHT}px;
       ${setTypography(typography.paragraph.p2)};
     }
   }
