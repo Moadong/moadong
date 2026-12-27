@@ -5,6 +5,7 @@ import {
   CLUB_TYPE_QUESTIONS,
   CLUB_TYPE_TITLE,
   CLUB_TYPES,
+  type ClubTypeId,
 } from './src/pages/ClubTypePage/data/clubTypeData';
 import {
   CLUB_FAQ,
@@ -381,24 +382,34 @@ function buildIntroduceHtml(): string {
 </html>`;
 }
 
+/** public/og의 카드 이미지. 동물 그림이나 캐릭터 이름을 바꾸면 이미지도 다시 만든다 */
+const CLUB_TYPE_OG_IMAGES: Record<ClubTypeId, string> = {
+  운동: 'sport',
+  공연: 'performance',
+  학술: 'study',
+  봉사: 'volunteer',
+  취미교양: 'hobby',
+};
+
 /**
- * 동아리 유형 테스트: 친구 링크(`?friend=공연`)는 그 유형의 이름과 설명을, 나머지는 테스트 소개를 내려준다.
+ * 동아리 유형 테스트: 친구 링크(`?friend=공연`)는 그 유형의 이름과 그림을, 나머지는 테스트 소개를 내려준다.
  * 문구는 화면과 같은 clubTypeData.ts를 읽는다.
  */
 function buildClubTypeHtml(friend: string | null): string {
   const id = CLUB_TYPE_ORDER.find((typeId) => typeId === friend);
-  const type = id && CLUB_TYPES[id];
+  const image = `${SITE_URL}/og/club-type-${id ? CLUB_TYPE_OG_IMAGES[id] : 'start'}.jpg`;
   const start = `${SITE_URL}/club-type`;
   // og:url이 시작 주소면 스크랩 봇이 그쪽을 대표로 읽어 친구 캐릭터가 빠질 수 있다
   const canonical = id ? `${start}?friend=${encodeURIComponent(id)}` : start;
   const title = escapeHtml(
-    type
-      ? `친구의 동아리 캐릭터는 ${type.name}`
+    id
+      ? `친구의 동아리 캐릭터는 ${CLUB_TYPES[id].name}`
       : `${CLUB_TYPE_TITLE} - 모아동`,
   );
   const description = escapeHtml(
-    type
-      ? `${type.description.join(' ')} 나는 어떤 캐릭터일까요?`
+    id
+      ? // 카카오톡 카드는 설명을 두 줄에서 자른다. 권유가 잘리지 않게 짧게 둔다
+        `나는 어떤 캐릭터일까요? ${CLUB_TYPE_QUESTIONS.length}가지 질문으로 알아보세요.`
       : `${CLUB_TYPE_QUESTIONS.length}가지 질문으로 내 캐릭터를 찾고, 어울리는 부경대학교 동아리를 만나 보세요.`,
   );
 
@@ -412,7 +423,9 @@ function buildClubTypeHtml(friend: string | null): string {
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${description}" />
-  <meta property="og:image" content="${DEFAULT_OG_IMAGE}" />
+  <meta property="og:image" content="${image}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta property="og:url" content="${canonical}" />
   <meta property="og:site_name" content="모아동" />
 </head>

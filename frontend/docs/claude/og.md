@@ -35,7 +35,7 @@ React SPA는 클라이언트 사이드 렌더링이라 카카오톡/페이스북
 - `@graph`에 `WebPage` + `FAQPage`
 - `<body>` — `h1`, 서비스 설명, `학생이 자주 묻는 질문`·`동아리 운영진이 자주 묻는 질문` `dl`
 
-**동아리 유형 테스트 `/club-type`** (`buildClubTypeHtml`) — 친구 링크(`?friend=공연`)는 그 유형의 이름과 설명을, 시작 주소와 본인 결과 주소(`?a=`)는 테스트 소개를 내려준다. 문구는 화면과 같은 `src/pages/ClubTypePage/data/clubTypeData.ts`를 읽으므로 이 파일도 `@/` 별칭이나 다른 모듈을 import하지 않는다. `og:url`에는 `friend`를 남긴다. 시작 주소를 넣으면 봇이 그쪽을 대표로 읽어 친구 캐릭터가 빠질 수 있다. 이미지는 유형과 무관하게 기본 `og_image.png`다.
+**동아리 유형 테스트 `/club-type`** (`buildClubTypeHtml`) — 친구 링크(`?friend=공연`)는 그 유형의 이름과 그림을, 시작 주소와 본인 결과 주소(`?a=`)는 테스트 소개를 내려준다. 문구는 화면과 같은 `src/pages/ClubTypePage/data/clubTypeData.ts`를 읽으므로 이 파일도 `@/` 별칭이나 다른 모듈을 import하지 않는다. `og:url`에는 `friend`를 남긴다. 시작 주소를 넣으면 봇이 그쪽을 대표로 읽어 친구 캐릭터가 빠질 수 있다. 이미지는 `public/og/club-type-*.jpg`(1200×630)에 미리 만들어 둔 파일이다. 화면의 동물 그림이나 캐릭터 이름을 바꿔도 자동으로 따라오지 않으므로 다시 만든다.
 
 `/club-union`은 커버하지 않는다. 문구가 React 컴포넌트·상수에 있어 middleware로 옮기면 복제본이 생기고 드리프트하는데, 답변엔진 관점의 이득은 작다.
 

@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import middleware, { config, CRAWLER_PATTERN } from './middleware';
+import { CLUB_TYPE_ORDER } from './src/pages/ClubTypePage/data/clubTypeData';
 
 describe('CRAWLER_PATTERN', () => {
   it.each([
@@ -82,13 +84,15 @@ describe('동아리 유형 테스트 공유 미리보기', () => {
         ?.getAttribute('content');
   };
 
-  it('친구 링크는 친구의 캐릭터 이름과 설명을 보여 준다', async () => {
+  it('친구 링크는 친구의 캐릭터 이름과 테스트 권유를 보여 준다', async () => {
     const og = await preview(`/club-type?friend=${encodeURIComponent('공연')}`);
 
     expect(og('title')).toBe(
       '친구의 동아리 캐릭터는 조명이 켜지면 반짝이는 공작새형',
     );
-    expect(og('description')).toContain('박수 소리를 들으면 힘이 나는 타입');
+    expect(og('description')).toBe(
+      '나는 어떤 캐릭터일까요? 10가지 질문으로 알아보세요.',
+    );
   });
 
   // 스크랩 봇은 og:url을 대표 주소로 보고 다시 읽을 수 있다. 시작 주소를 넣으면 친구 캐릭터가 사라진다
@@ -108,6 +112,29 @@ describe('동아리 유형 테스트 공유 미리보기', () => {
 
     expect(og('title')).toBe('나의 동아리 캐릭터 찾기 - 모아동');
     expect(og('url')).toBe('https://www.moadong.com/club-type');
+  });
+
+  it.each([
+    ...CLUB_TYPE_ORDER.map(
+      (id) => `/club-type?friend=${encodeURIComponent(id)}`,
+    ),
+    '/club-type',
+  ])('%s의 카드 이미지는 public에 있는 파일을 가리킨다', async (path) => {
+    const image = new URL((await preview(path))('image')!);
+
+    expect(image.origin).toBe('https://www.moadong.com');
+    expect(image.pathname).toMatch(/^\/og\/club-type-/);
+    expect(existsSync(`public${image.pathname}`)).toBe(true);
+  });
+
+  it('유형마다 다른 카드 이미지를 쓴다', async () => {
+    const images = await Promise.all(
+      CLUB_TYPE_ORDER.map(async (id) =>
+        (await preview(`/club-type?friend=${encodeURIComponent(id)}`))('image'),
+      ),
+    );
+
+    expect(new Set(images).size).toBe(CLUB_TYPE_ORDER.length);
   });
 
   it('카카오톡에서 링크를 연 사람은 테스트 화면으로 통과시킨다', async () => {
