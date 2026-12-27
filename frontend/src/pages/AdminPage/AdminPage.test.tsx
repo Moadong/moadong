@@ -21,6 +21,7 @@ jest.mock('@/hooks/Queries/useApplication', () => ({
 
 it.each([
   ['/admin/account-edit', 0],
+  ['/admin/club-intro', 0],
   ['/admin/club-info', 1],
 ] as const)('%s에서 플로팅 문의 버튼을 %i개 표시한다', (path, count) => {
   render(

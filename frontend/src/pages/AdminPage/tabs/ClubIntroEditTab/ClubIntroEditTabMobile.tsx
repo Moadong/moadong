@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import FixedBottomButtonArea from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
 import {
@@ -14,9 +15,8 @@ import {
   IDEAL_CANDIDATE_PLACEHOLDER,
   INTRO_DESCRIPTION_PLACEHOLDER,
 } from '@/constants/adminFieldPlaceholders';
-import ClearableTextArea from '@/pages/AdminPage/components/ClearableTextArea/ClearableTextArea';
-import InfoSection from '@/pages/AdminPage/components/InfoSection/InfoSection';
 import { Award, FAQ, IdealCandidate } from '@/types/club';
+import { ContactLink } from './ClubIntroEditTab.styles';
 import * as Styled from './ClubIntroEditTabMobile.styles';
 import AwardEditPage from './components/mobile/AwardEditPage/AwardEditPage';
 import AwardSection from './components/mobile/AwardSection/AwardSection';
@@ -104,61 +104,58 @@ const ClubIntroEditTabMobile = ({
           </Styled.PageSubtitle>
 
           <Styled.FieldList>
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
               label='동아리를 소개할게요'
+              value={introDescription}
+              onChange={(e) => setIntroDescription(e.target.value)}
+              placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
               maxLength={INTRO_DESCRIPTION_MAX}
-              currentLength={introDescription.length}
-            >
-              <ClearableTextArea
-                value={introDescription}
-                onChange={setIntroDescription}
-                placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
-                maxLength={INTRO_DESCRIPTION_MAX}
-              />
-            </InfoSection>
+              showMaxChar
+              showClearButton
+              onClear={() => setIntroDescription('')}
+            />
 
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
               label='이런 활동을 해요'
+              value={activityDescription}
+              onChange={(e) => setActivityDescription(e.target.value)}
+              placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
               maxLength={ACTIVITY_DESCRIPTION_MAX}
-              currentLength={activityDescription.length}
-            >
-              <ClearableTextArea
-                value={activityDescription}
-                onChange={setActivityDescription}
-                placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
-                maxLength={ACTIVITY_DESCRIPTION_MAX}
-              />
-            </InfoSection>
+              showMaxChar
+              showClearButton
+              onClear={() => setActivityDescription('')}
+            />
 
             <AwardSection awards={awards} onNavigate={handleNavigateToAward} />
 
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
               label='이런 사람이 오면 좋아요'
+              value={idealCandidate.content}
+              onChange={(e) => handleIdealCandidateChange(e.target.value)}
+              placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
               maxLength={IDEAL_CANDIDATE_MAX}
-              currentLength={idealCandidate.content.length}
-            >
-              <ClearableTextArea
-                value={idealCandidate.content}
-                onChange={handleIdealCandidateChange}
-                placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
-                maxLength={IDEAL_CANDIDATE_MAX}
-              />
-            </InfoSection>
+              showMaxChar
+              showClearButton
+              onClear={() => handleIdealCandidateChange('')}
+            />
 
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
               label='부원이 되면 이런 혜택이 있어요'
+              value={benefits}
+              onChange={(e) => setBenefits(e.target.value)}
+              placeholder={BENEFITS_PLACEHOLDER}
               maxLength={BENEFITS_MAX}
-              currentLength={benefits.length}
-            >
-              <ClearableTextArea
-                value={benefits}
-                onChange={setBenefits}
-                placeholder={BENEFITS_PLACEHOLDER}
-                maxLength={BENEFITS_MAX}
-              />
-            </InfoSection>
+              showMaxChar
+              showClearButton
+              onClear={() => setBenefits('')}
+            />
 
             <FAQSection faqs={faqs} onChange={setFaqs} />
+            <ContactLink>운영진 문의</ContactLink>
           </Styled.FieldList>
         </Styled.FormSection>
       </Styled.MobileContainer>

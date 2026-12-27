@@ -80,7 +80,7 @@ const ClubIntroEditTab = () => {
 
         <ContentSection.Body>
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='동아리를 소개할게요'
             placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
             value={introDescription}
@@ -90,7 +90,7 @@ const ClubIntroEditTab = () => {
           />
 
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='이런 활동을 해요'
             placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
             value={activityDescription}
@@ -102,7 +102,7 @@ const ClubIntroEditTab = () => {
           <AwardEditor awards={awards} onChange={setAwards} />
 
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='이런 사람이 오면 좋아요'
             placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
             value={idealCandidate.content}
@@ -114,7 +114,7 @@ const ClubIntroEditTab = () => {
           />
 
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='부원이 되면 이런 혜택이 있어요'
             placeholder={BENEFITS_PLACEHOLDER}
             value={benefits}
@@ -124,6 +124,7 @@ const ClubIntroEditTab = () => {
           />
 
           <FAQEditor faqs={faqs} onChange={setFaqs} />
+          <Styled.ContactLink>운영진 문의</Styled.ContactLink>
         </ContentSection.Body>
       </ContentSection>
     </Styled.Container>
