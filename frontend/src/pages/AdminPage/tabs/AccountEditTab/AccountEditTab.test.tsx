@@ -87,6 +87,8 @@ describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
     fill(valid, valid);
     fireEvent.click(submit);
     expect(submit).toBeDisabled();
+    expect(password).toBeDisabled();
+    expect(confirm).toBeDisabled();
     fireEvent.click(submit);
     await waitFor(() => expect(password).toHaveValue(''));
     expect(confirm).toHaveValue('');
@@ -127,7 +129,16 @@ it('PC에서 빈 값으로 제출하면 안내하고 저장 실패 시 재입력
   await waitFor(() => expect(alert).toHaveBeenCalledWith('저장 실패'));
   expect(password).toHaveValue(valid);
   expect(confirm).toHaveValue(valid);
+  expect(password).toBeEnabled();
+  expect(confirm).toBeEnabled();
   expect(submit).toBeEnabled();
+
+  jest.mocked(changePassword).mockResolvedValueOnce(undefined);
+  fireEvent.click(submit);
+  expect(changePassword).toHaveBeenCalledTimes(2);
+  expect(changePassword).toHaveBeenNthCalledWith(2, { password: valid });
+  await waitFor(() => expect(password).toHaveValue(''));
+  expect(confirm).toHaveValue('');
 });
 
 it('안내 문구에서 기존 운영진 문의 채널을 새 탭으로 연다', () => {

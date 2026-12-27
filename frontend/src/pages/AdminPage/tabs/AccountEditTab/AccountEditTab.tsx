@@ -110,6 +110,7 @@ const AccountEditTab = () => {
           <Styled.FieldList>
             <InputField
               variant='semantic'
+              disabled={isLoading}
               label='새 비밀번호'
               placeholder='새 비밀번호 입력'
               type='password'
@@ -131,6 +132,7 @@ const AccountEditTab = () => {
             />
             <InputField
               variant='semantic'
+              disabled={isLoading}
               label='새 비밀번호 재입력'
               placeholder='한 번 더 입력해 주세요'
               type='password'
