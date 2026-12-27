@@ -1,21 +1,21 @@
 # 모아동 웹 디자인 시스템 개선 계획서
 
-**2026.12.27 · 2주차 핵심 구현 완료 · 3주차 착수 전 · 총 9주 예정**
+**2026.12.27 · 6주차 A·B 로컬 커밋 완료 · 7주차 모션 시안 검토 중 · 총 9주 예정**
 **목표**　관리자가 새 비밀번호를 입력하다 오류가 나면 어느 칸을 어떻게 고쳐야 하는지 알 수 있게 한다. 이 과정에서 검증한 색상·배치·상호작용 규칙을 다른 폼과 버튼으로 확장한다.
 
-**설계 방향**　테마는 색상의 용도, 공통 입력란은 안내 문구 배치와 접근성 연결, 화면은 비밀번호 검증과 저장을 담당한다. 두 번째 입력 유형에서도 같은 규칙이 필요할 때 공통 구조를 추출한다.
+**설계 방향**　테마는 색상의 용도, 공통 입력란은 안내 문구 배치와 접근성 연결, 화면은 비밀번호 검증과 저장을 담당한다. 두 입력 유형은 색상과 접근성 규칙을 공유한다. 공통 Field 추출은 보류했다.
 
 **기술 환경**　React 19 · TypeScript · styled-components · Jest · Testing Library · Storybook · Chromatic · Figma
 **기준**　[모아동 develop-fe 분석 시점](https://github.com/Moadong/moadong/tree/cdbd9ba998410f8fe91e758e6d0e2947e3fc7aab/frontend) · [기존 버튼 이전 설계](https://github.com/Moadong/moadong/blob/cdbd9ba99/docs/superpowers/specs/2026-10-06-button-design-system-design.md) · [SEED 설계 사례](https://seed-design.io/updates/how-seed-evolved) · [WCAG 텍스트 대비](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 
-## 다음 세션에서 시작할 일
+## 현재 상태와 다음 작업
 
-**첫 작업은 관리자 → 소개 정보 수정(`/admin/club-intro`)의 PC·모바일 시안과 실제 구현 비교다.** 화면별로 입력 높이, 줄바꿈, 글자 수, 오류, 지우기 동작을 표로 정리한다. 3주차 시안 제작과 코드 변경은 아직 시작하지 않았다.
+**기존 저장소 유지.** 6~9주차도 [Moadong/moadong의 frontend](../frontend/)에서 진행한다. 전용 저장소와 패키지는 만들지 않는다. [프로젝트 지침](../AGENTS.md)과 Node 22.12.0을 기준으로 한다.
 
-- **작업 위치**　[기존 저장소의 프론트엔드](../frontend/) · `frontend/` · Node 22.12.0
-- **현재 위치**　`feature/design-system`에 세 PR을 병합했다. 마지막 동기화 커밋은 [6bb56c833](https://github.com/Moadong/moadong/commit/6bb56c8339a93ece71365e67ebd389bf3b70da7e)이다. 첫 `develop-fe` 통합 PR과 운영 배포는 아직 진행하지 않았다.
-- **재개 순서**　저장소의 [AGENTS.md](../AGENTS.md)를 읽고 작업 트리와 최신 원격 상태를 확인한다. [모아동 원본 Figma](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong)에서 소개 정보 수정 프레임을 먼저 찾는다. [design 팀 디자인 시스템 파일](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color)은 원본과 자동 동기화되지 않는다.
-- **주의할 차이**　[PC 화면](../frontend/src/pages/AdminPage/tabs/ClubIntroEditTab/ClubIntroEditTab.tsx)은 `CustomTextArea`, [모바일·태블릿 화면](../frontend/src/pages/AdminPage/tabs/ClubIntroEditTab/ClubIntroEditTabMobile.tsx)은 `ClearableTextArea`를 쓴다. 두 경로를 각각 확인한다.
+- 1~3주차는 [첫 통합 PR #2632](https://github.com/Moadong/moadong/pull/2632)로 develop-fe에 병합했다. 4주차 버튼 시각 개선은 feature/design-system의 b037ab733까지 반영했다. 두 번째 develop-fe 통합 PR은 아직 열지 않았다. 운영 배포는 확인하지 않았다.
+- 5주차 공용 Button 이전 대상은 0곳이다. 6주차에는 [원본 Figma](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong)와 실제 구현을 비교했다. [팀 개선 시안](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color)은 원본과 자동 동기화되지 않는다.
+- 6주차는 `feat/spacing-radius`에서 기존 값 토큰화(`26164d541`)와 승인된 세 가지 변경(`a944b5b58`)을 분리했다. 통합 브랜치 병합 전이다.
+- **다음 작업**은 7주차 버튼 모션 비교 시안을 검토하고 적용할 동작과 범위를 정하는 일이다. 제품 코드와 Storybook은 결정 후 변경한다.
 
 ### 통합 브랜치에 반영한 작업
 
@@ -24,12 +24,15 @@
 | 1주차 · Semantic Color B안 | [#2624](https://github.com/Moadong/moadong/issues/2624) · [#2625](https://github.com/Moadong/moadong/pull/2625) | `fe8b33e79` | [토큰 문서](../frontend/src/styles/DesignTokens.mdx) · [Figma 색상 가이드](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=5-12) · [변수 값](../frontend/src/styles/theme/semanticColors.ts) |
 | 2주차 · 공통 InputField | [#2626](https://github.com/Moadong/moadong/issues/2626) · [#2627](https://github.com/Moadong/moadong/pull/2627) | `ce2eff387` | [Figma 상태별 시안](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=6-53) · [Storybook 스토리](../frontend/src/components/common/InputField/InputField.stories.tsx) |
 | 2주차 · 관리자 비밀번호 수정 | [#2628](https://github.com/Moadong/moadong/issues/2628) · [#2629](https://github.com/Moadong/moadong/pull/2629) | `6bb56c833` | [변경 전 코드](https://github.com/Moadong/moadong/tree/cdbd9ba998410f8fe91e758e6d0e2947e3fc7aab/frontend/src/pages/AdminPage/tabs/AccountEditTab) · [변경 후 코드](../frontend/src/pages/AdminPage/tabs/AccountEditTab/) |
+| 3주차 · 소개 정보 수정 | [#2630](https://github.com/Moadong/moadong/issues/2630) · [#2631](https://github.com/Moadong/moadong/pull/2631) | `8b0fdd8a7` | [CustomTextArea](../frontend/src/components/common/CustomTextArea/) |
+| 1~3주차 · develop-fe 통합 | [#2632](https://github.com/Moadong/moadong/pull/2632) | `6769f85b9` | 비밀번호·소개 정보 수정 |
+| 4주차 · 관리자 버튼 A안 | [#2635](https://github.com/Moadong/moadong/issues/2635) · [#2636](https://github.com/Moadong/moadong/pull/2636) | `b037ab733` | [버튼 상태](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=58-103) · [적용 화면](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=64-2) |
 
 **로컬 참고 자료**　기존 작업 환경의 `docs/` 기준 `../../../outputs/`에 색상 비교(`semantic-color-preview.html`), 변수 값(`semantic-B.json`), 입력란 상태(`inputfield-states.html`), 변경 전 보고서(`password-audit.html`), 변경 후 화면(`admin-password-preview.html`)이 있다. 이 파일들은 저장소에 포함하지 않았다.
 
 **다음 세션 첫 요청 예시**
 
-> 이 계획서의 3주차부터 이어가자. 관리자 ‘소개 정보 수정’ 화면의 Figma와 PC·모바일 구현을 비교하고, InputField와 공통으로 쓸 수 있는 규칙과 각 화면에 남길 동작을 정리해줘.
+> 7주차 버튼 모션 비교부터 이어가자. 현재 동작과 A·B안의 차이를 확인하고 적용 범위를 결정하자.
 
 ## 1. 무엇을 언제 결정할까
 
@@ -39,15 +42,13 @@
 | 2주 | 작은 화면에서 오류 두 개를 구분하고 수정할 수 있는가? | 비밀번호 변경 화면, 입력란 상태별 스토리 | 겹침·잘림이 없고 오류가 해당 입력에만 연결됨 |
 | 3주 | 여러 줄 입력에도 같은 규칙이 필요한가? | 두 입력 유형 비교표, 공통화 결정 | 공통 규칙과 각 입력 유형의 고유 동작을 테스트로 구분 |
 | 4주 | 어떤 버튼을 함께 관리할 수 있는가? | 최신 사용처 목록, 시안 대조표 | 이전 가능·보류·제외 수의 합이 조사 대상 수와 일치 |
-| 5주 | 이전해도 화면과 동작이 유지되는가? | 첫 버튼 묶음 이전 또는 보류 근거 | 이전한 사용처의 렌더·동작 검증 및 저장소 분리 여부 기록 |
+| 5주 | 이전해도 화면과 동작이 유지되는가? | 첫 버튼 묶음 이전 또는 보류 근거 | 이전한 사용처의 렌더·동작 검증 또는 적격 0건 근거와 저장소 결정 기록 |
 | 6주 | 어떤 간격과 곡률에 공통 이름을 붙일까? | 폼·버튼에 적용한 토큰과 사용 예 | 동일 값으로 치환한 곳의 의도하지 않은 시각 변화 0건 |
 | 7주 | 누름과 취소에 어떤 피드백이 필요한가? | 버튼 모션 비교 데모와 동작 명세 | 키보드·터치·모션 감소 환경에서 동작 확인 |
 | 8주 | 팀원이 문서만 보고 같은 품질을 만들 수 있는가? | 재사용 관찰 기록과 문서 개선 | 추가 CSS·질문·작업 시간과 원인을 기록 |
 | 9주 | 무엇을 자동화할 가치가 있는가? | 검증 도구 한 가지 또는 보류 근거, 사례 보고서 | 같은 과제로 전후 비교하고 유지 비용까지 설명 |
 
-**저장소 운영 원칙**　1~5주차 작업은 모두 기존 `Moadong/moadong`의 `frontend/`에서 진행한다. 이 기간에는 별도 저장소를 만들거나 패키지를 분리하지 않는다. 5주차 말에 모아동 조직 내 디자인 시스템 전용 저장소로 분리할지 결정한다.
-
-1~3주를 첫 릴리스 단위로 본다. 버튼 조사와 이후 작업은 첫 릴리스의 결과에 따라 조정한다. 일정은 1인 주도와 디자이너·동료 리뷰를 가정한 추정치다.
+**저장소 운영 원칙**　5주차에 기존 저장소 유지를 결정했다. 외부 도입 수요나 독립 배포 필요가 생기면 아래 조건으로 재검토한다.
 
 ### 브랜치와 병합 전략
 
@@ -58,16 +59,15 @@
 | 1 | `feat/semantic-color` | 병합 완료 | B안 13개 역할, 대비 테스트, Storybook 토큰 문서 |
 | 2 | `feat/input-field` | 병합 완료 | 입력 상태와 접근성, 기존 사용처 호환성 |
 | 3 | `feat/admin-password` | 병합 완료 | PC·모바일 비밀번호 수정 화면과 저장 동작 |
-| 4 | `feat/text-area` | 3주차 제안 · 미생성 | 여러 줄 입력 비교와 검증, Field 추출 여부 결정 |
-| 5 | `feat/button` | 4~5주차 | 사용처 분류, 버튼 이전과 전후 비교 |
-| 6 | `feat/spacing-radius` | 6주차 | 간격과 곡률 |
+| 4 | `feat/text-area` | 병합 완료 | 여러 줄 입력 비교와 검증, Field 추출 여부 결정 |
+| 5 | `feat/button` | 통합 브랜치 병합 완료 | 관리자 버튼 시각 개선 · 공용 이전 0곳 |
+| 6 | `feat/spacing-radius` | 로컬 커밋 완료 | 기존 값 토큰화 및 세 가지 조정 |
 | 7 | `feat/motion` | 7주차 | 누름·취소·모션 감소 |
 
 - 작업별 이슈와 PR 양쪽에 `🥕 Design System` 라벨을 붙이고 PR 첫 줄에 `Close #이슈번호`를 쓴다. 시안과 전후 화면 또는 토큰 표, 검증 결과와 미확인 범위를 첨부한다. 자동 검사 상태와 실제 리뷰 댓글을 모두 확인한 뒤 병합한다.
 
 - 통합 브랜치에 주기적으로 최신 `develop-fe`를 병합한다. 각 묶음을 올리기 전에 통합 상태에서 타입 검사, 관련 테스트, Storybook 빌드와 시각 검증을 다시 수행한다. 통합 브랜치 대상 PR에서 Chromatic이 실행되지 않으면 로컬 Storybook 확인 결과를 기록한다.
-- **3주차 말**에 1~4번(여러 줄 입력 검증 결과 포함), **5주차 말**에 5번, **7주차 말**에 6~7번을 `feature/design-system`에서 `develop-fe`로 PR을 열어 병합한다. 미완성 변경이 섞이지 않도록 다음 묶음은 직전 묶음의 병합 후 통합한다.
-- 병합 후 통합 브랜치를 유지하고 `develop-fe`의 병합 결과를 다시 동기화한다. 5주차 저장소 분리 결정에 따라 후속 경로와 일정을 재검토한다. 병합과 운영 배포는 별도로 기록한다.
+- 첫 통합은 #2632로 완료했다. 다음 통합 전 최신 develop-fe를 반영하고 #2636의 시각 개선을 검증한다. 6~7번 통합은 7주차 말에 검토한다. 병합과 운영 배포는 별도로 기록한다.
 
 ## 2. 변경 전 기준과 작업 범위
 
@@ -100,7 +100,7 @@
 | 두 칸 오류 | 각 입력란이 자신의 오류 설명만 참조한다. | VoiceOver 실제 낭독 |
 | 한 칸 수정 | 수정한 칸만 기본 안내로 돌아가는 테스트가 통과했다. | 실기기에서 오류 전환 확인 |
 | 긴 한글 안내와 확대 | InputField 단독으로 루트 글자 크기 200%에서 줄바꿈과 겹침을 확인했다. | 최종 화면 전체 확대와 저장 버튼 간격 |
-| 오류와 글자 수 | InputField에서 동시 표시와 설명 연결을 확인했다. | 3주차 CustomTextArea 비교 |
+| 오류와 글자 수 | InputField에서 동시 표시와 설명 연결을 확인했다. | CustomTextArea는 상단 카운터와 하단 설명을 분리했다. 실기기 낭독은 미확인 |
 | 보기·숨기기 | 값과 이름 유지, 입력란별 토글 구분을 테스트했다. | 실기기 키보드와 함께 확인 |
 
 ### 1주차 B · Semantic Color 기반 구축 (PR 1)
@@ -130,76 +130,95 @@ npm test -- --runInBand --coverage=false --runTestsByPath src/styles/theme/seman
 - [x] 로컬 Chromium에서 320·390·700·701·1280·1440px의 기본·두 칸 오류·수정 완료와 Enter 제출을 확인했다. API와 사용자 정보는 모의 데이터로 대체했다.
 - [ ] Figma 재조회 제한으로 기존 캡처와 시안 제작 수치를 사용했다. 최신 원본과 최종 화면의 차이, VoiceOver, 실기기 웹뷰·키보드, 브라우저 전체 확대는 별도 확인한다. 실제 계정 비밀번호는 변경하지 않았다.
 
-### 3주차 · 여러 줄 입력으로 검증
+### 3주차 · 여러 줄 입력과 첫 통합
 
-**첫 산출물**　소개 정보 수정 화면의 PC·모바일 비교표. 원본 Figma 프레임 링크와 기준 커밋을 남기고, 시안에 없는 상태는 구현 관찰값과 구분한다.
+- [x] [소개 정보 수정](../frontend/src/pages/AdminPage/tabs/ClubIntroEditTab/)의 소개·활동·인재상·혜택에 [CustomTextArea](../frontend/src/components/common/CustomTextArea/)의 semantic 스타일을 적용했다. [상태별 시안](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=22-102) · [PC](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=29-98) · [모바일](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=30-114)
+- [x] 공통 Field 추출을 보류했다. InputField는 하단 글자 수와 비밀번호 보기, TextArea는 상단 글자 수와 자동 높이·지우기를 담당한다. 색상과 라벨·설명 연결 규칙은 공유한다.
 
-| 확인할 경로 | 현재 코드에서 확인한 범위 | 다음 세션에서 볼 것 |
+| 경로 | 변경 전 | 변경 후 |
 |---|---|---|
-| PC · `ClubIntroEditTab.tsx` | [CustomTextArea](../frontend/src/components/common/CustomTextArea/CustomTextArea.tsx) 4곳, `filled`와 글자 수 표시 | 라벨 연결, 최대 길이, 자동 높이, 글자 수 위치 |
-| 모바일·태블릿 · `ClubIntroEditTabMobile.tsx` | [ClearableTextArea](../frontend/src/pages/AdminPage/components/ClearableTextArea/ClearableTextArea.tsx) 4곳 | 포커스 시 지우기 버튼, 지운 뒤 포커스, 자동 높이와 키보드 |
-| 그 외 `CustomTextArea` | `ApplicationEditTab.tsx`, `ShortText.tsx`, `LongText.tsx` 각 1곳 | 관리자 지원서 편집과 지원자 답변의 호환성 |
+| PC | filled 4곳 | semantic 4곳, 라벨 오른쪽 글자 수와 하단 안내 |
+| 모바일·태블릿 | ClearableTextArea 4곳과 별도 라벨 | semantic 4곳, 지운 뒤 포커스 복원, 문의 링크를 FAQ 아래로 이동 |
+| 지원서 편집·학생 답변 | outlined 또는 filled | 기존 스타일 유지, 읽기 전용이면 지우기 숨김 |
 
-`CustomTextArea`의 직접 사용처는 총 7곳이다. 모바일의 `ClearableTextArea` 4곳은 별도다. PC의 네 항목은 ‘동아리를 소개할게요’, ‘이런 활동을 해요’, ‘이런 사람이 오면 좋아요’, ‘부원이 되면 이런 혜택이 있어요’다.
+**#2632 검증 기록**　Jest 148개 스위트 1,163건, 타입 검사와 Storybook 빌드 통과. 700↔701px 전환 시 값·태그 유지와 저장 실패 후 재시도를 검증했다. 모의 API로 320·375·390·700·701·1280px에서 글자 크기 두 배와 최대 길이 입력 시 라벨·카운터가 겹치지 않았다. 실제 서버 저장, 실기기 키보드·웹뷰·VoiceOver는 미확인이다.
 
-- [ ] 먼저 320·390·1280px에서 빈 값, 포커스, 여러 줄, 최대 길이 상태를 비교한다. 화면이 제공하지 않는 긴 오류와 글자 수 동시 표시는 Storybook에서 재현한다.
-- [ ] `CustomTextArea.styles.ts`의 절대 위치·한 줄 오류 문구가 실제로 겹치는지 확인한다. 라벨과 입력 연결, 오류 표시와 해제, 글자 수 연결을 `InputField`와 비교한다.
-- [ ] 비교 결과를 바탕으로 design 팀 Figma 파일에 여러 줄 입력 시안을 만들고 적용할 상태와 기존 동작을 정한다. 기존 `outlined`와 `filled` 사용처의 차이를 보존한다.
-- [ ] 구현 단계에서 최신 통합 브랜치로부터 작업 브랜치를 만든다. `src/components/common/CustomTextArea/`의 `CustomTextArea.test.tsx`를 추가하고 스토리·구현·스타일을 수정한다. Semantic Color를 적용하고 한 줄에서 여러 줄로 늘 때 안내 문구도 함께 이동하는지 확인한다.
-- [ ] 라벨·설명·글자 수 배치와 동작이 같을 때만 `src/components/common/Field/Field.tsx` 추출을 검토한다. 비밀번호 보기와 여러 줄 자동 높이 조절은 각 입력란에 둔다. 추출하거나 보류한 근거와 사용처별 전후 표를 남긴다.
-- [ ] 두 테스트 묶음이 실제 실행되고 통과하는지 확인한다. 변경분의 이슈와 PR을 연결해 통합 브랜치에 병합한다.
+## 4. 4~9주차 진행 기록과 계획
 
-```sh
-npm test -- --runInBand --coverage=false InputField.test CustomTextArea.test
-```
+### 4주차 · 버튼 분류와 관리자 버튼 개선
 
-### 3주차 말 · 첫 통합 PR 전 확인
+- [x] b037ab733 기준으로 `npm run button:inventory`를 임시 사본에서 실행했다. 저장된 205곳에서 ID 기준 16곳이 빠지고 49곳이 추가돼 238곳이다. 정의 185개, 스타일 키 171개다. 공용 Button 직접 사용 14회는 별도 지표다. 저장소의 sites.json은 갱신하지 않았다.
+- [x] [기존 이전 설계](superpowers/specs/2026-10-06-button-design-system-design.md)에 따라 두 도메인 이상에서 반복되는 정적 후보 15곳을 확인했다. 지우기·삭제 5곳과 더보기 3곳은 이미 관리자 공통 버튼이다. 전체 선택·선택지 삭제·정렬·설정 행 5곳은 초기화 스타일만 같고 지도 2곳은 미리보기 카드다.
 
-- [ ] 최신 `develop-fe`와의 차이를 점검하고 통합 브랜치를 동기화한다. 통합 상태에서 아래 명령을 다시 실행한다.
-- [ ] Storybook에서 토큰·두 입력 유형을 확인하고 비밀번호 수정과 소개 정보 수정의 PC·모바일 전후를 대조한다. Chromatic이 생략되면 로컬 확인 결과와 미검증 환경을 PR에 기록한다.
-- [ ] `feature/design-system` → `develop-fe` 첫 통합 PR을 연다. 병합 결과를 통합 브랜치에 동기화한 뒤 4주차 버튼 조사를 시작한다. 저장소 분리 여부는 5주차 말에 결정한다.
+| 판정 | 수 | 근거 |
+|---|---:|---|
+| 이전 가능 | 0 | 두 도메인 이상에서 재사용할 수 있고 원본·렌더·공용 스타일이 일치하는 새 묶음 없음 |
+| 보류 | 4 | 항목 추가 루트, AI 초안, 일정 저장, 학기 추가 |
+| 이번 이전 제외 | 234 | 단일 도메인 182, 오류 테스트 11, 공용 Button 기반 9, 기능 전용 9, 관리자 공통 8, 윤곽형 공통 7, 데모 6, 지도 카드 2 |
+| 합계 | 238 | 정적 사용처 기준. 전체 화면 시각 검증 건수가 아니다. |
 
-```sh
-npm run typecheck
-npm test -- --maxWorkers=3 --coverage=false
-npm run build-storybook
-```
+**#2636은 시각 개선 작업이다.** 관리자 항목 추가 5곳은 내부 루트 1곳으로 집계했다. PC AI 초안 1곳과 소개 데모 2곳까지 합친 변경 범위는 JSX 8곳이다. 시맨틱 색상은 13개에서 16개로 늘었다. 항목 추가·AI 기본 문구 대비는 각각 2.67→7.08, 3.22→18.88로 개선했다. PR에서 모의 응답으로 중복 생성 차단·소진·실패 복구를 확인했다. 실제 AI 서버와 앱 웹뷰는 미검증이다.
 
-## 4. 4~9주차 후속 작업
+### 5주차 · 이전 대상 확정
 
-### 4~5주차 · 버튼 이전
+- [x] 관리자 7곳을 비교했다. 기본·모집 정보 저장, 비밀번호 변경, 활동사진·지원서 관리 저장은 이미 공용 Button을 쓴다. 나머지 일정 저장은 원본과 규격이 다르고 학기 추가는 화면 전용 원본을 확인하지 못했다. 아래 표에 차이를 기록했다.
+- [x] **적격 0곳, 실제 이전 0곳.** 계획의 후보 없음 조건에 따라 이전을 종료했다. 항목 추가와 AI 초안은 각각 37px 채움형과 40px 윤곽형으로 상태도 다르다. 별도 제품 도메인에서 같은 규격과 동작을 요구할 때 재검토한다.
+- 공용 Button 신규 테스트와 포커스·비활성 스토리 보강, 이전 전후 렌더·동작 검증은 수행하지 않았다. 향후 이전 시 기본 type·명시적 submit·disabled 차단, 긴 문구·포커스·비활성을 확인하고 `npm run test:scripts`와 `npm test -- --runInBand --coverage=false Button.test`를 실행한다.
 
-- [ ] `npm run button:inventory` 실행 전후의 `scripts/button-migration/sites.json` 차이를 확인한다. 관리자 저장·확인 버튼부터 조사하되 다른 도메인에서도 같은 스타일이 있는지 찾는다.
-- [ ] 기존 설계대로 서로 다른 도메인 2곳 이상에서 같은 스타일 조합이 확인될 때 공용 후보로 삼는다. 같은 도메인 안에서만 반복되면 해당 기능에 둔다.
-- [ ] 화면 시안·현재 렌더·공용 버튼 스타일이 일치하는 곳만 이전한다. 시안 불일치는 별도 목록으로 남긴다. 후보가 없으면 첫 묶음의 조사 결과로 종료한다.
-- [ ] `src/components/common/Button/Button.test.tsx`에 기본 type, 명시적 submit, disabled 클릭 차단을 고정한다. `Button.stories.tsx`에 긴 문구·포커스·비활성 상태를 기록한다.
-- [ ] `Button.tsx`와 선정한 사용처를 한 묶음씩 변경한다. `npm run test:scripts`와 `npm test -- --runInBand --coverage=false Button.test`를 실행하고 실제 화면의 전후 차이를 대조한다.
-- [ ] 이전 대상 수, 실제 이전 수, 제외 사유를 분리한다. 모양 변경과 단순 이전은 별도 PR로 관리한다.
+### 5주차 · 기존 저장소 유지 결정
 
-### 5주차 말 · 저장소 분리 여부 결정
-
-- [ ] 1~5주차의 토큰·InputField·Button 적용 결과를 바탕으로 아래 항목을 팀과 검토한다.
-
-| 판단 기준 | 확인할 근거 |
+| 판단 기준 | 근거 |
 |---|---|
-| 재사용 수요 | 다른 프로젝트에서 실제로 사용할 항목과 도입 일정이 있는가? |
-| 분리 가능성 | 공통 코드가 모아동 전용 API·라우팅·상태 관리에 얼마나 의존하는가? 최근 사용처 적용 과정에서 공통 속성이 얼마나 자주 바뀌었는가? |
-| 독립 배포의 실익 | 서비스와 별도로 버전을 관리하면 해결되는 구체적인 문제가 있는가? |
-| 운영 비용 | 패키지 배포·호환성·문서 관리 담당자와 기존 서비스의 업데이트 방법이 정해졌는가? |
+| 재사용 수요 | 새 입력 스타일은 관리자 비밀번호·소개 정보 수정에 적용했다. 다른 프로젝트의 확정된 도입 항목과 일정은 확인되지 않았다. |
+| 분리 가능성 | 색상 토큰은 팔레트만 참조한다. 입력란·버튼은 서비스 API나 라우터에 직접 의존하지 않지만 SVG, 테마, DOM 기반 높이 조절 등 웹 의존성이 있다. |
+| 독립 배포 | 입력란에 semantic 선택지를 추가하고 기존 기본값과 공용 Button 인터페이스를 유지했다. 독립 버전으로 해결할 충돌이 확인되지 않아 화면과 함께 검증·복구하는 방식을 유지한다. |
+| 운영 비용 | 현행 Storybook·Chromatic은 frontend 기준이다. 전용 패키지 배포·호환성·문서 담당자와 소비처 업데이트 절차가 확인되지 않았다. |
 
-- [ ] **기존 저장소 유지** 또는 **별도 저장소 분리** 중 하나를 선택하고 근거와 후속 작업을 기록한다. 실익이나 운영 여건이 불확실하면 기존 저장소를 유지하고 재검토할 조건을 남긴다.
-
-**6주차 이후**　유지하면 아래 일정을 기존 저장소에서 이어간다. 분리하기로 하면 이전할 범위와 배포·복구 절차를 별도 계획으로 정하고 6~9주차 일정과 작업 경로를 조정한다. 이전이 끝날 때까지 기존 저장소를 기준으로 관리한다.
+다른 프로젝트의 도입 항목·일정이 확정되거나 독립 버전 관리가 필요한 사례가 발생하면 재검토한다. 배포·문서 담당자와 호환성·업데이트·복구 절차를 먼저 정한다. 앱에서 색상만 필요하면 토큰 공유부터 검증한다.
 
 ### 6주차 · 간격과 모서리
 
-- [ ] 입력란·버튼에서 같은 역할로 반복되는 간격과 반경을 수집한다. 같은 숫자가 서로 다른 의미로 쓰이면 별도로 기록한다.
-- [ ] 채택한 값만 `src/styles/theme/spacing.ts`와 `radius.ts`에 정의하고 theme/index.ts 및 DesignTokens.mdx에 반영한다.
-- [ ] 기존 값과 계산된 스타일이 같은지 전후 캡처로 확인한다. 값 자체의 조정은 별도 디자인 검토로 분리한다.
+**변경 전 기준**　 원본 Figma ‘페이지 최종’의 프레임과 b037ab733의 실제 컴포넌트·관련 컨테이너를 Chrome에서 분리 렌더링한 결과다. PC 1280px에서 본문 폭 852px, 모바일 터치 에뮬레이션 375px에서 안전 영역 0을 사용했다. 단위는 px이며 안쪽 여백은 세로·가로, 하단 영역 여백은 위·좌우·아래 순이다. 입력 내용의 시작 위치에는 테두리를 포함했다.
+
+| 원본과 측정 대상 | 원본 Figma | 변경 전 구현 | 해석 |
+|---|---|---|---|
+| [PC 비밀번호 입력](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=6592-18959) | 높이 46, 반경 10, 왼쪽 18 | 높이 48, 반경 8, 왼쪽 16 | 보기 버튼을 포함한 외곽 기준 |
+| PC 비밀번호 배치 | 입력 상자 사이 10, 마지막 상자와 제출 사이 10 | 라벨·입력·안내 사이 9, 묶음 사이 24, 마지막 안내 뒤 38 | 원본에는 개별 라벨·도움말이 없다. 현재 기본 상태의 상자 사이 약 86.4, 마지막 상자와 제출 사이 약 69.4를 고정 간격으로 쓰지 않는다. |
+| [PC 비밀번호 변경 버튼](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=6592-18978) | 높이 46, 반경 10 | 높이 48, 반경 10 | 입력란과 버튼의 반경이 다르다. |
+| [모바일 소개·활동 빈 입력](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=10495-13504) | 폭 335, 높이 54, 반경 14, 안쪽 16·18 | 폭 335, 높이 76, 반경 8, 안쪽 14·16 | 구현은 두 줄 기준이며 CSS 패딩 13·15에 테두리 1을 더했다. |
+| 모바일 소개·활동 배치 | 헤더→입력 8, 항목 사이 16 | 헤더→입력 9, 항목 사이 16 | 라벨과 글자 수를 포함한 헤더 기준 |
+| [모바일 빈 FAQ 카드](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=10496-14871) | 안쪽 16·18, 설명→버튼 8, 반경 14 | 안쪽 16·18, 설명→버튼 8, 반경 14 | 카드와 입력란을 구분한다. |
+| [FAQ 추가](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=11029-11456) | 91×37, 반경 14, 아이콘 간격 6 | 98×37, 반경 14, 아이콘 간격 6 | 구현은 최소 폭 98 |
+| [기본](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=6592-17571)·[모집](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=6592-17498) 정보 저장 | 둘 다 135×42, 반경 10 | 각각 150×42, 135×42, 반경 10 | 고정 폭과 중앙 정렬을 고려해 CSS 패딩만으로 시각 차이를 판단하지 않는다. |
+| [활동사진 저장](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=10496-15394) | 영역 10·20·20, 버튼 335×50, 반경 10 | 영역 10·20·20, 버튼 335×50, 반경 14 | 바깥 여백 일치 |
+| [지원서 관리 저장](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=10615-25016) | 335×50, 반경 10 | 335×50, 반경 14 | 원본 캡처가 잘려 노드 속성만 대조 |
+| [일정 저장](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=11203-32958) | 영역 10·24·20, 버튼 327×50, 반경 10 | 영역 10·24·20, 버튼 327×52, 반경 14 | 영역 높이는 80→82 |
+| [학기 추가 참고용 공통 시안](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=10614-11808) | 327×50, 반경 10 | 335×50, 반경 10 | 화면 전용 시안이 없어 위반으로 판정하지 않는다. 기본 HTML 타입도 확인이 필요하다. |
+
+#### A · 기존 값 토큰화 (`26164d541`)
+
+- [x] [간격](../frontend/src/styles/theme/spacing.ts) 6개와 [반경](../frontend/src/styles/theme/radius.ts) 3개를 테마와 [Storybook 토큰 문서](../frontend/src/styles/DesignTokens.mdx)에 연결했다.
+- [x] 라벨·안내 간격은 9px 토큰을 공유하고 입력 묶음·관리자 섹션 간격은 각각 16px로 분리했다. 각 역할을 따로 조정할 수 있다. 입력 좌우 여백은 15px, 하단 영역 위·아래는 10·20px, 입력·버튼·하단 버튼 반경은 8·10·14px로 유지했다.
+- [x] Chrome에서 너비 320·375·700·701·1280px마다 9개 상태를 비교했다. 총 45건의 픽셀과 배치가 일치했다.
+
+#### B · [승인한 변경안 3개](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=108-152) 적용 (`a944b5b58`)
+
+| 대상 | 변경 | 유지한 범위와 이유 |
+|---|---|---|
+| 공통 InputField·CustomTextArea의 시맨틱 입력란 | 라벨 간격 9 → 8px | 안내 문구·글자 수 간격은 9px로 두어 라벨 조정이 다른 간격에 전파되지 않게 했다. |
+| 500px 이하 관리자 저장 버튼 | 반경 14 → 10px (`radius.mobileSave`) | 하단 영역의 저장용 변형 9곳과 일정 추가 시트만 원본에 맞췄다. 501px 이상과 학생용 하단 버튼, 화면별 좌우 여백과 높이는 유지했다. |
+| 700px 초과 기본 정보 수정 저장 버튼 | 폭 150 → 135px | 모집 정보와 원본 규격을 맞추고 오른쪽 정렬과 높이 42px는 유지했다. |
+
+- [x] Chrome에서 모의 데이터를 사용한 탭과 관련 컴포넌트를 320·375·500·501·700·701·1280px에서 대조했다. 73건 중 35건은 승인된 스타일만 적용한 기대 화면과, 38건은 이전 화면과 일치했다. 701px의 3건은 기준 CSS를 첫 렌더 전에 적용해 세 번 다시 비교했다.
+- [x] Jest 147개 스위트 1,134건, 타입 검사, 변경한 TS 파일의 린트·포맷 검사와 Storybook 빌드를 통과했다.
+- 실기기 안전 영역·키보드, 앱 웹뷰, 실제 서버 저장 및 비교 대상 밖의 화면은 검증하지 않았다.
 
 ### 7주차 · 누름 피드백
 
-- [ ] `src/styles/theme/transitions.ts`와 Button.tsx의 기존 전환을 비교한다. 기존 animated 버튼과 모션을 줄인 버전을 같은 스토리에 배치한다.
+- [x] [테마 전환](../frontend/src/styles/theme/transitions.ts)은 150·300·500ms다. [공용 Button](../frontend/src/components/common/Button/Button.tsx)은 배경색에 200ms를 직접 지정한다. 기본값은 크기 변화가 없다. `animated`를 명시한 8곳은 관리자 6곳과 학생 지원서·프로필 설정이다.
+- [x] 기존 `animated`는 호버 시 400ms 동안 100 → 105 → 100%로 움직이고 누르면 95%로 줄어든다. Chrome에서 진입 165ms 뒤 누르면 호버 애니메이션이 우선해 약 104%로 확대됐고, 계속 누르면 종료 후 95%가 됐다. 모션 감소 설정에서도 확대됐다. 영역 밖 해제와 터치 취소 에뮬레이션 후 실행은 0회, Enter·Space는 각 1회, 비활성 버튼은 0회였다.
+- [x] 제품과 분리한 비교 시안에서 현재안, A안(누를 때만 90ms에 98%로 축소), B안(색상만 변경)을 비교한다. 두 제안은 150ms에 복귀하며 모션 감소 시 색상만 즉시 바꾼다.
+- [ ] 시안 선택 후 적용할 사용처를 정하고 기존 버튼과 선택안을 같은 Storybook 스토리에 배치한다.
 - [ ] 누른 뒤 영역 밖에서 놓기, 터치 취소, 키보드 실행, disabled, prefers-reduced-motion을 검증한다. 취소 후 축소 상태가 남거나 동작이 두 번 실행되면 적용을 보류한다.
 - [ ] 선택한 동작과 제외한 대안의 이유를 Button.stories.tsx와 `docs/features/components/Button.md`에 남긴다.
 
@@ -219,7 +238,7 @@ npm run build-storybook
 | 색상 대비 | 통과 조합 수 / 실제 검사 조합 수 | 흰 배경 오류 문구 3.22:1 → 6.57:1. B안 토큰 테스트 10/10 통과(문자 7, 경계 3) |
 | 오류 표시 | 겹침·잘림 건수 / 폭과 상태별 검사 수 | 기존 루트 200%에서 3개 폭 모두 겹침. 개선 후 기본 배율에서 6개 폭 × 3상태의 안내·하단 영역 간격 검사 통과 |
 | 접근성 | 이름과 설명 연결 통과 수 / 검사 입력 수 | 두 비밀번호 입력란 모두 자동 검사 통과. 실제 낭독 미확인 |
-| 버튼 이전 | 이전 완료 수 / 시안 대조 후 확정한 적격 수 | 적격 0건이면 해당 없음 |
+| 버튼 이전 | 이전 완료 수 / 시안 대조 후 확정한 적격 수 | 적격 0건 · 이전 0건 · 이전율 해당 없음 |
 | 팀 재사용 | 추가 스타일 수, 질문 수, 작업 시간 | 참여자 수와 과제 난이도 병기 |
 
 **포트폴리오에 남길 자료**　첫 화면과 문제 증거 → 직접 그린 두 시안 → 선택 기준과 포기한 대안 → Figma와 코드의 대응 관계 → 모바일 동작 영상 → 측정 결과와 한계. 개인 기여와 팀 결정을 구분하고 실제 배포 여부를 표기한다.
