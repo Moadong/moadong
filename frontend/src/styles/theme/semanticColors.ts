@@ -11,11 +11,14 @@ export const semanticColors = {
     onDark: colors.base.white,
   },
   bg: {
+    brand: colors.primary[800],
+    brandHover: colors.primary[900],
     default: colors.base.white,
     neutralSubtle: colors.gray[100],
     neutralSolid: colors.gray[900],
   },
   stroke: {
+    brand: colors.primary[950],
     neutralSubtle: colors.gray[400],
     neutral: colors.gray[650],
     focus: colors.gray[900],

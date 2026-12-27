@@ -16,7 +16,7 @@ function luminance(hex: string) {
 describe('semanticColors', () => {
   const { fg, bg, stroke } = theme.semanticColors;
 
-  it('Figma Light의 13개 역할에 대응한다', () => {
+  it('Figma Light의 16개 역할에 대응한다', () => {
     expect(theme.semanticColors).toMatchObject({
       fg: {
         neutral: '#111111',
@@ -27,11 +27,14 @@ describe('semanticColors', () => {
         onDark: '#FFFFFF',
       },
       bg: {
+        brand: '#FF7543',
+        brandHover: '#FF5414',
         default: '#FFFFFF',
         neutralSubtle: '#F5F5F5',
         neutralSolid: '#3A3A3A',
       },
       stroke: {
+        brand: '#F45113',
         neutralSubtle: '#DCDCDC',
         neutral: '#898989',
         focus: '#3A3A3A',
@@ -41,6 +44,16 @@ describe('semanticColors', () => {
   });
 
   it.each([
+    ['브랜드 기본 글자', fg.neutral, bg.brand, TEXT_MIN_CONTRAST],
+    ['브랜드 호버 글자', fg.neutral, bg.brandHover, TEXT_MIN_CONTRAST],
+    ['버튼 경계', stroke.brand, bg.default, NON_TEXT_MIN_CONTRAST],
+    [
+      '카드 위 버튼 경계',
+      stroke.brand,
+      bg.neutralSubtle,
+      NON_TEXT_MIN_CONTRAST,
+    ],
+    ['카드 위 포커스', stroke.focus, bg.neutralSubtle, NON_TEXT_MIN_CONTRAST],
     ['본문', fg.neutral, bg.default, TEXT_MIN_CONTRAST],
     ['보조 동작', fg.neutralSecondary, bg.default, TEXT_MIN_CONTRAST],
     ['도움말', fg.neutralSubtle, bg.default, TEXT_MIN_CONTRAST],
