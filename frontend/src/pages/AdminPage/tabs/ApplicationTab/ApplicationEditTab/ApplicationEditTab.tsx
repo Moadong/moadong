@@ -307,6 +307,22 @@ const ApplicationEditor = ({
 
   const showDraftLimit = !isGenerating && isDraftLimitReached;
 
+  const getDraftButtonLabel = () => {
+    if (isGenerating) return '초안 생성 중…';
+    if (showDraftLimit) return '이번 달 0회 남음';
+    return (
+      <>
+        <span aria-hidden='true'>✦</span> AI로 초안 생성
+      </>
+    );
+  };
+
+  const getDraftButtonDescriptionId = () => {
+    if (showDraftLimit) return AI_DRAFT_LIMIT_ID;
+    if (isCoachmarkVisible) return AI_DRAFT_COACHMARK_DESCRIPTION_ID;
+    return undefined;
+  };
+
   const handleGenerateDraft = () => {
     // 보이는지가 아니라 본 적 있는지로 판단한다. 남은 횟수를 받기 전에 눌러도 생성 응답의 남은 횟수로 나중에 뜨지 않게 하려는 것이다
     if (!isCoachmarkSeen) markCoachmarkSeen();
@@ -445,23 +461,9 @@ const ApplicationEditor = ({
                     ? '이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'
                     : undefined
                 }
-                aria-describedby={
-                  showDraftLimit
-                    ? AI_DRAFT_LIMIT_ID
-                    : isCoachmarkVisible
-                      ? AI_DRAFT_COACHMARK_DESCRIPTION_ID
-                      : undefined
-                }
+                aria-describedby={getDraftButtonDescriptionId()}
               >
-                {isGenerating ? (
-                  '초안 생성 중…'
-                ) : showDraftLimit ? (
-                  '이번 달 0회 남음'
-                ) : (
-                  <>
-                    <span aria-hidden='true'>✦</span> AI로 초안 생성
-                  </>
-                )}
+                {getDraftButtonLabel()}
               </Styled.AiDraftButton>
               {isCoachmarkVisible && (
                 <AiDraftCoachmark
