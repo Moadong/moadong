@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { userEvent, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import AddItemButton from './AddItemButton';
 
 const meta = {
@@ -25,6 +25,6 @@ export const KeyboardFocus: Story = {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button');
     await userEvent.tab();
-    button.focus();
+    await expect(button).toHaveFocus();
   },
 };
