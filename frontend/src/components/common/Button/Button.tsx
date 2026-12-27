@@ -24,7 +24,7 @@ const Button = ({
   const [keyPressed, setKeyPressed] = useState(false);
   const canAnimate = animated && !rest.disabled;
 
-  // 저장 중 비활성화되면 keyup이나 blur가 버튼에 전달되지 않을 수 있다.
+  // 입력 중 버튼이 비활성화되면 keyup·blur 또는 touchend·touchcancel이 전달되지 않을 수 있다.
   if (!canAnimate && (touchPressed || keyPressed)) {
     setTouchPressed(false);
     setKeyPressed(false);
