@@ -84,7 +84,7 @@ const LetterDetailPage = lazy(
   () => import('@/pages/FeedbackPage/LetterDetailPage'),
 );
 
-// Sentry init 이후에 평가되어야 감싸진다 (src/instrument.ts 참고).
+// Sentry 클라이언트는 렌더할 때 읽으므로 모듈 평가 순서와 무관하다.
 const useSentryRoutes = Sentry.wrapUseRoutesV7(useRoutes);
 
 // 페이지는 지연 로딩이라 직접 진입하면 청크가 올 때까지 렌더가 멈춘다.

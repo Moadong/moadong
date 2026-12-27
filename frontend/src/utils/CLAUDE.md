@@ -17,7 +17,7 @@
 - `getDeviceLocale.ts` - 기기 언어 설정 조회 (앱 주입 `window.deviceLocale` → `navigator.language` 폴백)
 - `webviewBridge.ts` - 네이티브 앱과 통신
 - `initSDK.ts` - 외부 SDK 초기화
-- `sentryRouting.ts` - Sentry 라우트 연동에 넘기는 디코딩 location·원본 매칭 어댑터, 접속 도메인 기준 environment
+- `sentryEnvironment.ts` - 접속 도메인 기준 Sentry environment
 - `reloadOnStaleChunk.ts` - 배포 직후 옛 탭에서 지연 청크 로드가 실패하면(`vite:preloadError`) 한 번 새로고침해 새 버전을 받게 한다. `index.tsx`가 렌더 전에 건다. `preventDefault`는 부르지 않는다(부르면 `React.lazy`가 undefined를 받아 원인이 TypeError로 가려진다). 60초 안에 다시 실패하면 새로고침하지 않고 에러 화면으로 넘기며, 마지막 새로고침 시각은 sessionStorage(`STORAGE_KEYS.STALE_CHUNK_RELOADED_AT`)에 둔다. sessionStorage를 못 쓰면 가드를 걸 수 없어 새로고침하지 않는다. 자동 새로고침을 건너뛰어도 그 에러 객체(`event.payload`, Vite가 그대로 다시 던져 바운더리가 받는 객체와 같다)를 기록해 두고, `ContentErrorFallback`·`GlobalErrorFallback`(OAuth 콜백·학생 로그인처럼 라우트 바운더리 없는 화면)의 "다시 시도"는 `isChunkLoadError(error)`면 바운더리 초기화 대신 현재 주소로 새로고침한다(`React.lazy`는 실패를 영구 저장해 초기화만으로는 같은 에러가 다시 난다)
 - `shouldPersistQuery.ts` - React Query 캐시 중 localStorage에 저장할 쿼리 판정(`App.tsx`의 `shouldDehydrateQuery`). 성공 상태이고 키 첫 칸이 `PERSISTED_QUERY_ROOTS`에 있을 때만 저장한다. 상세(`clubDetail`)는 루트가 달라 저장되지 않으므로, 상세 키를 `clubs` 아래로 옮기면 여기에 예외를 넣어야 한다
 
@@ -30,7 +30,7 @@
 - **Naver Map**: 동아리방 위치 지도 (네이버 클라우드 플랫폼)
 
 Mixpanel·Sentry·Clarity는 `initSDK.ts`의 함수로 초기화한다(Mixpanel·Clarity는 `index.tsx`, Sentry는 `instrument.ts`가 호출).
-Sentry만 `src/instrument.ts`를 거쳐 `index.tsx`의 첫 import에서 init한다. `AppRoutes`의 `Sentry.wrapUseRoutesV7`는 init 전에 평가되면 경고 없이 원래 `useRoutes`를 돌려줘서 트랜잭션 이름이 라우트 패턴이 아닌 URL로 남기 때문이다. 연동에 넘기는 `useLocation`은 pathname을 디코딩한 버전이고, `matchRoutes`는 그 location의 원본으로 매칭하는 어댑터다(한글·`%XX`가 든 동아리명 URL 대응, 이유는 `sentryRouting.ts` 주석, 계약은 `sentryRouting.test.ts`). 모든 Sentry 이벤트에는 `webview` 태그가 붙는다. Sentry `environment`는 빌드 MODE가 아니라 접속 도메인으로 정한다(`www.moadong.com`=production, localhost=development, 그 외 Vercel 프리뷰 등=preview). 성능 트랜잭션은 전량 수집한다(`tracesSampleRate: 1.0`, 근거는 `initSDK.ts` 주석).
+Sentry만 `src/instrument.ts`를 거쳐 `index.tsx`의 첫 import에서 init한다. pageload 스팬과 웹 바이탈·에러 수집을 일찍 시작하기 위해서다(`AppRoutes`의 `Sentry.wrapUseRoutesV7`는 v11부터 렌더 시점에 클라이언트를 읽어 평가 순서와 무관하다). 연동에는 react-router의 `useLocation`·`matchRoutes`를 그대로 넘긴다(한글 동아리명 URL의 라우트 이름은 SDK 11.10.0부터 SDK가 처리). span 스트리밍 대신 트랜잭션 모델(`traceLifecycle: 'static'`)을 쓰고, IP 등 사용자 정보는 `dataCollection: { userInfo: false }`로 끈다(근거는 `initSDK.ts` 주석). 모든 Sentry 이벤트에는 `webview` 태그가 붙는다. Sentry `environment`는 빌드 MODE가 아니라 접속 도메인으로 정한다(`www.moadong.com`=production, localhost=development, 그 외 Vercel 프리뷰 등=preview). 성능 트랜잭션은 전량 수집한다(`tracesSampleRate: 1.0`, 근거는 `initSDK.ts` 주석).
 슈퍼 속성 등록은 테스트할 수 있게 `registerMixpanelSuperProperties.ts`로 분리돼 있다(`initSDK.ts`는 `import.meta.env` 때문에 Jest로 테스트하지 못함).
 `mixpanel-browser`는 `config/vite.config.ts`의 별칭으로 core 로더(`mixpanel-browser/src/loaders/loader-module-core`)를 불러온다. 기본 진입점은 쓰지 않는 세션 리플레이(rrweb)까지 번들에 넣어 analytics 청크가 gzip 46KB에서 139KB로 커진다. 세션 리플레이나 런타임 타기팅 플래그를 켜려면 이 별칭부터 바꾼다.
 Mixpanel Feature Flags는 지연 재측정에만 켜 두었다(`initSDK.ts`의 `flags` 옵션, `flagDeliveryCheck.ts`가 페이지 로드마다 `Flag Delivery Checked`와, SDK가 `get_variant`에서 보내는 `$experiment_started`까지 이벤트 2건). 실험 배정에는 쓰지 않으며, 측정이 끝나면 둘을 함께 지운다.
