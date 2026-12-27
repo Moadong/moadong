@@ -1,6 +1,7 @@
 import {
   CLUB_TYPE_ORDER,
   CLUB_TYPE_QUESTIONS,
+  CLUB_TYPES,
   ClubTypeId,
 } from '../data/clubTypeData';
 
@@ -68,11 +69,18 @@ export const parseAnswers = (raw: string | null): number[] | null =>
   raw && ANSWERS_PATTERN.test(raw) ? [...raw].map(Number) : null;
 
 /** 결과에 기여한 답 중 단독 득점을 우선하고, 동점이면 뒤 문항을 먼저 보여 준다. */
-export const resultReasons = (answers: number[], type: ClubTypeId) =>
-  answers
+export const resultReasons = (
+  answers: number[],
+  type: ClubTypeId,
+  version: string | null,
+) => {
+  const reasons = answers
     .map((answer, i) => CLUB_TYPE_QUESTIONS[i].options[answer])
     .reverse()
     .filter((option) => option.points[type])
     .sort((a, b) => (b.points[type] ?? 0) - (a.points[type] ?? 0))
-    .slice(0, 2)
-    .map((option) => option.reason);
+    .slice(0, 2);
+
+  if (version === '2') return [CLUB_TYPES[type].insight, reasons[0].reason];
+  return reasons.map((option) => option.legacyReason ?? option.reason);
+};

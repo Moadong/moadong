@@ -7,7 +7,6 @@ import { Club } from '@/types/club';
 import isInAppWebView from '@/utils/isInAppWebView';
 import { QUIZ_ID } from '../constants/quizId';
 import { CLUB_TYPE_TITLE, CLUB_TYPES, ClubTypeId } from '../data/clubTypeData';
-import { resultReasons } from '../utils/rankClubTypes';
 import { saveClubTypeImage } from '../utils/saveClubTypeImage';
 import ClubRecommendations from './ClubRecommendations';
 import ClubTypeAnimal from './ClubTypeAnimal';
@@ -46,19 +45,19 @@ const TypeProfile = ({ id, lines }: { id: ClubTypeId; lines: string[] }) => {
 
 interface ClubTypeResultProps {
   mainId: ClubTypeId;
-  /** 본인이 고른 답. 친구 링크로 들어온 결과는 답이 없어 null */
-  answers: number[] | null;
+  /** 본인 결과 설명. 친구 링크는 유형별 공통 소개를 쓴다. */
+  ownLines: string[] | null;
   onRetry: () => void;
 }
 
-const ClubTypeResult = ({ mainId, answers, onRetry }: ClubTypeResultProps) => {
+const ClubTypeResult = ({ mainId, ownLines, onRetry }: ClubTypeResultProps) => {
   const cardRef = useRef<HTMLElement>(null);
   const [imageState, setImageState] = useState<'idle' | 'saving' | 'error'>(
     'idle',
   );
   const { handleShare } = useShare();
   const trackEvent = useMixpanelTrack();
-  const isFriend = !answers;
+  const isFriend = !ownLines;
   const main = CLUB_TYPES[mainId];
   const accent = ACCENT[mainId];
 
@@ -111,10 +110,7 @@ const ClubTypeResult = ({ mainId, answers, onRetry }: ClubTypeResultProps) => {
         {isFriend ? '친구의 동아리 캐릭터는' : '나의 동아리 캐릭터는'}
       </Styled.Eyebrow>
       <Styled.ResultCard ref={cardRef} $accent={accent}>
-        <TypeProfile
-          id={mainId}
-          lines={answers ? resultReasons(answers, mainId) : main.description}
-        />
+        <TypeProfile id={mainId} lines={ownLines ?? main.description} />
       </Styled.ResultCard>
 
       {isFriend && (

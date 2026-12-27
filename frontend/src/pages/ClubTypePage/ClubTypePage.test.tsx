@@ -125,7 +125,9 @@ describe('ClubTypePage 문항 넘기기', () => {
 
     // 마지막 칸을 칠한 뒤 잠깐 있다가 이동한다
     await waitFor(() =>
-      expect(screen.getByTestId('search')).toHaveTextContent('?a=0000000000'),
+      expect(screen.getByTestId('search')).toHaveTextContent(
+        '?a=0000000000&v=2',
+      ),
     );
   });
 });
@@ -415,6 +417,24 @@ describe('동아리 탐색과 공유', () => {
     expect(screen.queryByRole('button', { name: /다른 동아리/ })).toBeNull();
   });
 
+  it('새 결과는 성향 한 줄과 직접 선택한 근거 한 줄을 보여 준다', () => {
+    renderPage(result + '&v=2');
+    expect(screen.getByText(/첫 반응이 돌아오면/)).toBeInTheDocument();
+    expect(screen.getByText(/종강하고도 내 한마디/)).toBeInTheDocument();
+    expect(screen.queryByText(/처음 만난 팀에서도 이름을 짓고/)).toBeNull();
+  });
+
+  it('운동형의 기존 링크는 당시 선택한 보기의 설명을 유지한다', () => {
+    const url = '/club-type?a=0002102121';
+    const old = renderPage(url);
+    expect(screen.getByText(/한 번 더 하자는 말/)).toBeInTheDocument();
+    expect(screen.getByText(/다들 망설이면/)).toBeInTheDocument();
+    old.unmount();
+    renderPage(url + '&v=2');
+    expect(screen.getByText(/손발이 맞는 순간/)).toBeInTheDocument();
+    expect(screen.queryByText(/한 번 더 하자는 말/)).toBeNull();
+  });
+
   it('채점에 기여한 답변을 근거로 보여 준다', () => {
     renderPage(result);
     expect(screen.getByText(/종강하고도 내 한마디/)).toBeInTheDocument();
@@ -426,11 +446,11 @@ describe('동아리 탐색과 공유', () => {
 
   it('공유 주소에는 유형만 담고 친구는 자기 테스트를 새로 시작한다', async () => {
     const user = userEvent.setup();
-    const page = renderPage(result);
+    const page = renderPage(result + '&v=2');
     await user.click(option(/결과 공유하기/));
     const url = new URL(mockShare.mock.calls.at(-1)[0].url);
     expect(url.searchParams.get('friend')).toBe('공연');
-    expect(url.searchParams.has('a')).toBe(false);
+    expect([...url.searchParams.keys()]).toEqual(['friend']);
     page.unmount();
     mockTrack.mockClear();
     renderPage(url.pathname + url.search);

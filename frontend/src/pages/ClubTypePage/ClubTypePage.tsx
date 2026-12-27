@@ -8,7 +8,11 @@ import ClubTypeQuiz from './components/ClubTypeQuiz';
 import ClubTypeResult from './components/ClubTypeResult';
 import { QUIZ_ID } from './constants/quizId';
 import { CLUB_TYPE_ORDER, CLUB_TYPE_QUESTIONS } from './data/clubTypeData';
-import { parseAnswers, rankClubTypes } from './utils/rankClubTypes';
+import {
+  parseAnswers,
+  rankClubTypes,
+  resultReasons,
+} from './utils/rankClubTypes';
 
 const TOTAL = CLUB_TYPE_QUESTIONS.length;
 
@@ -50,7 +54,13 @@ const ClubTypePage = () => {
     };
 
     return (
-      <ClubTypeResult mainId={mainId} answers={parsed} onRetry={handleRetry} />
+      <ClubTypeResult
+        mainId={mainId}
+        ownLines={
+          parsed ? resultReasons(parsed, mainId, searchParams.get('v')) : null
+        }
+        onRetry={handleRetry}
+      />
     );
   }
 
@@ -87,7 +97,7 @@ const ClubTypePage = () => {
       setAnswers(next);
       // 쿼리만 바뀌면 공통 ScrollToTop이 실행되지 않는다. 상세에서 돌아올 때는 위치를 유지한다.
       window.scrollTo(0, 0);
-      navigate(`/club-type?a=${next.join('')}`, {
+      navigate(`/club-type?a=${next.join('')}&v=2`, {
         state: { recommendationStart: Math.random() },
       });
       return;

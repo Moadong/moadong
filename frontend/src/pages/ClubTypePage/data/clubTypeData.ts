@@ -19,6 +19,8 @@ export interface ClubTypeQuestion {
   options: {
     label: string;
     reason: string;
+    /** 보기 문구가 달랐던 기존 ?a= 링크에서만 사용하는 근거 */
+    legacyReason?: string;
     points: Partial<Record<ClubTypeId, number>>;
   }[];
 }
@@ -205,8 +207,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
         points: { 취미교양: 2 },
       },
       {
-        label: '일단 한 번 해 보고 결정해도 돼요',
-        reason: '모집 글에서 일단 해 보고 결정해도 된다는 말이 반가워요.',
+        label: '설명은 짧게, 첫날부터 같이 움직여 봐요',
+        reason: '설명을 듣는 것보다 직접 움직여 보며 익히는 게 편해요.',
+        legacyReason: '모집 글에서 일단 해 보고 결정해도 된다는 말이 반가워요.',
         points: { 운동: 2 },
       },
       {
@@ -226,8 +229,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
         points: { 공연: 2 },
       },
       {
-        label: '다들 망설이길래 내가 먼저 해 보는 중',
-        reason: '다들 망설이면 먼저 시도해 보는 편이에요.',
+        label: '일단 다 같이 한 번 맞춰 보자고 하는 중',
+        reason: '처음 만난 팀과도 일단 합을 맞춰 보며 감을 잡아요.',
+        legacyReason: '다들 망설이면 먼저 시도해 보는 편이에요.',
         points: { 운동: 2 },
       },
       {
@@ -257,8 +261,10 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
         points: { 학술: 2 },
       },
       {
-        label: '다들 아쉬워서 한 번 더 하자고 할 때',
-        reason: '첫 모임이 끝날 때 다 같이 한 번 더 하자는 말이 반가워요.',
+        label: '몇 번 만에 다 같이 손발이 딱 맞았을 때',
+        reason: '여러 번 시도하다 다 같이 손발이 맞는 순간이 좋아요.',
+        legacyReason:
+          '첫 모임이 끝날 때 다 같이 한 번 더 하자는 말이 반가워요.',
         points: { 운동: 2 },
       },
       {
@@ -300,6 +306,7 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
 export interface ClubType {
   id: ClubTypeId;
   name: string;
+  insight: string;
   description: string[];
   tags: string[];
   discoveryPrompt: string;
@@ -308,6 +315,7 @@ export interface ClubType {
 export const CLUB_TYPES: Record<ClubTypeId, ClubType> = {
   운동: {
     id: '운동',
+    insight: '같이 땀을 흘리고 나면 처음 본 사이에도 말이 술술 나와요.',
     name: '운동장 첫 바퀴는 내가 도는 리트리버형',
     description: [
       '몸이 먼저 움직이고 마음은 따라오는 편이에요.',
@@ -319,6 +327,7 @@ export const CLUB_TYPES: Record<ClubTypeId, ClubType> = {
   },
   공연: {
     id: '공연',
+    insight: '사람들 앞에 서면 떨려도 첫 반응이 돌아오면 신이 나요.',
     name: '조명이 켜지면 반짝이는 공작새형',
     description: [
       '박수 소리를 들으면 힘이 나는 타입이에요.',
@@ -330,6 +339,7 @@ export const CLUB_TYPES: Record<ClubTypeId, ClubType> = {
   },
   학술: {
     id: '학술',
+    insight: '하나만 찾아보려고 켠 검색창이 어느새 탭 열 개가 돼요.',
     name: '알게 된 건 다 모아 두는 다람쥐형',
     description: [
       '"왜?"가 떠오르면 답을 찾을 때까지 못 참아요.',
@@ -341,6 +351,7 @@ export const CLUB_TYPES: Record<ClubTypeId, ClubType> = {
   },
   봉사: {
     id: '봉사',
+    insight: '낯선 모임에서 누군가 말문을 열면 그제야 나도 마음이 놓여요.',
     name: '옆자리부터 챙기는 다정한 펭귄형',
     description: [
       '누가 혼자 있으면 먼저 눈에 들어오는 사람이에요.',
@@ -352,6 +363,8 @@ export const CLUB_TYPES: Record<ClubTypeId, ClubType> = {
   },
   취미교양: {
     id: '취미교양',
+    insight:
+      '친구가 요즘 빠진 걸 얘기하면 어느새 같이 해 볼 날짜를 잡고 있어요.',
     name: '좋아하는 게 매주 늘어나는 수달형',
     description: [
       '새로운 걸 보면 일단 한 번 해보고 싶어져요.',
