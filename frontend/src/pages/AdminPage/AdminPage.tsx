@@ -11,8 +11,9 @@ import { useAdminClubId } from '@/store/useAdminClubStore';
 import * as Styled from './AdminPage.styles';
 
 const AdminPage = () => {
-  // 비밀번호 수정 화면은 입력란을 가리지 않도록 안내 문구에 문의 링크를 제공한다.
+  // 입력란을 가리지 않도록 이 두 화면은 본문에서 문의 링크를 제공한다.
   const isAccountEdit = useMatch('/admin/account-edit');
+  const isClubIntro = useMatch('/admin/club-intro');
   const { clubId } = useAdminClubId();
   const [hasConsented, setHasConsented] = useState(
     () =>
@@ -43,7 +44,7 @@ const AdminPage = () => {
             <Outlet context={clubDetail} />
           </Styled.MainContent>
         </Styled.Layout>
-        {!isAccountEdit && <AdminContactFloatingButton />}
+        {!isAccountEdit && !isClubIntro && <AdminContactFloatingButton />}
       </Styled.Background>
     </>
   );

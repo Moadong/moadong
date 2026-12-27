@@ -18,6 +18,7 @@ import useDevice from '@/hooks/useDevice';
 import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';
 import * as Styled from './ClubIntroEditTab.styles';
 import ClubIntroEditTabMobile from './ClubIntroEditTabMobile';
+import ContactLink from './components/ContactLink/ContactLink';
 import AwardEditor from './components/desktop/AwardEditor/AwardEditor';
 import FAQEditor from './components/desktop/FAQEditor/FAQEditor';
 import useClubIntroEdit from './hooks/useClubIntroEdit';
@@ -80,7 +81,7 @@ const ClubIntroEditTab = () => {
 
         <ContentSection.Body>
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='동아리를 소개할게요'
             placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
             value={introDescription}
@@ -90,7 +91,7 @@ const ClubIntroEditTab = () => {
           />
 
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='이런 활동을 해요'
             placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
             value={activityDescription}
@@ -102,7 +103,7 @@ const ClubIntroEditTab = () => {
           <AwardEditor awards={awards} onChange={setAwards} />
 
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='이런 사람이 오면 좋아요'
             placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
             value={idealCandidate.content}
@@ -114,7 +115,7 @@ const ClubIntroEditTab = () => {
           />
 
           <CustomTextArea
-            variant='filled'
+            variant='semantic'
             label='부원이 되면 이런 혜택이 있어요'
             placeholder={BENEFITS_PLACEHOLDER}
             value={benefits}
@@ -124,6 +125,7 @@ const ClubIntroEditTab = () => {
           />
 
           <FAQEditor faqs={faqs} onChange={setFaqs} />
+          <ContactLink />
         </ContentSection.Body>
       </ContentSection>
     </Styled.Container>
