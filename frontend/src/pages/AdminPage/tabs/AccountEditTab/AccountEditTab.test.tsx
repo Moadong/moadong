@@ -1,0 +1,130 @@
+import '@testing-library/jest-dom';
+import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ThemeProvider } from 'styled-components';
+import { changePassword } from '@/apis/auth';
+import { ADMIN_EVENT } from '@/constants/eventName';
+import { theme } from '@/styles/theme';
+import AccountEditTab from './AccountEditTab';
+
+const mockTrack = jest.fn();
+jest.mock('@/apis/auth', () => ({ changePassword: jest.fn() }));
+jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => mockTrack);
+jest.mock('@/hooks/Mixpanel/useTrackPageView', () => jest.fn());
+jest.mock('@/utils/webviewBridge', () => ({ requestNavigateBack: jest.fn() }));
+
+const originalWidth = window.innerWidth;
+const valid = 'Sample99!';
+afterEach(() => {
+  window.innerWidth = originalWidth;
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+});
+
+function setup(width: number) {
+  window.innerWidth = width;
+  render(
+    <MemoryRouter>
+      <ThemeProvider theme={theme}>
+        <AccountEditTab />
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+  const password = screen.getByLabelText('새 비밀번호');
+  const confirm = screen.getByLabelText('새 비밀번호 재입력');
+  const submit = screen.getByRole('button', { name: '비밀번호 변경하기' });
+  const fill = (first: string, second: string) => {
+    fireEvent.change(password, { target: { value: first } });
+    fireEvent.change(confirm, { target: { value: second } });
+  };
+  return { password, confirm, submit, fill };
+}
+
+describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
+  it('입력 조건과 오류를 각각 연결하고 비밀번호를 개별로 표시한다', () => {
+    const { password, confirm, submit, fill } = setup(width);
+    expect(password).toHaveAccessibleDescription(/영문.*8~20자/);
+    expect(confirm).toHaveAccessibleDescription(
+      '위와 같은 비밀번호를 입력해 주세요.',
+    );
+    expect(password).toHaveAttribute('maxlength', '20');
+    expect(confirm).toHaveAttribute('maxlength', '20');
+    fill('abcd', '12345');
+    expect(password).toBeInvalid();
+    expect(confirm).toBeInvalid();
+    expect(password).toHaveAccessibleDescription(
+      /포함해 8~20자로 입력해 주세요/,
+    );
+    expect(confirm).toHaveAccessibleDescription(
+      '비밀번호가 일치하지 않습니다.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '새 비밀번호 보기' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(confirm).toHaveAttribute('type', 'password');
+    expect(
+      screen.getByRole('button', { name: '새 비밀번호 재입력 보기' }),
+    ).toBeEnabled();
+    fill(valid, valid);
+    expect(password).toBeValid();
+    expect(confirm).toBeValid();
+    expect(submit).toBeEnabled();
+  });
+
+  it('저장 중 중복 요청을 막고 성공하면 입력을 비우고 길이만 기록한다', async () => {
+    jest.mocked(changePassword).mockResolvedValueOnce(undefined);
+    const { password, confirm, submit, fill } = setup(width);
+    fill(valid, valid);
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(password).toHaveValue(''));
+    expect(confirm).toHaveValue('');
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    expect(changePassword).toHaveBeenCalledWith({ password: valid });
+    expect(mockTrack).toHaveBeenCalledWith(
+      ADMIN_EVENT.PASSWORD_CHANGE_BUTTON_CLICKED,
+      {
+        new_password_length: valid.length,
+        confirm_password_length: valid.length,
+      },
+    );
+  });
+});
+
+it('모바일에서는 조건을 충족하고 두 값이 일치해야 저장할 수 있다', () => {
+  const { submit, fill } = setup(390);
+  expect(submit).toBeDisabled();
+  fill('abcdefgh', 'abcdefgh');
+  expect(submit).toBeDisabled();
+  fill(valid, valid + '!');
+  expect(submit).toBeDisabled();
+  fill(valid, valid);
+  expect(submit).toBeEnabled();
+});
+
+it('PC에서 빈 값으로 제출하면 안내하고 저장 실패 시 재입력 없이 다시 시도할 수 있다', async () => {
+  const alert = jest.spyOn(window, 'alert').mockImplementation(() => {});
+  const { password, confirm, submit, fill } = setup(1280);
+  fireEvent.click(submit);
+  expect(alert).toHaveBeenCalledWith(
+    '새 비밀번호와 확인 필드를 모두 입력해주세요.',
+  );
+  expect(changePassword).not.toHaveBeenCalled();
+  jest.mocked(changePassword).mockRejectedValueOnce(new Error('저장 실패'));
+  fill(valid, valid);
+  fireEvent.click(submit);
+  await waitFor(() => expect(alert).toHaveBeenCalledWith('저장 실패'));
+  expect(password).toHaveValue(valid);
+  expect(confirm).toHaveValue(valid);
+  expect(submit).toBeEnabled();
+});
+
+it('안내 문구에서 기존 운영진 문의 채널을 새 탭으로 연다', () => {
+  setup(390);
+  const link = screen.getByRole('link', {
+    name: '모아동 관리자 카카오 오픈채팅 열기',
+  });
+  expect(link).toHaveAttribute('href', 'https://open.kakao.com/o/s21dRWjh');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
