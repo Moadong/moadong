@@ -21,6 +21,7 @@ import ContactLink from './components/ContactLink/ContactLink';
 import AwardEditPage from './components/mobile/AwardEditPage/AwardEditPage';
 import AwardSection from './components/mobile/AwardSection/AwardSection';
 import FAQSection from './components/mobile/FAQSection/FAQSection';
+import useIntroFieldScroll from './hooks/useIntroFieldScroll';
 
 interface ClubIntroEditTabMobileProps {
   introDescription: string;
@@ -61,6 +62,9 @@ const ClubIntroEditTabMobile = ({
 }: ClubIntroEditTabMobileProps) => {
   const navigate = useNavigate();
   const [activePage, setActivePage] = useState<ActivePage>('main');
+  const { containerRef, actionsRef } = useIntroFieldScroll(
+    activePage === 'main',
+  );
   const savedScrollY = useRef(0);
 
   useEffect(() => {
@@ -91,7 +95,7 @@ const ClubIntroEditTabMobile = ({
 
   return (
     <>
-      <Styled.MobileContainer>
+      <Styled.MobileContainer ref={containerRef}>
         <WebviewTopBar
           title='상세 정보 수정'
           onBack={() => navigate('/admin')}
@@ -161,6 +165,7 @@ const ClubIntroEditTabMobile = ({
       </Styled.MobileContainer>
 
       <FixedBottomButtonArea
+        ref={actionsRef}
         variant='save'
         onClick={handleUpdateClub}
         disabled={!isDirty}

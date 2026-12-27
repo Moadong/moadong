@@ -142,3 +142,60 @@ it('모바일에서 지우기와 원복, 수상 편집 왕복 및 PC 전환 후�
     content: '누구나',
   });
 });
+
+describe('소개 입력란의 상하단 가림', () => {
+  it.each([
+    [532, 608, 132],
+    [20, 96, -40],
+    [411, 487, 0],
+    [30, 468, -20],
+    [30.8, 466.8, -21],
+  ])(
+    '입력란이 %i~%ipx에 있으면 %ipx만 보정한다',
+    async (top, bottom, delta) => {
+      const save = setup(320);
+      const field = screen.getByLabelText('이런 사람이 오면 좋아요');
+      const scroll = jest
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+      const bounds = (el: Element, start: number, end: number) =>
+        jest.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+          top: start,
+          bottom: end,
+          height: end - start,
+        } as DOMRect);
+      bounds(document.querySelector('header')!, 0, 48);
+      bounds(save.parentElement!, 488, 568);
+      bounds(field.parentElement!, top, bottom);
+      act(() => field.focus());
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (delta) expect(scroll).toHaveBeenCalledWith(0, delta);
+      else expect(scroll).not.toHaveBeenCalled();
+    },
+  );
+
+  it('긴 글은 외곽이 가려져도 편집 줄이 보이면 유지하고 커서가 내려갈 때만 보정한다', async () => {
+    const save = setup(320);
+    const field = screen.getByLabelText('이런 활동을 해요');
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    jest
+      .spyOn(save.parentElement!, 'getBoundingClientRect')
+      .mockReturnValue({ top: 488 } as DOMRect);
+    jest
+      .spyOn(field.parentElement!, 'getBoundingClientRect')
+      .mockReturnValue({ top: -300, height: 1200, bottom: 900 } as DOMRect);
+    field.style.lineHeight = '24px';
+    const line = (top: number) =>
+      [{ top, height: 20 }] as unknown as DOMRectList;
+    const rects = jest
+      .spyOn(HTMLSpanElement.prototype, 'getClientRects')
+      .mockReturnValue(line(100));
+    act(() => field.focus());
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(scroll).not.toHaveBeenCalled();
+    rects.mockReturnValue(line(482));
+    fireEvent(field, new Event('selectionchange'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(scroll).toHaveBeenCalledWith(0, 28);
+  });
+});
