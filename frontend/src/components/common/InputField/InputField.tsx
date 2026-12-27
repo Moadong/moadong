@@ -3,6 +3,7 @@ import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
 import * as Styled from './InputField.styles';
 
 interface CustomInputProps {
+  variant?: 'legacy' | 'semantic';
   placeholder?: string;
   width?: string;
   maxLength?: number;
@@ -23,6 +24,7 @@ interface CustomInputProps {
 }
 
 const InputField = ({
+  variant = 'legacy',
   placeholder = '입력하세요',
   width = '100%',
   maxLength,
@@ -43,18 +45,24 @@ const InputField = ({
   const id = useId();
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
-  const getActiveButtonVariant = () => {
-    if (disabled) return 'none';
-    if (type === 'password') return 'password';
-    if (showClearButton) return 'text';
-    return 'none';
-  };
+  const semantic = variant === 'semantic';
 
-  const togglePasswordVisibility = () => {
-    if (!disabled) {
-      setIsPasswordVisible(!isPasswordVisible);
-    }
-  };
+  const canAct = !disabled && !(semantic && readOnly);
+  const showToggle = canAct && type === 'password';
+  const showClear =
+    canAct &&
+    type === 'text' &&
+    showClearButton &&
+    (!semantic || Boolean(value && onClear));
+  const showHelper = Boolean(helperText && (semantic || isError || isSuccess));
+  const showCount = showMaxChar && maxLength !== undefined;
+  const description = [showHelper && id + '-helper', showCount && id + '-count']
+    .filter(Boolean)
+    .join(' ');
+
+  if (!showToggle && isPasswordVisible) {
+    setIsPasswordVisible(false);
+  }
 
   const clearInput = () => {
     if (!disabled && onClear) {
@@ -63,12 +71,20 @@ const InputField = ({
   };
 
   return (
-    <Styled.InputContainer $width={width}>
+    <Styled.Container
+      $width={width}
+      $semantic={semantic}
+      $disabled={disabled}
+      $readOnly={readOnly}
+      $error={isError}
+    >
       {label && <Styled.Label htmlFor={id}>{label}</Styled.Label>}
       <Styled.InputWrapper>
         <Styled.Input
           id={id}
           aria-label={ariaLabel}
+          aria-invalid={isError || undefined}
+          aria-describedby={description || undefined}
           type={type === 'password' && !isPasswordVisible ? 'password' : 'text'}
           value={value}
           onChange={onChange}
@@ -78,28 +94,36 @@ const InputField = ({
           $hasError={isError}
           $isSuccess={isSuccess}
           readOnly={readOnly}
-          $variant={getActiveButtonVariant()}
+          $variant={showToggle ? 'password' : showClear ? 'text' : 'none'}
         />
-        {showClearButton && type !== 'password' && !disabled && (
+        {showClear && (
           <Styled.ClearButton type='button' onClick={clearInput}>
             <img src={clearButton} alt='삭제' />
           </Styled.ClearButton>
         )}
-        {type === 'password' && !disabled && (
-          <Styled.ToggleButton type='button' onClick={togglePasswordVisibility}>
+        {showToggle && (
+          <Styled.ToggleButton
+            type='button'
+            onClick={() => setIsPasswordVisible((visible) => !visible)}
+          >
             {isPasswordVisible ? '숨기기' : '보기'}
           </Styled.ToggleButton>
         )}
+        {semantic && readOnly && !disabled && (
+          <Styled.ReadOnlyText>읽기 전용</Styled.ReadOnlyText>
+        )}
       </Styled.InputWrapper>
-      {showMaxChar && maxLength !== undefined && (
-        <Styled.CharCount>
+      {showHelper && (
+        <Styled.HelperText id={id + '-helper'} $isError={isError}>
+          {helperText}
+        </Styled.HelperText>
+      )}
+      {showCount && (
+        <Styled.CharCount id={id + '-count'}>
           {value.length}/{maxLength}
         </Styled.CharCount>
       )}
-      {(isError || isSuccess) && helperText && (
-        <Styled.HelperText $isError={isError}>{helperText}</Styled.HelperText>
-      )}
-    </Styled.InputContainer>
+    </Styled.Container>
   );
 };
 
