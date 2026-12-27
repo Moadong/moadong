@@ -50,8 +50,7 @@ export const ButtonWrapper = styled.div`
 
 export const SubmitButton = styled(Button)`
   height: 44px;
-  padding: 10px 40px;
-  background-color: ${colors.gray[900]};
+  --button-padding: 10px 40px;
   border-radius: 10px;
   font-size: 20px;
   font-weight: 700;

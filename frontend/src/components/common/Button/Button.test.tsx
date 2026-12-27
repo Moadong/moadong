@@ -57,3 +57,21 @@ it('기본 버튼은 터치 핸들러만 전달하고 모션을 켜지 않는다
   expect(onTouchStart).toHaveBeenCalledTimes(1);
   expect(save).not.toHaveAttribute('data-touch-pressed');
 });
+
+it('Enter를 누른 채 포커스를 옮겨도 누름 표시가 남지 않고 전달한 핸들러를 유지한다', () => {
+  const onKeyDown = jest.fn();
+  const onKeyUp = jest.fn();
+  const onBlur = jest.fn();
+  const onClick = jest.fn();
+  render(button({ onKeyDown, onKeyUp, onBlur, onClick }));
+  const save = screen.getByRole('button');
+  fireEvent.keyDown(save, { key: 'Enter' });
+  expect(save).toHaveAttribute('data-key-pressed');
+  fireEvent.blur(save);
+  expect(save).not.toHaveAttribute('data-key-pressed');
+  fireEvent.keyUp(save, { key: 'Enter' });
+  expect(onKeyDown).toHaveBeenCalledTimes(1);
+  expect(onKeyUp).toHaveBeenCalledTimes(1);
+  expect(onBlur).toHaveBeenCalledTimes(1);
+  expect(onClick).not.toHaveBeenCalled();
+});
