@@ -2,6 +2,7 @@
 export function inspectErrors() {
   const root = document.querySelector('#storybook-root');
   const tolerance = 1; // clientWidth/Height는 정수이고 DOMRect는 소수점까지 반환한다.
+  const visibility = { visibilityProperty: true, opacityProperty: true };
   const targets = [
     ...root.querySelectorAll(
       'label, input, textarea, button, output, [id$="-count"], [id$="-helper"]',
@@ -13,8 +14,8 @@ export function inspectErrors() {
     ),
   ].map((input) => {
     const label = input.labels[0].innerText;
-    const helper = input.ariaDescribedByElements?.find((el) =>
-      el.id.endsWith('-helper'),
+    const helper = input.ariaDescribedByElements?.find(
+      (el) => el.id === input.id + '-helper',
     );
     if (!helper?.textContent.trim())
       throw new Error(label + ' 오류 설명 연결 누락');
@@ -25,13 +26,7 @@ export function inspectErrors() {
       (r) => r.width && r.height,
     );
     const errors = new Set();
-    if (
-      !rects.length ||
-      !helper.checkVisibility({
-        visibilityProperty: true,
-        opacityProperty: true,
-      })
-    ) {
+    if (!rects.length || !helper.checkVisibility(visibility)) {
       errors.add('오류 문구 숨김');
     }
     // 조상까지 포함해 실제 표시 가능한 영역을 구한다. 잘려서 보이지 않는
@@ -74,11 +69,7 @@ export function inspectErrors() {
       return { left, right, top, bottom };
     });
     for (const target of targets) {
-      if (
-        target === helper ||
-        !target.checkVisibility({ visibilityProperty: true })
-      )
-        continue;
+      if (target === helper || !target.checkVisibility(visibility)) continue;
       const box = target.getBoundingClientRect();
       for (const r of visible) {
         const x = Math.min(r.right, box.right) - Math.max(r.left, box.left);

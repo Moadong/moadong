@@ -136,6 +136,47 @@ for (const width of widths) {
           }
         });
       }
+
+      await t.test('겹친 버튼은 보일 때만 검출', async () => {
+        const button = await page.evaluateHandle(() => {
+          const helper = document.querySelector(
+            '#storybook-root [id$="-helper"]',
+          );
+          const { left, top } = helper.getBoundingClientRect();
+          const el = document.createElement('button');
+          el.textContent = '겹침 확인';
+          Object.assign(el.style, {
+            position: 'fixed',
+            left: left + 'px',
+            top: top + 'px',
+            pointerEvents: 'none',
+          });
+          document.querySelector('#storybook-root').append(el);
+          return el;
+        });
+        try {
+          const [visible] = await page.evaluate(inspectErrors);
+          assert.match(visible.errors.join(', '), /겹침: 겹침 확인/);
+          await button.evaluate((el) => {
+            el.style.opacity = '0';
+          });
+          const [hidden] = await page.evaluate(inspectErrors);
+          assert.deepEqual(hidden.errors, []);
+        } finally {
+          await button.evaluate((el) => el.remove());
+        }
+      });
+
+      await t.test('내용이 제목의 오류 설명을 참조하면 실패', async () => {
+        await page.locator('fieldset textarea').evaluate((content) => {
+          const title = content.form.querySelector('input');
+          content.setAttribute('aria-describedby', title.id + '-helper');
+        });
+        await assert.rejects(
+          page.evaluate(inspectErrors),
+          /공지 내용 오류 설명 연결 누락/,
+        );
+      });
     } finally {
       await page.close();
     }
