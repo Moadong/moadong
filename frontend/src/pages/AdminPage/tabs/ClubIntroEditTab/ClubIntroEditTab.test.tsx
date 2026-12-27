@@ -13,7 +13,6 @@ jest.mock(
   '@/assets/images/icons/input_clear_button_icon.svg',
   () => 'clear.svg',
 );
-jest.mock('@/assets/images/icons/add_icon.svg', () => 'add_icon.svg');
 jest.mock(
   '@/assets/images/icons/add_large_icon.svg',
   () => 'add_large_icon.svg',
