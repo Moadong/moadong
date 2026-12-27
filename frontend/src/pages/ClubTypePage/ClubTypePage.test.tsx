@@ -1,18 +1,21 @@
 import '@testing-library/jest-dom';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { USER_EVENT } from '@/constants/eventName';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { theme } from '@/styles/theme';
 import ClubTypePage from './ClubTypePage';
+import * as imageExport from './saveClubTypeImage';
 
-// 결과 화면의 추천 동아리는 이 테스트 범위 밖이다
 jest.mock(
-  '@/pages/PeacePage/components/RecommendedClubs/RecommendedClubs',
-  () => ({ __esModule: true, default: () => null }),
+  '@/assets/images/logos/default_profile_image.svg',
+  () => 'default.svg',
 );
+const mockList = jest.fn();
+jest.mock('@/hooks/Queries/useClub', () => ({
+  useGetCardList: (args: unknown) => mockList(args),
+}));
 
 const mockTrack = jest.fn();
 jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => ({
@@ -40,6 +43,7 @@ const renderPage = (entry = '/club-type') =>
     <ThemeProvider theme={theme}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
+          <Route path='/clubDetail/:name' element={<p>동아리 상세</p>} />
           <Route
             path='/club-type'
             element={
@@ -56,9 +60,8 @@ const renderPage = (entry = '/club-type') =>
 
 const option = (label: RegExp) => screen.getByRole('button', { name: label });
 
-// 꾸미기 아이템은 localStorage에 남으므로 테스트끼리 섞이지 않게 비운다
 beforeEach(() => {
-  localStorage.clear();
+  mockList.mockReturnValue({ data: { clubs: [] } });
 });
 
 describe('ClubTypePage 문항 넘기기', () => {
@@ -67,12 +70,12 @@ describe('ClubTypePage 문항 넘기기', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: '시작하기' }));
 
-    await user.click(option(/취미 얘기로/));
+    await user.click(option(/취향 겹치는/));
     await screen.findByText('조별과제 단톡방이 조용해요');
 
     await user.click(screen.getByRole('button', { name: '이전 문항' }));
 
-    expect(option(/취미 얘기로/)).toHaveAttribute('aria-pressed', 'true');
+    expect(option(/취향 겹치는/)).toHaveAttribute('aria-pressed', 'true');
     expect(option(/조용히 앉아서/)).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(option(/조용히 앉아서/));
@@ -80,14 +83,14 @@ describe('ClubTypePage 문항 넘기기', () => {
     await user.click(screen.getByRole('button', { name: '이전 문항' }));
 
     expect(option(/조용히 앉아서/)).toHaveAttribute('aria-pressed', 'true');
-    expect(option(/취미 얘기로/)).toHaveAttribute('aria-pressed', 'false');
+    expect(option(/취향 겹치는/)).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('칸을 칠하는 동안에는 이전 문항으로 돌아갈 수 없다', async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole('button', { name: '시작하기' }));
-    await user.click(option(/취미 얘기로/));
+    await user.click(option(/취향 겹치는/));
     await screen.findByText('조별과제 단톡방이 조용해요');
 
     await user.click(option(/자료조사/));
@@ -101,7 +104,7 @@ describe('ClubTypePage 문항 넘기기', () => {
     await user.click(screen.getByRole('button', { name: '시작하기' }));
 
     // Q1에서 2번째 보기를 고른 뒤 돌아가 1번째로 바꾼다
-    await user.click(option(/취미 얘기로/));
+    await user.click(option(/취향 겹치는/));
     await screen.findByText('조별과제 단톡방이 조용해요');
     await user.click(screen.getByRole('button', { name: '이전 문항' }));
     await user.click(option(/조용히 앉아서/));
@@ -120,60 +123,93 @@ describe('ClubTypePage 문항 넘기기', () => {
 });
 
 describe('ClubTypePage 결과', () => {
-  beforeEach(() => {
-    const modalRoot = document.createElement('div');
-    modalRoot.id = 'modal-root';
-    document.body.appendChild(modalRoot);
-    // 시트가 닫힐 때 스크롤 잠금을 풀며 호출한다. jsdom에는 구현이 없다.
-    window.scrollTo = jest.fn();
-  });
-
-  afterEach(() => {
-    document.getElementById('modal-root')?.remove();
-  });
-
-  it('부캐 보기를 누르면 부캐 캐릭터의 상세가 열린다', async () => {
-    const user = userEvent.setup();
-    // 운동이 주캐가 되는 답
+  it('기존 결과 링크에서 캐릭터 하나와 추천 영역을 보여 준다', () => {
     renderPage('/club-type?a=3001012123');
 
     expect(
       screen.getByRole('heading', { name: /리트리버형/ }),
     ).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /부캐 보기/ }));
-
-    // 데스크톱 폭에서는 공용 Modal로 열리는데, 이 Modal에는 아직 role='dialog'가 없다
-    const sheet = document.getElementById('modal-root') as HTMLElement;
+    expect(screen.queryByText(/부캐/)).not.toBeInTheDocument();
+    expect(screen.queryByText('내 캐릭터 꾸미기')).not.toBeInTheDocument();
     expect(
-      await within(sheet).findByText('나의 동아리 부캐는'),
+      screen.getByText('아직 추천할 동아리가 없어요.'),
     ).toBeInTheDocument();
-    expect(
-      within(sheet).getByRole('heading', { name: /공작새형/ }),
-    ).toBeInTheDocument();
+  });
+
+  it('카드의 소개를 눌러도 상세로 이동하고 추천 클릭을 한 번 기록한다', async () => {
+    const user = userEvent.setup();
+    mockTrack.mockClear();
+    mockList.mockReturnValue({
+      data: {
+        clubs: [
+          {
+            id: 'a',
+            name: 'A B',
+            logo: '',
+            introduction: '함께하는 첫 활동',
+            recruitmentStatus: 'OPEN',
+          },
+        ],
+      },
+    });
+    renderPage('/club-type?a=3001012123');
+    expect(screen.getByRole('presentation')).toHaveAttribute(
+      'src',
+      'default.svg',
+    );
+    expect(mockList).toHaveBeenCalledWith(
+      expect.objectContaining({ category: '운동' }),
+    );
+    expect(screen.getByRole('link', { name: /A B/ })).toHaveAttribute(
+      'href',
+      '/clubDetail/@A%20B',
+    );
+    await user.click(screen.getByText('함께하는 첫 활동'));
+    expect(screen.getByText('동아리 상세')).toBeInTheDocument();
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+    expect(mockTrack).toHaveBeenCalledWith(
+      USER_EVENT.RECOMMENDED_CLUB_CLICKED,
+      { quiz: 'club_type', type: '운동', club_id: 'a', club_name: 'A B' },
+    );
+  });
+
+  it('추천 갱신에 실패해도 이전에 받은 카드와 다시 시도 버튼을 보여 준다', () => {
+    mockList.mockReturnValue({
+      isError: true,
+      data: {
+        clubs: [
+          { id: '1', name: '이전 추천', logo: '', recruitmentStatus: 'OPEN' },
+        ],
+      },
+    });
+    renderPage('/club-type?a=3001012123');
+    expect(screen.getByRole('link', { name: /이전 추천/ })).toBeInTheDocument();
+    expect(screen.getByText('이전에 불러온 추천이에요.')).toBeInTheDocument();
+    expect(option(/다시 시도/)).toBeEnabled();
+  });
+
+  it('추천을 불러오지 못하면 다시 시도할 수 있다', async () => {
+    const refetch = jest.fn();
+    mockList.mockReturnValue({ isError: true, refetch });
+    renderPage('/club-type?a=3001012123');
+    await userEvent.click(option(/다시 시도/));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('ClubTypePage 이벤트', () => {
   beforeEach(() => {
     mockTrack.mockClear();
-    const modalRoot = document.createElement('div');
-    modalRoot.id = 'modal-root';
-    document.body.appendChild(modalRoot);
-    window.scrollTo = jest.fn();
   });
 
-  afterEach(() => {
-    document.getElementById('modal-root')?.remove();
-  });
-
-  it('시작과 완료를 club_type으로 보내고, 완료에는 주캐·부캐를 싣는다', async () => {
+  it('시작과 완료를 club_type으로 보내고, 완료에는 결과 유형 하나만 싣는다', async () => {
     const user = userEvent.setup();
     renderPage();
 
     await user.click(screen.getByRole('button', { name: '시작하기' }));
     expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_STARTED, {
       quiz: 'club_type',
+      source: 'intro',
     });
 
     for (let q = 1; q <= 10; q++) {
@@ -185,74 +221,8 @@ describe('ClubTypePage 이벤트', () => {
       expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_COMPLETED, {
         quiz: 'club_type',
         type: '공연',
-        sub: '학술',
       }),
     );
-  });
-
-  it('부캐 보기를 누르면 주캐·부캐와 함께 부캐 열기를 보낸다', async () => {
-    const user = userEvent.setup();
-    renderPage('/club-type?a=3001012123');
-
-    await user.click(screen.getByRole('button', { name: /부캐 보기/ }));
-
-    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_SUB_TYPE_OPENED, {
-      quiz: 'club_type',
-      type: '운동',
-      sub: '공연',
-    });
-  });
-
-  it('부캐 보기를 처음 열 때 부캐 배지를 열어 입히고, 열림은 다시 와도 한 번만 보낸다', async () => {
-    const user = userEvent.setup();
-    const { unmount } = renderPage('/club-type?a=3001012123');
-
-    expect(
-      screen.queryByRole('button', { name: /부캐 배지/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText('부캐 보기를 누르면 열려요')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /부캐 보기/ }));
-
-    expect(screen.getByRole('button', { name: /부캐 배지/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_ITEM_UNLOCKED, {
-      quiz: 'club_type',
-      item_id: 'badge',
-      type: '운동',
-    });
-
-    // 새로고침처럼 다시 그려서 한 번 더 연다
-    unmount();
-    renderPage('/club-type?a=3001012123');
-    await user.click(screen.getByRole('button', { name: /부캐 보기/ }));
-
-    const unlockCalls = mockTrack.mock.calls.filter(
-      ([event]) => event === USER_EVENT.QUIZ_ITEM_UNLOCKED,
-    );
-    expect(unlockCalls).toHaveLength(1);
-  });
-
-  it('열린 아이템을 누르면 벗기고 착용 이벤트를 is_equipped와 함께 보낸다', async () => {
-    const user = userEvent.setup();
-    localStorage.setItem(
-      STORAGE_KEYS.CLUB_TYPE_CLOSET,
-      JSON.stringify({ unlocked: ['cap'], equipped: ['cap'] }),
-    );
-    renderPage('/club-type?a=3001012123');
-
-    const cap = screen.getByRole('button', { name: /학사모/ });
-    await user.click(cap);
-
-    expect(cap).toHaveAttribute('aria-pressed', 'false');
-    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_ITEM_EQUIPPED, {
-      quiz: 'club_type',
-      item_id: 'cap',
-      type: '운동',
-      is_equipped: false,
-    });
   });
 
   it('다시 하기는 시작 화면을 건너뛰므로 다시 하기와 시작을 함께 보낸다', async () => {
@@ -267,6 +237,7 @@ describe('ClubTypePage 이벤트', () => {
     );
     expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_STARTED, {
       quiz: 'club_type',
+      source: 'retry',
     });
     expect(await screen.findByText('Q1')).toBeInTheDocument();
   });
@@ -276,14 +247,14 @@ describe('ClubTypePage 이벤트', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: '시작하기' }));
 
-    await user.click(screen.getByRole('button', { name: /취미 얘기로/ }));
+    await user.click(screen.getByRole('button', { name: /취향 겹치는/ }));
     await screen.findByText('Q2');
     expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_QUESTION_ANSWERED, {
       quiz: 'club_type',
       question_number: 1,
       option_number: 2,
       question_text: 'OT 첫날, 처음 보는 동기들 사이에서 나는?',
-      option_label: '취미 얘기로 공통점 찾기',
+      option_label: '옆자리랑 얘기하다가 취향 겹치는 거 찾기',
       option_types: ['취미교양'],
       is_changed: false,
     });
@@ -302,25 +273,167 @@ describe('ClubTypePage 이벤트', () => {
     );
   });
 
-  it('결과를 공유하면 학사모가 열리고, 처음 입혀 줄 때는 착용 이벤트를 보내지 않는다', async () => {
+  it('결과 공유 버튼이 공유 창을 요청하고 클릭을 기록한다', async () => {
     const user = userEvent.setup();
     renderPage('/club-type?a=3001012123');
 
     await user.click(screen.getByRole('button', { name: '결과 공유하기' }));
 
-    expect(mockShare).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /학사모/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(mockShare).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '나의 동아리 캐릭터 찾기' }),
     );
-    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_ITEM_UNLOCKED, {
+    expect(mockTrack).toHaveBeenCalledWith(
+      USER_EVENT.QUIZ_SHARE_BUTTON_CLICKED,
+      { quiz: 'club_type', type: '운동' },
+    );
+  });
+});
+
+describe('동아리 탐색과 공유', () => {
+  const result = '/club-type?a=0000000000';
+  beforeEach(() => {
+    mockTrack.mockClear();
+  });
+  it('모집 중인 동아리를 먼저 보여 주고 중복 없이 더 보거나 전체를 펼친다', async () => {
+    const user = userEvent.setup();
+    const clubs = Array.from({ length: 10 }, (_, i) => ({
+      id: String(i),
+      name: '동아리' + i,
+      recruitmentStatus: i < 7 ? 'CLOSED' : 'OPEN',
+    }));
+    mockList.mockReturnValue({ data: { clubs } });
+    renderPage(result);
+    const names = () =>
+      screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(names()).toHaveLength(3);
+    const first = names();
+    expect(first.map((href) => decodeURI(href!)).sort()).toEqual([
+      '/clubDetail/@동아리7',
+      '/clubDetail/@동아리8',
+      '/clubDetail/@동아리9',
+    ]);
+    await user.click(option(/다른 동아리/));
+    expect(names()).toHaveLength(6);
+    expect(names().slice(0, 3)).toEqual(first);
+    await user.click(option(/공연 동아리 전체/));
+    expect(new Set(names()).size).toBe(10);
+    expect(mockTrack.mock.calls).toEqual([
+      [
+        'Quiz Recommendations Expanded',
+        {
+          quiz: 'club_type',
+          type: '공연',
+          result_view: 'own',
+          action: 'more',
+          visible_count: 6,
+          total_count: 10,
+        },
+      ],
+      [
+        'Quiz Recommendations Expanded',
+        {
+          quiz: 'club_type',
+          type: '공연',
+          result_view: 'own',
+          action: 'all',
+          visible_count: 10,
+          total_count: 10,
+        },
+      ],
+    ]);
+    expect(screen.queryByRole('button', { name: /다른 동아리/ })).toBeNull();
+  });
+
+  it('채점에 기여한 답변을 근거로 보여 준다', () => {
+    renderPage(result);
+    expect(screen.getByText(/종강하고도 내 한마디/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/처음 만난 팀에서도 이름을 짓고/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/선배들이 알려 주는 팁/)).toBeNull();
+  });
+
+  it('공유 주소에는 유형만 담고 친구는 자기 테스트를 새로 시작한다', async () => {
+    const user = userEvent.setup();
+    const page = renderPage(result);
+    await user.click(option(/결과 공유하기/));
+    const url = new URL(mockShare.mock.calls.at(-1)[0].url);
+    expect(url.searchParams.get('friend')).toBe('공연');
+    expect(url.searchParams.has('a')).toBe(false);
+    page.unmount();
+    mockTrack.mockClear();
+    renderPage(url.pathname + url.search);
+    expect(screen.getByText('친구의 동아리 캐릭터는')).toBeInTheDocument();
+    await user.click(option(/나도 테스트하기/));
+    expect(await screen.findByText('Q1')).toBeInTheDocument();
+    expect(mockTrack).toHaveBeenCalledWith(USER_EVENT.QUIZ_STARTED, {
       quiz: 'club_type',
-      item_id: 'cap',
-      type: '운동',
+      source: 'friend',
     });
-    expect(mockTrack).not.toHaveBeenCalledWith(
-      USER_EVENT.QUIZ_ITEM_EQUIPPED,
-      expect.anything(),
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('search')).toBeEmptyDOMElement();
+  });
+
+  it('알 수 없는 친구 유형은 시작 화면으로 보낸다', () => {
+    renderPage('/club-type?friend=constructor');
+    expect(option(/시작하기/)).toBeEnabled();
+  });
+
+  it('모집 상태 네 가지와 마감 안내를 보여 준다', async () => {
+    const clubs = ['OPEN', 'CLOSED', 'ALWAYS', 'UPCOMING'].map(
+      (recruitmentStatus, i) => ({
+        id: String(i),
+        name: String(i),
+        recruitmentStatus,
+      }),
     );
+    mockList.mockReturnValue({ data: { clubs } });
+    renderPage('/club-type?friend=공연');
+    await userEvent.click(option(/다른 동아리/));
+    expect(mockTrack).toHaveBeenCalledWith(
+      'Quiz Recommendations Expanded',
+      expect.objectContaining({
+        result_view: 'friend',
+        action: 'more',
+        visible_count: 4,
+      }),
+    );
+    for (const status of ['모집중', '모집마감', '모집예정', '상시모집'])
+      expect(screen.getByText(status)).toBeInTheDocument();
+    expect(screen.getByText(/알림 설정/)).toBeInTheDocument();
+  });
+
+  it('이미지 저장 클릭과 다운로드 요청을 순서대로 한 번씩 기록한다', async () => {
+    const save = jest
+      .spyOn(imageExport, 'saveClubTypeImage')
+      .mockResolvedValueOnce(undefined);
+    try {
+      renderPage(result);
+      await userEvent.click(option(/이미지 저장/));
+      expect(mockTrack.mock.calls).toEqual([
+        ['Quiz Image Save Button Clicked', { quiz: 'club_type', type: '공연' }],
+        ['Quiz Image Download Requested', { quiz: 'club_type', type: '공연' }],
+      ]);
+    } finally {
+      save.mockRestore();
+    }
+  });
+
+  it('이미지 생성에 실패해도 다시 저장할 수 있다', async () => {
+    const save = jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(null);
+    try {
+      renderPage(result);
+      await userEvent.click(option(/이미지 저장/));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/저장/);
+      expect(option(/이미지 저장/)).toBeEnabled();
+      expect(mockTrack.mock.calls).toEqual([
+        ['Quiz Image Save Button Clicked', { quiz: 'club_type', type: '공연' }],
+        ['Quiz Image Generation Failed', { quiz: 'club_type', type: '공연' }],
+      ]);
+    } finally {
+      save.mockRestore();
+    }
   });
 });

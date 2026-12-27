@@ -43,7 +43,7 @@ const ClubTypeIntro = ({ total, onStart }: ClubTypeIntroProps) => (
 
       <Styled.Headline>
         <Styled.HeadlineLine>나의 동아리</Styled.HeadlineLine>
-        <Styled.HeadlineLine $tilt>주캐·부캐 찾기</Styled.HeadlineLine>
+        <Styled.HeadlineLine $tilt>캐릭터 찾기</Styled.HeadlineLine>
         <Styled.Scribble viewBox='0 0 220 16' aria-hidden>
           <path d='M4 10 C 50 2, 100 14, 150 6 S 210 8, 216 5' />
         </Styled.Scribble>

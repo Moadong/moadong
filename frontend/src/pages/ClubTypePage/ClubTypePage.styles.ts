@@ -42,23 +42,15 @@ export const Portrait = styled.div`
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
 `;
 
-export const SubBadge = styled.span`
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: ${CHALKBOARD.board};
-`;
-
 export const ResultName = styled.h1`
+  word-break: keep-all;
   margin: 0 0 4px;
   color: ${colors.gray[950]};
   ${setTypography(typography.title.title4)};
 `;
 
 export const ResultLine = styled.p`
+  word-break: keep-all;
   margin: 0;
   color: ${colors.gray[800]};
   ${setTypography(typography.paragraph.p6r)};
@@ -74,48 +66,6 @@ export const Tags = styled.div`
 export const Hashtag = styled.span<{ $accent: string }>`
   color: ${({ $accent }) => $accent};
   ${setTypography(typography.paragraph.p5)};
-`;
-
-export const SubType = styled.button`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin: 8px 0 0;
-  border: none;
-  border-top: 1px solid ${colors.gray[250]};
-  background: none;
-  text-align: left;
-  cursor: pointer;
-  padding: 12px 0 0;
-  color: ${colors.gray[800]};
-  ${setTypography(typography.paragraph.p6)};
-`;
-
-export const SubText = styled.span`
-  flex: 1;
-`;
-
-export const SubMore = styled.span`
-  flex-shrink: 0;
-  color: ${colors.gray[600]};
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  ${setTypography(typography.paragraph.p7)};
-`;
-
-export const SheetBody = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 80vh;
-  padding: 24px 20px 28px;
-  overflow-y: auto;
-
-  /* 태그 바로 아래 추천 묶음이 붙어 보이지 않게 띄운다 */
-  > section {
-    margin-top: 16px;
-  }
 `;
 
 export const Section = styled.section`

@@ -150,7 +150,7 @@ export const USER_EVENT = {
 
   // 퀴즈. 평화축제 부스는 festival: un_peace_2026, 상시 동아리 유형 테스트는 quiz: club_type으로 가른다.
   // 상시 기능이 같이 쓰므로 평화축제가 끝나도 이 이벤트들은 Lexicon에서 숨기지 않는다
-  /** 퀴즈 시작 */
+  /** 퀴즈 시작. club_type은 source로 intro, retry, friend를 구분한다 */
   QUIZ_STARTED: 'Quiz Started',
   /** 퀴즈 완료 (type으로 결과 유형) */
   QUIZ_COMPLETED: 'Quiz Completed',
@@ -158,21 +158,21 @@ export const USER_EVENT = {
   RECOMMENDED_CLUB_CLICKED: 'Recommended Club Clicked',
   /** 퀴즈 다시하기 버튼 클릭 */
   QUIZ_RETRY_BUTTON_CLICKED: 'Quiz Retry Button Clicked',
+  /** 추천 목록 펼치기. action은 more 또는 all, visible_count는 펼친 뒤 개수 */
+  QUIZ_RECOMMENDATIONS_EXPANDED: 'Quiz Recommendations Expanded',
+  QUIZ_IMAGE_SAVE_BUTTON_CLICKED: 'Quiz Image Save Button Clicked',
+  /** 브라우저에 다운로드를 요청한 시점. 기기에 저장됐는지는 알 수 없다 */
+  QUIZ_IMAGE_DOWNLOAD_REQUESTED: 'Quiz Image Download Requested',
+  QUIZ_IMAGE_GENERATION_FAILED: 'Quiz Image Generation Failed',
   /** 퀴즈 결과 공유 버튼 클릭 */
   QUIZ_SHARE_BUTTON_CLICKED: 'Quiz Share Button Clicked',
   /** 퀴즈 결과의 "부경대 학생이라면?" 영역 펼침 */
   QUIZ_STUDENT_SECTION_OPENED: 'Quiz Student Section Opened',
-  /** 동아리 유형 테스트 결과에서 부캐 상세 열기 */
-  QUIZ_SUB_TYPE_OPENED: 'Quiz Sub Type Opened',
   /**
    * 동아리 유형 테스트 문항 응답. question_number·option_number는 1부터, question_text·option_label은 화면 문구,
    * option_types는 그 보기가 점수를 준 유형, is_changed는 돌아와서 답을 바꾼 경우
    */
   QUIZ_QUESTION_ANSWERED: 'Quiz Question Answered',
-  /** 동아리 유형 테스트 결과의 캐릭터 꾸미기 아이템이 처음 열림. 아이템마다 한 번만 (item_id: bag | badge | cap) */
-  QUIZ_ITEM_UNLOCKED: 'Quiz Item Unlocked',
-  /** 동아리 유형 테스트 결과에서 꾸미기 아이템을 눌러 입히거나 벗김 (item_id, is_equipped). 처음 열 때 자동으로 입히는 건 보내지 않는다 */
-  QUIZ_ITEM_EQUIPPED: 'Quiz Item Equipped',
 } as const;
 
 export const WEBVIEW_LINK_TARGET = {

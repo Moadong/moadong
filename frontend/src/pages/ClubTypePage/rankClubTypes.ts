@@ -49,7 +49,7 @@ const lastScoredAt = (answers: number[], id: ClubTypeId) => {
 };
 
 /**
- * 점수 내림차순. [0]이 주캐, [1]이 부캐.
+ * 점수 내림차순. [0]이 최종 결과.
  * 총점이 정수라 동점이 잦다(무작위 응답 기준 주캐 동점 약 21%). 고정 순서로만 가르면
  * 앞 순서 유형이 몰리므로, 단독 2점 횟수 → 마지막으로 점수 받은 문항 → CLUB_TYPE_ORDER 순으로 가른다.
  */
@@ -66,3 +66,13 @@ export const rankClubTypes = (answers: number[]): ClubTypeId[] => {
 /** URL의 `a` 값을 답 배열로 바꾼다. 형식이 틀리면 null */
 export const parseAnswers = (raw: string | null): number[] | null =>
   raw && ANSWERS_PATTERN.test(raw) ? [...raw].map(Number) : null;
+
+/** 결과에 기여한 답 중 단독 득점을 우선하고, 동점이면 뒤 문항을 먼저 보여 준다. */
+export const resultReasons = (answers: number[], type: ClubTypeId) =>
+  answers
+    .map((answer, i) => CLUB_TYPE_QUESTIONS[i].options[answer])
+    .reverse()
+    .filter((option) => option.points[type])
+    .sort((a, b) => (b.points[type] ?? 0) - (a.points[type] ?? 0))
+    .slice(0, 2)
+    .map((option) => option.reason);

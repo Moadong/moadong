@@ -47,7 +47,7 @@ export const FloatingButtonGroup = () => {
 
   // 우체통은 남에게 공유할 성격의 화면이 아니고, 목록의 편지 쓰기 버튼과 위치가 겹친다.
   const isFeedback = !!useMatch({ path: '/feedback', end: false });
-  // 동아리 유형 테스트는 결과 화면의 공유 버튼으로 공유해야 학사모가 열리고, 이 버튼이 꾸미기 칸을 가린다.
+  // 동아리 유형 테스트는 결과 화면에 별도 공유 버튼이 있다.
   const isClubType = !!useMatch('/club-type');
 
   const isAdmin = !!useMatch({ path: '/admin', end: false });
