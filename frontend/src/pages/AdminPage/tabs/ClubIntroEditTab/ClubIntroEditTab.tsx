@@ -18,6 +18,7 @@ import useDevice from '@/hooks/useDevice';
 import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';
 import * as Styled from './ClubIntroEditTab.styles';
 import ClubIntroEditTabMobile from './ClubIntroEditTabMobile';
+import ContactLink from './components/ContactLink/ContactLink';
 import AwardEditor from './components/desktop/AwardEditor/AwardEditor';
 import FAQEditor from './components/desktop/FAQEditor/FAQEditor';
 import useClubIntroEdit from './hooks/useClubIntroEdit';
@@ -124,7 +125,7 @@ const ClubIntroEditTab = () => {
           />
 
           <FAQEditor faqs={faqs} onChange={setFaqs} />
-          <Styled.ContactLink>운영진 문의</Styled.ContactLink>
+          <ContactLink />
         </ContentSection.Body>
       </ContentSection>
     </Styled.Container>

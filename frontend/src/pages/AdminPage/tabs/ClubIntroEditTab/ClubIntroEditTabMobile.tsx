@@ -16,8 +16,8 @@ import {
   INTRO_DESCRIPTION_PLACEHOLDER,
 } from '@/constants/adminFieldPlaceholders';
 import { Award, FAQ, IdealCandidate } from '@/types/club';
-import { ContactLink } from './ClubIntroEditTab.styles';
 import * as Styled from './ClubIntroEditTabMobile.styles';
+import ContactLink from './components/ContactLink/ContactLink';
 import AwardEditPage from './components/mobile/AwardEditPage/AwardEditPage';
 import AwardSection from './components/mobile/AwardSection/AwardSection';
 import FAQSection from './components/mobile/FAQSection/FAQSection';
@@ -155,7 +155,7 @@ const ClubIntroEditTabMobile = ({
             />
 
             <FAQSection faqs={faqs} onChange={setFaqs} />
-            <ContactLink>운영진 문의</ContactLink>
+            <ContactLink />
           </Styled.FieldList>
         </Styled.FormSection>
       </Styled.MobileContainer>

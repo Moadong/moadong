@@ -78,7 +78,9 @@ it.each([700, 701])(
     const user = userEvent.setup();
     const save = setup(width);
     expect(
-      screen.getByRole('link', { name: '모아동 운영진 카카오 오픈채팅 열기' }),
+      screen.getByRole('link', {
+        name: '운영진 문의, 카카오 오픈채팅 새 창 열기',
+      }),
     ).toHaveAttribute('href', ADMIN_CONTACT_OPEN_CHAT_URL);
     expect(save).toHaveProperty('disabled', width === 700);
     const intro = screen.getByLabelText('동아리를 소개할게요');
