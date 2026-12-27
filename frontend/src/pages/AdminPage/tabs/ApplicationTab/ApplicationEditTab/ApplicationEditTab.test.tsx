@@ -368,6 +368,9 @@ describe('ApplicationEditTab', () => {
     it('기존 지원서를 고칠 때는 보여 주지 않는다', () => {
       mockApplication({ data: savedForm() });
       renderEditTab();
+      expect(
+        screen.queryByRole('button', { name: /AI로 초안 생성/ }),
+      ).not.toBeInTheDocument();
 
       expect(
         screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
@@ -378,15 +381,52 @@ describe('ApplicationEditTab', () => {
       renderNewForm();
 
       await userEvent.click(screen.getByRole('button', { name: '외부지원서' }));
+      expect(
+        screen.queryByRole('button', { name: /AI로 초안 생성/ }),
+      ).not.toBeInTheDocument();
 
       expect(
         screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
       ).not.toBeInTheDocument();
     });
 
+    it('생성 중에는 중복 요청을 막고 마지막 횟수 사용 후 다음 달을 안내한다', async () => {
+      mockRemaining(1);
+      type Draft = Awaited<ReturnType<typeof generateApplicationDraft>>;
+      let finish!: (result: Draft) => void;
+      const pending = new Promise<Draft>((resolve) => {
+        finish = resolve;
+      });
+      jest.mocked(generateApplicationDraft).mockReturnValueOnce(pending);
+      renderNewForm();
+      const button = screen.getByRole('button', { name: 'AI로 초안 생성' });
+      expect(button).toHaveAttribute('type', 'button');
+      await userEvent.click(button);
+      await screen.findByText('초안 생성 중…');
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-busy', 'true');
+      await userEvent.click(button);
+      expect(generateApplicationDraft).toHaveBeenCalledTimes(1);
+      finish({
+        title: '초안',
+        description: '',
+        questions: [],
+        aiGenerated: true,
+        remaining: 0,
+      });
+      await screen.findByText('이번 달 0회 남음');
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(
+        '다음 달에 다시 이용할 수 있어요.',
+      );
+    });
+
     it('한도를 다 썼으면 보여 주지 않고 본 기록도 남기지 않는다', () => {
       mockRemaining(0);
       renderNewForm();
+      expect(
+        screen.getByRole('button', { name: /이번 달 0회 남음/ }),
+      ).toBeDisabled();
 
       expect(
         screen.queryByRole('status', { name: 'AI 초안 생성 안내' }),
@@ -447,6 +487,18 @@ describe('ApplicationEditTab', () => {
       confirmSpy.mockRestore();
     });
 
+    it('429 응답은 소진 상태로 바꾸고 잔여 횟수를 한 번만 표시한다', async () => {
+      jest
+        .mocked(generateApplicationDraft)
+        .mockRejectedValueOnce(await errorFromServer(429, {}));
+      renderEditTab('/new');
+      await clickDraftButton();
+      expect(await screen.findByText('이번 달 0회 남음')).toBeDisabled();
+      expect(
+        screen.getByText('다음 달에 다시 이용할 수 있어요.'),
+      ).toBeVisible();
+    });
+
     it('카운터 장애(503)면 서버 문구를 한 번만 띄우고 작성 중인 폼과 남은 횟수를 그대로 둔다', async () => {
       jest.mocked(generateApplicationDraft).mockRejectedValue(
         await errorFromServer(503, {
@@ -468,6 +520,9 @@ describe('ApplicationEditTab', () => {
         screen.getByPlaceholderText('지원서 제목을 입력하세요'),
       ).toHaveValue('작성 중인 제목');
       expect(screen.getByText('이번 달 3회 남음')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'AI로 초안 생성' }),
+      ).toBeEnabled();
       expect(mockTrackEvent).toHaveBeenCalledWith(
         ADMIN_EVENT.AI_DRAFT_GENERATION_FAILED,
         expect.objectContaining({ status: 503, error_code: '600-18' }),

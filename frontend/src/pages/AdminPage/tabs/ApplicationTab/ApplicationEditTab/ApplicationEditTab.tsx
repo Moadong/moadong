@@ -47,6 +47,7 @@ import { useQuestionEditor } from './hooks/useQuestionEditor';
 import { getSaveFailureType } from './utils/getSaveFailureType';
 import { hasUserInput } from './utils/hasUserInput';
 
+const AI_DRAFT_LIMIT_ID = 'ai-draft-limit';
 const AI_DRAFT_COACHMARK_DESCRIPTION_ID = 'ai-draft-coachmark-description';
 
 const ApplicationEditTab = () => {
@@ -290,6 +291,8 @@ const ApplicationEditor = ({
     },
   });
 
+  const showDraftLimit = !isGenerating && isDraftLimitReached;
+
   const handleGenerateDraft = () => {
     // 보이는지가 아니라 본 적 있는지로 판단한다. 남은 횟수를 받기 전에 눌러도 생성 응답의 남은 횟수로 나중에 뜨지 않게 하려는 것이다
     if (!isCoachmarkSeen) markCoachmarkSeen();
@@ -374,7 +377,9 @@ const ApplicationEditor = ({
       {isGenerating && (
         <Styled.AiLoadingOverlay>
           <Spinner height='auto' />
-          <Styled.AiLoadingText>지원서 자동 생성 중...</Styled.AiLoadingText>
+          <Styled.AiLoadingText role='status'>
+            지원서 자동 생성 중...
+          </Styled.AiLoadingText>
         </Styled.AiLoadingOverlay>
       )}
       <PageContainer>
@@ -399,26 +404,50 @@ const ApplicationEditor = ({
           </Styled.ChangeButtonWrapper>
           {isDraftButtonVisible && (
             <Styled.AiDraftActions>
-              {typeof remaining === 'number' && (
-                <Styled.AiDraftRemaining>
-                  이번 달 {remaining}회 남음
+              {showDraftLimit ? (
+                <Styled.AiDraftRemaining id={AI_DRAFT_LIMIT_ID}>
+                  다음 달에 다시 이용할 수 있어요.
                 </Styled.AiDraftRemaining>
+              ) : (
+                typeof remaining === 'number' &&
+                remaining > 0 && (
+                  <Styled.AiDraftRemaining>
+                    이번 달 {remaining}회 남음
+                  </Styled.AiDraftRemaining>
+                )
               )}
               <Styled.AiDraftButton
+                type='button'
                 onClick={handleGenerateDraft}
                 disabled={isGenerating || isDraftLimitReached}
+                aria-busy={isGenerating}
+                aria-label={
+                  showDraftLimit
+                    ? 'AI로 초안 생성, 이번 달 0회 남음'
+                    : undefined
+                }
                 title={
-                  isDraftLimitReached
+                  showDraftLimit
                     ? '이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'
                     : undefined
                 }
                 aria-describedby={
-                  isCoachmarkVisible
-                    ? AI_DRAFT_COACHMARK_DESCRIPTION_ID
-                    : undefined
+                  showDraftLimit
+                    ? AI_DRAFT_LIMIT_ID
+                    : isCoachmarkVisible
+                      ? AI_DRAFT_COACHMARK_DESCRIPTION_ID
+                      : undefined
                 }
               >
-                ✨ AI로 초안 생성
+                {isGenerating ? (
+                  '초안 생성 중…'
+                ) : showDraftLimit ? (
+                  '이번 달 0회 남음'
+                ) : (
+                  <>
+                    <span aria-hidden='true'>✦</span> AI로 초안 생성
+                  </>
+                )}
               </Styled.AiDraftButton>
               {isCoachmarkVisible && (
                 <AiDraftCoachmark
