@@ -129,6 +129,18 @@ export const Count = styled.span`
   color: ${fg.neutralSubtle};
 `;
 
+const getBorderColor = ({
+  $disabled,
+  $error,
+}: {
+  $disabled: boolean;
+  $error?: boolean;
+}) => {
+  if ($disabled) return stroke.neutralSubtle;
+  if ($error) return stroke.critical;
+  return stroke.neutral;
+};
+
 export const Control = styled.div<{
   $disabled: boolean;
   $readOnly: boolean;
@@ -140,13 +152,7 @@ export const Control = styled.div<{
   border-radius: 8px;
   background: ${({ $disabled, $readOnly }) =>
     $disabled || $readOnly ? bg.neutralSubtle : bg.default};
-  border: 1px solid
-    ${({ $disabled, $error }) =>
-      $disabled
-        ? stroke.neutralSubtle
-        : $error
-          ? stroke.critical
-          : stroke.neutral};
+  border: 1px solid ${getBorderColor};
   &:focus-within {
     outline: 2px solid ${stroke.focus};
     outline-offset: 2px;
