@@ -417,7 +417,7 @@ describe('동아리 탐색과 공유', () => {
     expect(screen.queryByRole('button', { name: /다른 동아리/ })).toBeNull();
   });
 
-  it('새 결과는 성향 한 줄과 직접 선택한 근거 한 줄을 보여 준다', () => {
+  it('v=2 링크는 성향 한 줄과 직접 선택한 근거 한 줄을 보여 준다', () => {
     renderPage(result + '&v=2');
     expect(screen.getByText(/첫 반응이 돌아오면/)).toBeInTheDocument();
     expect(screen.getByText(/종강하고도 내 한마디/)).toBeInTheDocument();
