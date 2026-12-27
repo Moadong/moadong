@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { Outlet, useMatch } from 'react-router-dom';
 import Header from '@/components/common/Header/Header';
-import { INLINE_CONTACT_TAB_PATHS } from '@/constants/adminTabs';
+import {
+  ACCOUNT_EDIT_TAB_PATH,
+  CLUB_INTRO_TAB_PATH,
+} from '@/constants/adminTabs';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { useGetApplicationList } from '@/hooks/Queries/useApplication';
 import { useGetClubDetail } from '@/hooks/Queries/useClub';
@@ -13,8 +16,8 @@ import * as Styled from './AdminPage.styles';
 
 const AdminPage = () => {
   // 입력란을 가리지 않도록 이 두 화면은 본문에서 문의 링크를 제공한다.
-  const isAccountEdit = useMatch(INLINE_CONTACT_TAB_PATHS.accountEdit);
-  const isClubIntro = useMatch(INLINE_CONTACT_TAB_PATHS.clubIntro);
+  const isAccountEdit = useMatch(ACCOUNT_EDIT_TAB_PATH);
+  const isClubIntro = useMatch(CLUB_INTRO_TAB_PATH);
   const { clubId } = useAdminClubId();
   const [hasConsented, setHasConsented] = useState(
     () =>
