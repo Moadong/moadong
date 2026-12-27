@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import styled, { css, keyframes } from 'styled-components';
+import { radius } from '@/styles/theme/radius';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   width?: string;
@@ -21,7 +22,7 @@ const StyledButton = styled.button<{ $animated: boolean; $width?: string }>`
   height: 42px;
   padding: 0 16px;
   border: none;
-  border-radius: 10px;
+  border-radius: ${radius.button};
   font-size: ${({ theme }) => theme.typography.paragraph.p2.size};
   font-weight: ${({ theme }) => theme.typography.paragraph.p2.weight};
   cursor: pointer;

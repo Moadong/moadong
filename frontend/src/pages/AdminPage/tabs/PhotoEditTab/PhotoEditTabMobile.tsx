@@ -124,6 +124,7 @@ const PhotoEditTabMobile = ({
       </Styled.MobileContainer>
 
       <FixedBottomButtonArea
+        variant='save'
         onClick={save}
         disabled={isLoading || !pendingChanges}
       >

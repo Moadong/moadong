@@ -41,6 +41,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     children: '저장하기',
+    variant: 'save',
     disabled: false,
     onClick: () => {},
   },
@@ -65,6 +66,7 @@ export const Add: Story = {
 export const DisabledSave: Story = {
   args: {
     children: '저장하기',
+    variant: 'save',
     disabled: true,
     onClick: () => {},
   },

@@ -73,7 +73,11 @@ const LinkEditPage = ({
           />
         </Styled.Content>
       </Styled.Container>
-      <FixedBottomButtonArea onClick={handleSave} disabled={!isDirty}>
+      <FixedBottomButtonArea
+        variant='save'
+        onClick={handleSave}
+        disabled={!isDirty}
+      >
         저장하기
       </FixedBottomButtonArea>
     </>

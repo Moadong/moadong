@@ -160,7 +160,11 @@ const ClubIntroEditTabMobile = ({
         </Styled.FormSection>
       </Styled.MobileContainer>
 
-      <FixedBottomButtonArea onClick={handleUpdateClub} disabled={!isDirty}>
+      <FixedBottomButtonArea
+        variant='save'
+        onClick={handleUpdateClub}
+        disabled={!isDirty}
+      >
         저장하기
       </FixedBottomButtonArea>
     </>

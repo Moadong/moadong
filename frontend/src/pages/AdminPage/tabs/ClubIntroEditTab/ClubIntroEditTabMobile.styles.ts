@@ -1,6 +1,7 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
+import { spacing } from '@/styles/theme/spacing';
 import { setTypography, typography } from '@/styles/theme/typography';
 
 export const MobileContainer = styled.div`
@@ -42,5 +43,5 @@ export const PageSubtitle = styled.p`
 export const FieldList = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: ${spacing.field.groupGap};
 `;

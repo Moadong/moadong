@@ -111,7 +111,11 @@ const RecruitEditTabMobile = ({
         </Styled.FormSection>
       </Styled.MobileContainer>
 
-      <FixedBottomButtonArea onClick={onSave} disabled={!isDirty}>
+      <FixedBottomButtonArea
+        variant='save'
+        onClick={onSave}
+        disabled={!isDirty}
+      >
         저장하기
       </FixedBottomButtonArea>
     </>
