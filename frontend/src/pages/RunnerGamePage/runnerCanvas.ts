@@ -382,15 +382,25 @@ export function pad(n: number): string {
   return String(n).padStart(5, '0');
 }
 
-export function getTimeUntilMidnightKST(): string {
+export function getTimeUntilNextMondayKST(): string {
   const KST_OFFSET = 9 * 60 * 60 * 1000;
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
   const nowKST = Date.now() + KST_OFFSET;
-  const diff = (MS_PER_DAY - (nowKST % MS_PER_DAY)) % MS_PER_DAY;
-  const h = Math.floor(diff / (1000 * 60 * 60));
+  const kstDay = Math.floor(nowKST / MS_PER_DAY);
+  const dayOfWeek = (kstDay + 3) % 7; // 0=월 ... 6=일
+  const daysUntilMonday = 7 - dayOfWeek;
+  const msSinceMidnight = nowKST % MS_PER_DAY;
+  const diff =
+    msSinceMidnight === 0
+      ? daysUntilMonday * MS_PER_DAY
+      : (daysUntilMonday - 1) * MS_PER_DAY + (MS_PER_DAY - msSinceMidnight);
+  const d = Math.floor(diff / MS_PER_DAY);
+  const h = Math.floor((diff % MS_PER_DAY) / (1000 * 60 * 60));
   const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
   const s = Math.floor((diff % (1000 * 60)) / 1000);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return d > 0
+    ? `${d}일 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    : `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 const NEW_BEST_COLOR = colors.secondary[5].main;
