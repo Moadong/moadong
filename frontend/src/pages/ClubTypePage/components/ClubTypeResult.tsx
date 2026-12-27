@@ -4,6 +4,7 @@ import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useShare from '@/hooks/useShare';
 import { colors } from '@/styles/theme/colors';
 import { Club } from '@/types/club';
+import isInAppWebView from '@/utils/isInAppWebView';
 import { QUIZ_ID } from '../constants/quizId';
 import { CLUB_TYPE_TITLE, CLUB_TYPES, ClubTypeId } from '../data/clubTypeData';
 import { resultReasons } from '../utils/rankClubTypes';
@@ -145,13 +146,18 @@ const ClubTypeResult = ({ mainId, answers, onRetry }: ClubTypeResultProps) => {
           <Styled.PrimaryButton type='button' onClick={handleShareClick}>
             결과 공유하기
           </Styled.PrimaryButton>
-          <Styled.SecondaryButton
-            type='button'
-            onClick={handleSave}
-            disabled={imageState === 'saving'}
-          >
-            {imageState === 'saving' ? '이미지 만드는 중' : '결과 이미지 저장'}
-          </Styled.SecondaryButton>
+          {/* 앱에는 파일 다운로드 처리가 없어 눌러도 저장되지 않는다 */}
+          {!isInAppWebView() && (
+            <Styled.SecondaryButton
+              type='button'
+              onClick={handleSave}
+              disabled={imageState === 'saving'}
+            >
+              {imageState === 'saving'
+                ? '이미지 만드는 중'
+                : '결과 이미지 저장'}
+            </Styled.SecondaryButton>
+          )}
           {imageState === 'error' && (
             <Styled.ResultLine role='alert'>
               이미지를 저장하지 못했어요. 다시 시도해 주세요.

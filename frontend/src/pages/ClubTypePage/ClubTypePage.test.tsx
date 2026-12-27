@@ -419,6 +419,21 @@ describe('동아리 탐색과 공유', () => {
     }
   });
 
+  it('파일을 내려받을 수 없는 앱 웹뷰에서는 이미지 저장 버튼을 숨긴다', () => {
+    const userAgent = jest
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 14; wv) MoadongApp/1.7.6');
+    try {
+      renderPage(result);
+      expect(
+        screen.queryByRole('button', { name: /이미지 저장/ }),
+      ).not.toBeInTheDocument();
+      expect(option(/결과 공유하기/)).toBeInTheDocument();
+    } finally {
+      userAgent.mockRestore();
+    }
+  });
+
   it('이미지 생성에 실패해도 다시 저장할 수 있다', async () => {
     const save = jest
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
