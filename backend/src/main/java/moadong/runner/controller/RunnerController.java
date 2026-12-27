@@ -18,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 
 @RestController
@@ -27,8 +25,6 @@ import java.util.List;
 @RequiredArgsConstructor
 @Tag(name = "Runner", description = "러너 게임 점수 및 리더보드 API")
 public class RunnerController {
-
-    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final RunnerService runnerService;
 
@@ -55,14 +51,19 @@ public class RunnerController {
     @GetMapping("/leaderboard")
     @Operation(summary = "이번 주 랭킹 목록", description = "이번 주(월~일) 닉네임별 최고 점수 기준 상위 10명을 반환합니다.")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getLeaderboard() {
-        LocalDate weekStart = RunnerService.weekStartMonday(LocalDate.now(KST));
-        return Response.ok(runnerService.getWeeklyLeaderboard(weekStart, 10));
+        return Response.ok(runnerService.getThisWeekLeaderboard(10));
     }
 
     @GetMapping("/leaderboard/last-week")
     @Operation(summary = "지난 주 챔피언 목록", description = "지난 주(월~일) 닉네임별 최고 점수 기준 상위 3명을 반환합니다.")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getLastWeekLeaderboard() {
-        LocalDate lastWeekStart = RunnerService.weekStartMonday(LocalDate.now(KST)).minusWeeks(1);
-        return Response.ok(runnerService.getWeeklyLeaderboard(lastWeekStart, 3));
+        return Response.ok(runnerService.getLastWeekLeaderboard(3));
+    }
+
+    @Deprecated
+    @GetMapping("/leaderboard/yesterday")
+    @Operation(summary = "지난 주 챔피언 목록 (deprecated)", description = "프론트엔드 전환 완료 후 제거 예정. /leaderboard/last-week를 사용하세요.")
+    public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getYesterdayLeaderboard() {
+        return Response.ok(runnerService.getLastWeekLeaderboard(3));
     }
 }

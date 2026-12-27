@@ -12,6 +12,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -212,6 +215,34 @@ class RunnerServiceTest {
 
             assertThat(noKey.issuedAt(tokenProvider.issue())).isEmpty();
             assertThatThrownBy(noKey::issue).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("주간 경계 계산")
+    class WeekStartMonday {
+
+        @ParameterizedTest(name = "{0} → {1}")
+        @DisplayName("월요일은 자기 자신, 나머지 요일은 직전 월요일을 반환한다")
+        @CsvSource({
+                "2026-12-28, 2026-12-28", // 월요일 → 자기 자신
+                "2026-12-29, 2026-12-28", // 화요일
+                "2026-12-30, 2026-12-28", // 수요일
+                "2026-12-31, 2026-12-28", // 목요일
+                "2027-01-01, 2026-12-28", // 금요일 (연말을 걸친 주)
+                "2027-01-02, 2026-12-28", // 토요일
+                "2027-01-03, 2026-12-28", // 일요일
+        })
+        void returnsCorrectMonday(LocalDate input, LocalDate expectedMonday) {
+            assertThat(RunnerService.weekStartMonday(input)).isEqualTo(expectedMonday);
+        }
+
+        @Test
+        @DisplayName("일요일은 같은 주의 월요일(6일 전)을 반환한다")
+        void sundayReturnsSameWeekMonday() {
+            LocalDate sunday = LocalDate.of(2026, 12, 27); // 일요일
+            LocalDate expected = LocalDate.of(2026, 12, 21); // 월요일
+            assertThat(RunnerService.weekStartMonday(sunday)).isEqualTo(expected);
         }
     }
 

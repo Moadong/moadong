@@ -39,7 +39,8 @@ public class RunnerService {
     static final double RATE_SLACK = 1.1;
     static final int SCORE_SLACK = 30;
     // 토큰은 공짜로 다시 받을 수 있어 수명을 줄여도 위조 비용은 그대로다. 한 토큰을 오래 돌려 쓰는 범위만 좁힌다.
-    // 어제 쌓은 최고점을 다음 날 제출하는 것도 이 제한이 막는다. 자정을 걸친 판은 저장 시점 날짜(오늘) 랭킹에 들어간다.
+    // 어제 쌓은 최고점을 다음 날 제출하는 것도 이 제한이 막는다. 점수는 저장 시점 날짜로 기록되며, 해당 날짜가 속한 주의 랭킹에 반영된다.
+    // 일요일 자정을 걸치면 다음 주 랭킹으로 넘어간다.
     static final long MAX_RUN_TOKEN_AGE_MS = 60L * 60 * 1000;
     static final String SAVES_METRIC = "runner.score.saves";
 
@@ -125,7 +126,15 @@ public class RunnerService {
         }
     }
 
-    public List<RunnerLeaderboardEntry> getWeeklyLeaderboard(LocalDate weekStart, int limit) {
+    public List<RunnerLeaderboardEntry> getThisWeekLeaderboard(int limit) {
+        return getWeeklyLeaderboard(weekStartMonday(LocalDate.now(KST)), limit);
+    }
+
+    public List<RunnerLeaderboardEntry> getLastWeekLeaderboard(int limit) {
+        return getWeeklyLeaderboard(weekStartMonday(LocalDate.now(KST)).minusWeeks(1), limit);
+    }
+
+    List<RunnerLeaderboardEntry> getWeeklyLeaderboard(LocalDate weekStart, int limit) {
         LocalDate weekEnd = weekStart.plusDays(6);
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(Criteria.where("date").gte(weekStart).lte(weekEnd)),
@@ -142,7 +151,7 @@ public class RunnerService {
                 .toList();
     }
 
-    public static LocalDate weekStartMonday(LocalDate date) {
+    static LocalDate weekStartMonday(LocalDate date) {
         return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
