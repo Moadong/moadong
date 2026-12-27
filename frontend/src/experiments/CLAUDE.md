@@ -3,7 +3,7 @@
 실험 결과는 Mixpanel Experiments 리포트(노출 이벤트 기반)나 super property로 나눈 Insights·Funnels로 본다. 판정 지표와 결과는 팀 노션 "실험·결정 로그"에 착수 전에 적는다.
 
 - `experiment.ts` - 실험 정의(`Experiment`)와 배정·노출
-  - `getVariant(experiment)`: Mixpanel distinct_id와 실험 `key`의 해시로 그룹을 정한다. 저장하지 않고 매번 계산하므로 동기이고 지연이 없다. distinct_id를 못 읽으면 null(실험 제외, 지금 UI). Mixpanel Feature Flags는 받는 데 p90 819ms가 걸려(2026-08 실측) 쓰지 않는다
+  - `getVariant(experiment)`: Mixpanel distinct_id와 실험 `key`의 해시로 그룹을 정한다. 저장하지 않고 매번 계산하므로 동기이고 지연이 없다. distinct_id를 못 읽으면 null(실험 제외, 지금 UI). Mixpanel Feature Flags는 저장된 값이 없으면 받는 데 중앙값 760ms, p90 1,411ms가 걸려(2026-12 실측, SDK 2.87) 쓰지 않는다
   - `trackExposure(experiment, variant)`: super property `{[key]: variant}` 등록 후 `$experiment_started`(`Experiment name`·`Variant name`) 전송, 실험별로 페이지 로드당 한 번. 배정 시점이 아니라 사용자가 실험 화면을 실제로 본 시점에 부른다
 - `useExperimentExposure.ts` - 영역이 화면에 들어온 순간 노출을 보내는 훅. `{ variant, exposureRef }`를 돌려준다. 화면 진입 자체가 노출이면 훅 대신 `getVariant`·`trackExposure`를 직접 쓴다
 - `cleanupRetiredExperiments.ts` - 끝난 실험의 super property를 지운다(`index.tsx`가 호출)
