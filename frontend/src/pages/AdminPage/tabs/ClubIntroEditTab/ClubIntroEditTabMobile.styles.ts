@@ -14,6 +14,7 @@ export const MobileContainer = styled.div`
   margin: 0 auto;
   box-shadow: 0px 2px 12px rgba(0, 0, 0, 0.04);
 
+  /* WebviewTopBar의 루트 header에만 적용한다. 태그 변경 시 useIntroFieldScroll의 상단 경계도 함께 확인한다. */
   > header {
     min-height: 48px;
     height: auto;

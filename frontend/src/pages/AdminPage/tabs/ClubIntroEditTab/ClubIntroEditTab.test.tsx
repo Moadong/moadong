@@ -1,7 +1,13 @@
 import '@testing-library/jest-dom';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { ADMIN_EVENT } from '@/constants/eventName';
@@ -164,6 +170,7 @@ describe('소개 입력란의 상하단 가림', () => {
     bounds(save.parentElement!, 488, 568);
     bounds(answer.parentElement!, 532, 608);
     act(() => answer.focus());
+    fireEvent(document, new Event('selectionchange'));
     await nextFrame();
     expect(scroll).not.toHaveBeenCalled();
   });
@@ -298,28 +305,64 @@ describe('소개 입력란의 상하단 가림', () => {
     },
   );
 
-  it('긴 글은 외곽이 가려져도 편집 줄이 보이면 유지하고 커서가 내려갈 때만 보정한다', async () => {
+  it('입력란과 지우기 버튼을 함께 감싼 외곽이 가려지면 보정한다', async () => {
     const save = setup(320);
     const field = screen.getByLabelText('이런 활동을 해요');
     const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    jest
-      .spyOn(save.parentElement!, 'getBoundingClientRect')
-      .mockReturnValue({ top: 488 } as DOMRect);
-    jest
-      .spyOn(field.parentElement!, 'getBoundingClientRect')
-      .mockReturnValue({ top: -300, height: 1200, bottom: 900 } as DOMRect);
-    field.style.lineHeight = '24px';
-    const line = (top: number) =>
-      [{ top, height: 20 }] as unknown as DOMRectList;
-    const rects = jest
-      .spyOn(HTMLSpanElement.prototype, 'getClientRects')
-      .mockReturnValue(line(100));
+    bounds(save.parentElement!, 488, 568);
+    bounds(field, 412, 488);
     act(() => field.focus());
+    const clear = screen.getByRole('button', {
+      name: '이런 활동을 해요 지우기',
+    });
+    expect(field.parentElement).toBe(clear.parentElement);
+    bounds(clear.parentElement!, 411, 489);
     await nextFrame();
-    expect(scroll).not.toHaveBeenCalled();
-    rects.mockReturnValue(line(482));
-    fireEvent(field, new Event('selectionchange'));
-    await nextFrame();
-    expect(scroll).toHaveBeenCalledWith(0, 28);
+    expect(scroll).toHaveBeenCalledWith(0, 13);
   });
+
+  it('화면이 닫히면 문서의 선택 변경 감지를 해제한다', () => {
+    const add = jest.spyOn(document, 'addEventListener');
+    const remove = jest.spyOn(document, 'removeEventListener');
+    setup(320);
+    const listener = add.mock.calls.find(
+      ([type, , capture]) => type === 'selectionchange' && capture === true,
+    );
+    expect(listener).toBeDefined();
+    cleanup();
+    expect(remove).toHaveBeenCalledWith(...listener!);
+  });
+
+  it.each(['입력란', '문서', '입력란과 문서'])(
+    '%s에서 선택 변경을 감지하면 긴 글의 편집 줄이 가려질 때만 한 번 보정한다',
+    async (source) => {
+      const save = setup(320);
+      const field = screen.getByLabelText('이런 활동을 해요');
+      const scroll = jest
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+      jest
+        .spyOn(save.parentElement!, 'getBoundingClientRect')
+        .mockReturnValue({ top: 488 } as DOMRect);
+      jest
+        .spyOn(field.parentElement!, 'getBoundingClientRect')
+        .mockReturnValue({ top: -300, height: 1200, bottom: 900 } as DOMRect);
+      field.style.lineHeight = '24px';
+      const line = (top: number) =>
+        [{ top, height: 20 }] as unknown as DOMRectList;
+      const rects = jest
+        .spyOn(HTMLSpanElement.prototype, 'getClientRects')
+        .mockReturnValue(line(100));
+      act(() => field.focus());
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+      rects.mockReturnValue(line(482));
+      if (source !== '문서') fireEvent(field, new Event('selectionchange'));
+      if (source !== '입력란')
+        fireEvent(document, new Event('selectionchange'));
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledWith(0, 28);
+    },
+  );
 });

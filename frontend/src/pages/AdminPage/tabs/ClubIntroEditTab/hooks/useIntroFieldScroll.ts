@@ -60,7 +60,8 @@ export default function useIntroFieldScroll(enabled: boolean) {
     const fields = new Set(
       container.querySelectorAll<HTMLTextAreaElement>(INTRO_FIELDS),
     );
-    const header = container.querySelector('header');
+    // 제목이 줄바꿈되면 높이가 달라져 MobileContainer 직속 WebviewTopBar의 실제 경계를 사용한다.
+    const header = container.querySelector(':scope > header');
     const viewport = window.visualViewport;
     let frame = 0;
 
@@ -82,6 +83,7 @@ export default function useIntroFieldScroll(enabled: boolean) {
         viewport ? viewport.offsetTop + viewport.height : window.innerHeight,
       );
       if (end <= start) return;
+      // SemanticTextArea에서 textarea와 지우기 버튼을 함께 감싸는 Control까지 보여야 한다.
       const box = field.parentElement.getBoundingClientRect();
       const target = box.height <= end - start ? box : getEditingLine(field);
       if (!target) return;
@@ -106,7 +108,8 @@ export default function useIntroFieldScroll(enabled: boolean) {
     fields.forEach((field) => observer?.observe(field));
     container.addEventListener('focusin', schedule);
     container.addEventListener('input', schedule);
-    container.addEventListener('selectionchange', schedule, true);
+    // 문서에만 알리는 웹뷰와 textarea에 알리는 브라우저를 한 번의 캡처 구독으로 처리한다.
+    document.addEventListener('selectionchange', schedule, true);
     window.addEventListener('resize', schedule);
     viewport?.addEventListener('resize', schedule);
     return () => {
@@ -114,7 +117,7 @@ export default function useIntroFieldScroll(enabled: boolean) {
       observer?.disconnect();
       container.removeEventListener('focusin', schedule);
       container.removeEventListener('input', schedule);
-      container.removeEventListener('selectionchange', schedule, true);
+      document.removeEventListener('selectionchange', schedule, true);
       window.removeEventListener('resize', schedule);
       viewport?.removeEventListener('resize', schedule);
     };
