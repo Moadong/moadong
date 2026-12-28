@@ -22,7 +22,7 @@ export const useRunnerLastWeekChampions = () => {
   return useQuery({
     queryKey: queryKeys.runner.lastWeek(),
     queryFn: getRunnerLastWeekChampions,
-    staleTime: 60 * 60 * 1000,
+    staleTime: 60 * 60 * 1000, // 지난 주 데이터는 주중에 변하지 않으므로 1시간 캐시 (월요일 리셋 직후 최대 1시간 이전 주 데이터가 보일 수 있음)
   });
 };
 
