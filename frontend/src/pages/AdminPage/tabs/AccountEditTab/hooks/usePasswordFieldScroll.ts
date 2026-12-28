@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { getInputFieldHelperId } from '@/components/common/InputField/getInputFieldHelperId';
 
 const SCROLL_MARGIN = 12;
 
@@ -24,7 +25,7 @@ export default function usePasswordFieldScroll(
       if (!(input instanceof HTMLInputElement) || !container.contains(input))
         return;
 
-      const helperId = input.id + '-helper';
+      const helperId = getInputFieldHelperId(input.id);
       const descriptions = input.getAttribute('aria-describedby')?.split(/\s+/);
       const helper = descriptions?.includes(helperId)
         ? document.getElementById(helperId)
@@ -42,7 +43,8 @@ export default function usePasswordFieldScroll(
         viewport ? viewport.offsetTop + viewport.height : window.innerHeight,
       );
 
-      // 공간이 부족하면 입력란이 상단 바 뒤로 밀리지 않게 한다.
+      // Chrome에서 10.7px 요청이 11px 이동으로 반올림될 수 있다.
+      // 상단 여유는 내리고 가려진 거리는 올려, 공간이 부족할 때 입력란을 우선 노출한다.
       if (field.top < topLimit) {
         window.scrollBy(0, Math.floor(field.top - topLimit));
       } else if (bottom > bottomLimit) {

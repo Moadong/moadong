@@ -204,13 +204,12 @@ describe('고정 버튼에 가려진 입력란과 안내', () => {
 
   it('본인 안내가 연결되지 않으면 다른 칸의 안내를 따라 이동하지 않는다', async () => {
     const { confirm, scroll } = setupScroll();
-    const other = screen.getByLabelText('새 비밀번호');
-    confirm.setAttribute('aria-describedby', other.id + '-helper');
+    const otherHelper = screen.getByText(
+      '영문, 숫자, 특수문자(!@#$%^) 포함 8~20자',
+    );
+    confirm.setAttribute('aria-describedby', otherHelper.id);
     jest
-      .spyOn(
-        document.getElementById(other.id + '-helper')!,
-        'getBoundingClientRect',
-      )
+      .spyOn(otherHelper, 'getBoundingClientRect')
       .mockReturnValue({ bottom: 550 } as DOMRect);
     confirm.focus();
     await nextFrame();
@@ -218,17 +217,22 @@ describe('고정 버튼에 가려진 입력란과 안내', () => {
   });
 
   it.each([
-    [32, -16],
-    [56, 8],
-    [48, 0],
+    [32, 504, -16],
+    [56, 504, 8],
+    [48, 504, 0],
+    [40.2, 480, -8],
+    [58.7, 498.5, 10],
+    [48.9, 488.5, 0],
+    [380, 488.1, 13],
   ])(
-    '상단 바 아래 입력란 위치를 우선한다 (입력란 상단 %ipx)',
-    async (top, distance) => {
-      const { confirm, scroll, field } = setupScroll();
+    '입력란 상단을 보호하면서 안내 가림을 보정한다 (상단 %f, 안내 끝 %f, 이동 %i)',
+    async (top, bottom, distance) => {
+      const { confirm, scroll, field, description } = setupScroll();
       jest
         .spyOn(screen.getByRole('banner'), 'getBoundingClientRect')
         .mockReturnValue({ bottom: 48 } as DOMRect);
       field.mockReturnValue({ top, bottom: top + 48 } as DOMRect);
+      description.mockReturnValue({ bottom } as DOMRect);
       confirm.focus();
       await nextFrame();
       if (distance === 0) expect(scroll).not.toHaveBeenCalled();

@@ -10,7 +10,7 @@ import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useDevice from '@/hooks/useDevice';
 import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminContact';
 import * as Styled from './AccountEditTab.styles';
-import usePasswordFieldScroll from './usePasswordFieldScroll';
+import usePasswordFieldScroll from './hooks/usePasswordFieldScroll';
 
 const PASSWORD_REGEX =
   /^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[!@#$%^])(?!.*\s).{8,20}$/;
