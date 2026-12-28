@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
+import { loadStory } from './storybook-page.mjs';
 
-const base = process.env.STORYBOOK_URL ?? 'http://localhost:6006';
 const info = 'admin-clubinfoedittab--default';
 const calendar = 'admin-calendar-addeventsheet--default';
 const apply = 'components-common-fixedbottombuttonarea--apply';
@@ -16,21 +16,21 @@ after(async () => {
   await browser?.close();
 });
 
+function storyButton(page, story) {
+  const name = story === apply ? '지원하기' : '저장하기';
+  return page.getByRole('button', { name, exact: true });
+}
+
 async function openStory(t, story, width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   t.after(() => page.close());
-  page.setDefaultTimeout(10000);
   await page.route('**/api/**', (route) => route.abort());
-  await page.goto(`${base}/iframe.html?id=${story}&viewMode=story`, {
-    waitUntil: 'domcontentloaded',
-  });
+  await loadStory(page, story, storyButton(page, story));
   return page;
 }
 
 async function checkButton(page, story, width, radius, height) {
-  const name = story === apply ? '지원하기' : '저장하기';
-  const button = page.getByRole('button', { name, exact: true });
-  await button.waitFor({ state: 'visible' });
+  const button = storyButton(page, story);
   const actual = await button.evaluate((el) => ({
     radius: getComputedStyle(el).borderRadius,
     height: el.offsetHeight,

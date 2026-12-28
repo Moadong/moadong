@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
+import { loadStory } from './storybook-page.mjs';
 
-const base = process.env.STORYBOOK_URL ?? 'http://localhost:6006';
 let browser;
 before(async () => {
   browser = await chromium.launch();
@@ -15,12 +15,8 @@ after(async () => {
 async function openButton(t) {
   const page = await browser.newPage({ reducedMotion: 'no-preference' });
   t.after(() => page.close());
-  await page.goto(
-    `${base}/iframe.html?id=components-common-button--motion-comparison&viewMode=story`,
-  );
   const button = page.getByRole('button', { name: '저장하기' }).last();
-  await button.waitFor({ timeout: 10000 });
-  await page.evaluate(() => document.fonts.ready);
+  await loadStory(page, 'components-common-button--motion-comparison', button);
   await button.evaluate((el) => {
     el.addEventListener('click', () => {
       el.dataset.clicks = String(Number(el.dataset.clicks ?? 0) + 1);
@@ -42,7 +38,11 @@ test('상하좌우 가장자리에서 눌러도 클릭 영역은 줄지 않고 �
   ]) {
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.waitForTimeout(150);
+    await page.waitForFunction(
+      (el) => el.firstElementChild.getAnimations().length === 0,
+      await button.elementHandle(),
+      { timeout: 2000 },
+    );
     const held = await button.boundingBox();
     assert.equal(held.width, box.width);
     assert.equal(held.height, box.height);

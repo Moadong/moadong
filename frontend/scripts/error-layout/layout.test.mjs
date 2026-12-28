@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
+import { loadStory } from '../storybook-page.mjs';
 import { inspectErrors } from './inspect.mjs';
 
-const base = (process.env.STORYBOOK_URL ?? 'http://localhost:6006').replace(
-  /\/$/,
-  '',
-);
 const form = 'design-system-event-notice-form--long-error';
 const widths = [375, 1280];
 const stories = [
@@ -23,12 +20,11 @@ after(async () => browser?.close());
 
 async function openStory(id, width) {
   const page = await browser.newPage({ viewport: { width, height: 812 } });
-  page.setDefaultTimeout(10000);
-  await page.goto(`${base}/iframe.html?id=${id}&viewMode=story`, {
-    waitUntil: 'domcontentloaded',
-  });
-  await page.locator('#storybook-root [aria-invalid="true"]').first().waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await loadStory(
+    page,
+    id,
+    page.locator('#storybook-root [aria-invalid="true"]').first(),
+  );
   return page;
 }
 

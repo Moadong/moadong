@@ -1,6 +1,6 @@
 # 긴 오류 문구의 겹침과 잘림 검사
 
-프론트엔드 디렉터리에서 `npm run storybook`으로 Storybook을 시작한다.
+프론트엔드 디렉터리에서 개발 의존성을 포함해 `npm ci`를 실행한 뒤 `npm run storybook`으로 Storybook을 시작한다.
 다른 터미널에서 `npm run test:error-layout`을 실행한다. Playwright의 Chromium이 없으면 먼저 `npx playwright install chromium`을 실행한다.
 
 기본 주소는 `http://localhost:6006`이다. 빌드된 Storybook을 로컬 서버로 제공하는 경우에도 사용할 수 있다.
@@ -8,6 +8,12 @@
 ```sh
 STORYBOOK_URL=http://127.0.0.1:6188 npm run test:error-layout
 ```
+
+## 6~9주차 함께 실행하기
+
+`npm run test:storybook`은 반응형 경계(`test:layout`), 버튼 모션(`test:motion`), 행사 공지 폼(`test:notice`), 오류 배치(`test:error-layout`)를 순서대로 실행한다. 각 명령은 같은 Storybook 주소를 사용한다.
+
+[공통 로더](../storybook-page.mjs)는 테스트 페이지에서만 Pretendard 요청을 설치된 패키지의 정적 웹폰트로 응답한다. 화면 요소가 보이고 글꼴이 로드된 뒤 검사한다. Storybook의 외부 폰트 주소를 변경할 때는 로더의 경로도 함께 확인한다. 개발 서버 대신 정적 빌드를 검사할 때는 Vite preview 등으로 빌드 디렉터리를 제공하고 `STORYBOOK_URL`을 지정한다.
 
 ## 무엇을 확인하나
 
