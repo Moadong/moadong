@@ -21,6 +21,7 @@ import ContactLink from './components/ContactLink/ContactLink';
 import AwardEditPage from './components/mobile/AwardEditPage/AwardEditPage';
 import AwardSection from './components/mobile/AwardSection/AwardSection';
 import FAQSection from './components/mobile/FAQSection/FAQSection';
+import useIntroFieldScroll from './hooks/useIntroFieldScroll';
 
 interface ClubIntroEditTabMobileProps {
   introDescription: string;
@@ -61,6 +62,9 @@ const ClubIntroEditTabMobile = ({
 }: ClubIntroEditTabMobileProps) => {
   const navigate = useNavigate();
   const [activePage, setActivePage] = useState<ActivePage>('main');
+  const { containerRef, actionsRef } = useIntroFieldScroll(
+    activePage === 'main',
+  );
   const savedScrollY = useRef(0);
 
   useEffect(() => {
@@ -91,7 +95,7 @@ const ClubIntroEditTabMobile = ({
 
   return (
     <>
-      <Styled.MobileContainer>
+      <Styled.MobileContainer ref={containerRef}>
         <WebviewTopBar
           title='상세 정보 수정'
           onBack={() => navigate('/admin')}
@@ -107,6 +111,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='동아리를 소개할게요'
+              name='introDescription'
               value={introDescription}
               onChange={(e) => setIntroDescription(e.target.value)}
               placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
@@ -119,6 +124,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='이런 활동을 해요'
+              name='activityDescription'
               value={activityDescription}
               onChange={(e) => setActivityDescription(e.target.value)}
               placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
@@ -133,6 +139,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='이런 사람이 오면 좋아요'
+              name='idealCandidate.content'
               value={idealCandidate.content}
               onChange={(e) => handleIdealCandidateChange(e.target.value)}
               placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
@@ -145,6 +152,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='부원이 되면 이런 혜택이 있어요'
+              name='benefits'
               value={benefits}
               onChange={(e) => setBenefits(e.target.value)}
               placeholder={BENEFITS_PLACEHOLDER}
@@ -161,6 +169,7 @@ const ClubIntroEditTabMobile = ({
       </Styled.MobileContainer>
 
       <FixedBottomButtonArea
+        ref={actionsRef}
         variant='save'
         onClick={handleUpdateClub}
         disabled={!isDirty}
