@@ -174,9 +174,9 @@ describe('고정 버튼에 가려진 입력란과 안내', () => {
         height: bottom - top,
       } as DOMRect);
     const footer = bounds(submit.parentElement!, 488, 568);
-    bounds(confirm, 380, 428);
+    const field = bounds(confirm, 380, 428);
     const description = bounds(helper, 437, 504);
-    return { confirm, scroll, description, footer };
+    return { confirm, scroll, field, description, footer };
   }
 
   const nextFrame = () =>
@@ -188,6 +188,78 @@ describe('고정 버튼에 가려진 입력란과 안내', () => {
     await nextFrame();
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(scroll).toHaveBeenCalledWith(0, 28);
+  });
+
+  it('다른 설명이 앞에 있어도 해당 입력란의 안내까지 보이게 한다', async () => {
+    const { confirm, scroll } = setupScroll();
+    const other = screen.getByLabelText('새 비밀번호');
+    const ids = [other, confirm].map((input) =>
+      input.getAttribute('aria-describedby'),
+    );
+    confirm.setAttribute('aria-describedby', ids.join(' '));
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 28);
+  });
+
+  it('본인 안내가 연결되지 않으면 다른 칸의 안내를 따라 이동하지 않는다', async () => {
+    const { confirm, scroll } = setupScroll();
+    const other = screen.getByLabelText('새 비밀번호');
+    confirm.setAttribute('aria-describedby', other.id + '-helper');
+    jest
+      .spyOn(
+        document.getElementById(other.id + '-helper')!,
+        'getBoundingClientRect',
+      )
+      .mockReturnValue({ bottom: 550 } as DOMRect);
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [32, -16],
+    [56, 8],
+    [48, 0],
+  ])(
+    '상단 바 아래 입력란 위치를 우선한다 (입력란 상단 %ipx)',
+    async (top, distance) => {
+      const { confirm, scroll, field } = setupScroll();
+      jest
+        .spyOn(screen.getByRole('banner'), 'getBoundingClientRect')
+        .mockReturnValue({ bottom: 48 } as DOMRect);
+      field.mockReturnValue({ top, bottom: top + 48 } as DOMRect);
+      confirm.focus();
+      await nextFrame();
+      if (distance === 0) expect(scroll).not.toHaveBeenCalled();
+      else expect(scroll).toHaveBeenCalledWith(0, distance);
+    },
+  );
+
+  it('보이는 화면이 줄어들면 하단 버튼보다 위에 있는 화면 경계로 보정한다', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    const viewport = Object.assign(new EventTarget(), {
+      offsetTop: 20,
+      height: 540,
+    });
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: viewport,
+    });
+    try {
+      const { confirm, scroll, footer } = setupScroll();
+      footer.mockReturnValue({ top: 520 } as DOMRect);
+      confirm.focus();
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+      viewport.height = 450;
+      viewport.dispatchEvent(new Event('resize'));
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledWith(0, 46);
+    } finally {
+      if (original) Object.defineProperty(window, 'visualViewport', original);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    }
   });
 
   it('여유가 12px보다 작아도 보이면 그대로 두고 오류가 길어지면 다시 확인한다', async () => {

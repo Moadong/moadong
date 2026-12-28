@@ -24,8 +24,11 @@ export default function usePasswordFieldScroll(
       if (!(input instanceof HTMLInputElement) || !container.contains(input))
         return;
 
-      const description = input.getAttribute('aria-describedby');
-      const helper = description && document.getElementById(description);
+      const helperId = input.id + '-helper';
+      const descriptions = input.getAttribute('aria-describedby')?.split(/\s+/);
+      const helper = descriptions?.includes(helperId)
+        ? document.getElementById(helperId)
+        : null;
       const field = input.getBoundingClientRect();
       const bottom = helper
         ? helper.getBoundingClientRect().bottom
