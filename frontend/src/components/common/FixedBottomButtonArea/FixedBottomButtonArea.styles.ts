@@ -15,7 +15,9 @@ const pxToNumber = (value: `${number}px`) => Number.parseFloat(value);
 export const FIXED_BOTTOM_BUTTON_AREA_HEIGHT =
   pxToNumber(paddingTop) + FIXED_BUTTON_HEIGHT + pxToNumber(paddingBottom);
 
-export const ButtonArea = styled.div<{ $save?: boolean }>`
+export type ButtonAreaVariant = 'default' | 'save';
+
+export const ButtonArea = styled.div<{ $variant?: ButtonAreaVariant }>`
   position: sticky;
   bottom: 0;
   display: flex;
@@ -58,8 +60,8 @@ export const ButtonArea = styled.div<{ $save?: boolean }>`
     max-width: 100%;
 
     button {
-      border-radius: ${({ $save }) =>
-        $save ? radius.mobileSave : radius.bottomAction};
+      border-radius: ${({ $variant }) =>
+        $variant === 'save' ? radius.mobileSave : radius.bottomAction};
     }
   }
 

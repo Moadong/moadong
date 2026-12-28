@@ -6,7 +6,7 @@ interface FixedBottomButtonAreaProps {
   ref?: Ref<HTMLDivElement>;
   onClick: () => void;
   disabled?: boolean;
-  variant?: 'default' | 'save';
+  variant?: Styled.ButtonAreaVariant;
   children: ReactNode;
 }
 
@@ -17,7 +17,7 @@ const FixedBottomButtonArea = ({
   variant,
   children,
 }: FixedBottomButtonAreaProps) => (
-  <Styled.ButtonArea ref={ref} $save={variant === 'save'}>
+  <Styled.ButtonArea ref={ref} $variant={variant}>
     <Button onClick={onClick} disabled={disabled}>
       {children}
     </Button>
