@@ -139,12 +139,14 @@ const ApplicationEditor = ({
   const [remainingOverride, setRemainingOverride] = useState<{
     clubId: typeof clubId;
     resetAt: number;
+    previousQuota: typeof draftQuota;
     remaining: number;
   }>();
   const remaining =
     remainingOverride &&
     remainingOverride.clubId === clubId &&
-    remainingOverride.resetAt === resetAt
+    remainingOverride.resetAt === resetAt &&
+    remainingOverride.previousQuota === draftQuota
       ? remainingOverride.remaining
       : draftQuota?.remaining;
   const isDraftLimitReached = remaining === 0;
@@ -248,6 +250,22 @@ const ApplicationEditor = ({
     },
   });
 
+  const refreshQuota = (
+    period: { clubId: typeof clubId; resetAt: number },
+    remaining?: number,
+  ) => {
+    const filter = {
+      queryKey: queryKeys.application.aiDraftQuotas(period.clubId || 'unknown'),
+    };
+    // 최초 조회가 늦게 도착해 생성 결과를 되돌리지 않도록 먼저 취소한다.
+    void queryClient.cancelQueries(filter);
+    if (typeof remaining === 'number') {
+      setRemainingOverride({ ...period, remaining, previousQuota: draftQuota });
+    }
+    // 서버가 다음 달에 차감했을 수 있어 요청을 시작한 동아리의 현재 활성 월을 다시 읽는다.
+    void queryClient.invalidateQueries(filter);
+  };
+
   const { mutate: generateDraft, isPending: isGenerating } = useMutation({
     mutationFn: generateApplicationDraft,
     // 월말에 시작한 요청이 다음 달에 끝나도 새 달의 횟수를 덮어쓰지 않는다.
@@ -271,9 +289,7 @@ const ApplicationEditor = ({
         question_count: draftQuestions.length,
         remaining: draft.remaining,
       });
-      if (typeof draft.remaining === 'number') {
-        setRemainingOverride({ ...period, remaining: draft.remaining });
-      }
+      refreshQuota(period, draft.remaining);
       if (!draft.aiGenerated) {
         alert(
           'AI 생성에 실패해 기본 템플릿을 제공했어요. 질문을 직접 다듬어주세요.',
@@ -282,7 +298,7 @@ const ApplicationEditor = ({
     },
     onError: (err: Error, _, period) => {
       if (err instanceof ApiError && err.status === 429) {
-        if (period) setRemainingOverride({ ...period, remaining: 0 });
+        if (period) refreshQuota(period, 0);
         trackEvent(ADMIN_EVENT.AI_DRAFT_LIMIT_REACHED);
         alert('이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.');
         return;

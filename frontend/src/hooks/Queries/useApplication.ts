@@ -63,6 +63,8 @@ export const useAiDraftQuota = (
     queryKey: queryKeys.application.aiDraftQuota(clubId || 'unknown', resetAt),
     queryFn: () => getAiDraftQuota(),
     enabled: active,
+    // 같은 횟수를 다시 받아도 생성 직후의 임시 표시를 해제할 수 있도록 응답을 구별한다.
+    structuralSharing: false,
     staleTime: 60 * 1000,
   });
   return { data, resetAt };

@@ -89,7 +89,9 @@ const mockApplication = (
 };
 
 const renderEditTab = (path = `/edit/${FORM_ID}`) => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   // rerender에 같은 엘리먼트를 넘기면 React가 다시 그리지 않으므로 매번 새로 만든다
   const ui = () => (
     <ThemeProvider theme={theme}>
@@ -107,7 +109,11 @@ const renderEditTab = (path = `/edit/${FORM_ID}`) => {
     </ThemeProvider>
   );
   const result = render(ui());
-  return { ...result, rerenderEditTab: () => result.rerender(ui()) };
+  return {
+    ...result,
+    queryClient,
+    rerenderEditTab: () => result.rerender(ui()),
+  };
 };
 
 const isBefore = (a: HTMLElement, b: HTMLElement) =>
@@ -489,12 +495,110 @@ describe('ApplicationEditTab', () => {
       confirmSpy.mockRestore();
     });
 
-    it('429 이후 같은 달의 오래된 응답을 무시하고 한국 시간 새해 첫날에 다시 조회한다', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-31T23:59:55+09:00') });
-      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const useRealQuotaQuery = () => {
       const actual = jest.requireActual<
         typeof import('@/hooks/Queries/useApplication')
       >('@/hooks/Queries/useApplication');
+      jest.mocked(useAiDraftQuota).mockImplementation(actual.useAiDraftQuota);
+    };
+
+    it('소진 후 재조회가 실패해도 이전 조회값으로 버튼을 다시 켜지 않는다', async () => {
+      useRealQuotaQuery();
+      jest
+        .mocked(getAiDraftQuota)
+        .mockResolvedValueOnce({ limit: 3, used: 2, remaining: 1 })
+        .mockRejectedValueOnce(new Error('조회 실패'));
+      jest.mocked(generateApplicationDraft).mockResolvedValueOnce({
+        title: '초안',
+        description: '',
+        questions: [],
+        aiGenerated: true,
+        remaining: 0,
+      });
+      const { queryClient } = renderEditTab('/new');
+      await screen.findByText('이번 달 1회 남음');
+      await clickDraftButton();
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryCache().findAll({
+            type: 'active',
+            predicate: (query) => query.state.status === 'error',
+          }),
+        ).toHaveLength(1),
+      );
+      expect(screen.getByText('이번 달 0회 남음')).toBeDisabled();
+    });
+
+    it('월말 요청을 서버가 새 달에 차감하면 먼저 조회한 3회를 2회로 정정한다', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-31T23:59:55+09:00') });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      useRealQuotaQuery();
+      jest
+        .mocked(getAiDraftQuota)
+        .mockResolvedValueOnce({ limit: 3, used: 2, remaining: 1 })
+        .mockResolvedValueOnce({ limit: 3, used: 0, remaining: 3 })
+        .mockResolvedValueOnce({ limit: 3, used: 1, remaining: 2 });
+      let finish!: () => void;
+      jest.mocked(generateApplicationDraft).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () =>
+              resolve({
+                title: '초안',
+                description: '',
+                questions: [],
+                aiGenerated: true,
+                remaining: 2,
+              });
+          }),
+      );
+      try {
+        renderEditTab('/new');
+        await screen.findByText('이번 달 1회 남음');
+        await user.click(
+          screen.getByRole('button', { name: 'AI로 초안 생성' }),
+        );
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(5100);
+        });
+        await screen.findByText('이번 달 3회 남음');
+        finish();
+        await screen.findByText('이번 달 2회 남음');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('브라우저가 먼저 새 달로 넘어가 429를 받아도 서버 재조회가 3회면 다시 활성화한다', async () => {
+      useRealQuotaQuery();
+      let finish!: () => void;
+      jest
+        .mocked(getAiDraftQuota)
+        .mockResolvedValueOnce({ limit: 3, used: 0, remaining: 3 })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = () => resolve({ limit: 3, used: 0, remaining: 3 });
+            }),
+        );
+      jest
+        .mocked(generateApplicationDraft)
+        .mockRejectedValueOnce(await errorFromServer(429, {}));
+      renderEditTab('/new');
+      await screen.findByText('이번 달 3회 남음');
+      await clickDraftButton();
+      expect(await screen.findByText('이번 달 0회 남음')).toBeDisabled();
+      finish();
+      await screen.findByText('이번 달 3회 남음');
+      expect(
+        screen.getByRole('button', { name: 'AI로 초안 생성' }),
+      ).toBeEnabled();
+    });
+
+    it('429 이후 같은 달의 오래된 응답을 무시하고 한국 시간 새해 첫날에 다시 조회한다', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-31T23:59:55+09:00') });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      useRealQuotaQuery();
       const quota = jest.mocked(getAiDraftQuota);
       quota.mockClear();
       let resolveOldQuota!: () => void;
@@ -505,8 +609,8 @@ describe('ApplicationEditTab', () => {
       );
       quota
         .mockReturnValueOnce(oldQuota)
-        .mockResolvedValue({ limit: 3, used: 0, remaining: 3 });
-      jest.mocked(useAiDraftQuota).mockImplementation(actual.useAiDraftQuota);
+        .mockResolvedValueOnce({ limit: 3, used: 3, remaining: 0 })
+        .mockResolvedValueOnce({ limit: 3, used: 0, remaining: 3 });
       try {
         jest
           .mocked(generateApplicationDraft)
@@ -521,11 +625,11 @@ describe('ApplicationEditTab', () => {
           await jest.advanceTimersByTimeAsync(100);
         });
         expect(screen.getByText('이번 달 0회 남음')).toBeDisabled();
-        expect(quota).toHaveBeenCalledTimes(1);
+        expect(quota).toHaveBeenCalledTimes(2);
         await act(async () => {
           await jest.advanceTimersByTimeAsync(5000);
         });
-        expect(quota).toHaveBeenCalledTimes(2);
+        expect(quota).toHaveBeenCalledTimes(3);
         await screen.findByText('이번 달 3회 남음');
         expect(
           screen.getByRole('button', { name: 'AI로 초안 생성' }),
