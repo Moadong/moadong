@@ -387,7 +387,7 @@ export function getTimeUntilNextMondayKST(): string {
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
   const nowKST = Date.now() + KST_OFFSET;
   const kstDay = Math.floor(nowKST / MS_PER_DAY);
-  const EPOCH_DAY_OFFSET_TO_MONDAY = 3;
+  const EPOCH_DAY_OFFSET_TO_MONDAY = 3; // epoch 0일(목요일)에 3을 더하면 월요일이 0이 된다
   const dayOfWeek = (kstDay + EPOCH_DAY_OFFSET_TO_MONDAY) % 7;
   const daysUntilMonday = 7 - dayOfWeek;
   const msSinceMidnight = nowKST % MS_PER_DAY;
