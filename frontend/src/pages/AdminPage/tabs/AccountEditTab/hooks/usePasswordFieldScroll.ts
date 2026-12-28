@@ -72,6 +72,7 @@ export default function usePasswordFieldScroll(
       window.removeEventListener('resize', schedule);
       viewport?.removeEventListener('resize', schedule);
     };
+    // 오류 문구가 나타나거나 사라지면 안내 높이가 바뀌므로 다시 측정한다.
   }, [compact, isPasswordInvalid, isMismatch]);
 
   return { containerRef, actionsRef };
