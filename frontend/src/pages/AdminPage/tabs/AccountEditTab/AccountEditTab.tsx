@@ -10,6 +10,7 @@ import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useDevice from '@/hooks/useDevice';
 import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminContact';
 import * as Styled from './AccountEditTab.styles';
+import usePasswordFieldScroll from './hooks/usePasswordFieldScroll';
 
 const PASSWORD_REGEX =
   /^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[!@#$%^])(?!.*\s).{8,20}$/;
@@ -31,6 +32,12 @@ const AccountEditTab = () => {
 
   const isMismatch =
     confirmPassword.length > 0 && newPassword !== confirmPassword;
+
+  const { containerRef, actionsRef } = usePasswordFieldScroll(
+    compact,
+    isPasswordInvalid,
+    isMismatch,
+  );
 
   const handleChangePassword = async () => {
     if (!newPassword || !confirmPassword) {
@@ -77,7 +84,7 @@ const AccountEditTab = () => {
   const isSubmitBlocked = isLoading || (compact && !canSubmit);
 
   return (
-    <Styled.Container>
+    <Styled.Container ref={containerRef}>
       {compact && (
         <WebviewTopBar
           title='비밀번호 수정'
@@ -153,7 +160,7 @@ const AccountEditTab = () => {
               }
             />
           </Styled.FieldList>
-          <Actions>
+          <Actions ref={actionsRef}>
             <Styled.SubmitButton
               width='100%'
               type='submit'

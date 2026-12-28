@@ -161,3 +161,150 @@ it('모바일에서 두 값이 다르면 Enter로도 제출하지 않는다', as
   expect(changePassword).not.toHaveBeenCalled();
   expect(alert).not.toHaveBeenCalled();
 });
+
+describe('고정 버튼에 가려진 입력란과 안내', () => {
+  function setupScroll(width = 320) {
+    const { confirm, submit } = setup(width);
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const helper = screen.getByText('위와 같은 비밀번호를 입력해 주세요.');
+    const bounds = (element: HTMLElement, top: number, bottom: number) =>
+      jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+        top,
+        bottom,
+        height: bottom - top,
+      } as DOMRect);
+    const footer = bounds(submit.parentElement!, 488, 568);
+    const field = bounds(confirm, 380, 428);
+    const description = bounds(helper, 437, 504);
+    return { confirm, scroll, field, description, footer };
+  }
+
+  const nextFrame = () =>
+    new Promise((resolve) => requestAnimationFrame(resolve));
+
+  it('포커스된 안내가 가려지면 가려진 거리와 여유 12px만 이동한다', async () => {
+    const { confirm, scroll } = setupScroll();
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith(0, 28);
+  });
+
+  it('다른 설명이 앞에 있어도 해당 입력란의 안내까지 보이게 한다', async () => {
+    const { confirm, scroll } = setupScroll();
+    const other = screen.getByLabelText('새 비밀번호');
+    const ids = [other, confirm].map((input) =>
+      input.getAttribute('aria-describedby'),
+    );
+    confirm.setAttribute('aria-describedby', ids.join(' '));
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 28);
+  });
+
+  it('본인 안내가 연결되지 않으면 다른 칸의 안내를 따라 이동하지 않는다', async () => {
+    const { confirm, scroll } = setupScroll();
+    const otherHelper = screen.getByText(
+      '영문, 숫자, 특수문자(!@#$%^) 포함 8~20자',
+    );
+    confirm.setAttribute('aria-describedby', otherHelper.id);
+    jest
+      .spyOn(otherHelper, 'getBoundingClientRect')
+      .mockReturnValue({ bottom: 550 } as DOMRect);
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [32, 504, -16],
+    [56, 504, 8],
+    [48, 504, 0],
+    [40.2, 480, -8],
+    [58.7, 498.5, 10],
+    [48.9, 488.5, 0],
+    [380, 488.1, 13],
+  ])(
+    '입력란 상단을 보호하면서 안내 가림을 보정한다 (상단 %f, 안내 끝 %f, 이동 %i)',
+    async (top, bottom, distance) => {
+      const { confirm, scroll, field, description } = setupScroll();
+      jest
+        .spyOn(screen.getByRole('banner'), 'getBoundingClientRect')
+        .mockReturnValue({ bottom: 48 } as DOMRect);
+      field.mockReturnValue({ top, bottom: top + 48 } as DOMRect);
+      description.mockReturnValue({ bottom } as DOMRect);
+      confirm.focus();
+      await nextFrame();
+      if (distance === 0) expect(scroll).not.toHaveBeenCalled();
+      else expect(scroll).toHaveBeenCalledWith(0, distance);
+    },
+  );
+
+  it('보이는 화면이 줄어들면 하단 버튼보다 위에 있는 화면 경계로 보정한다', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    const viewport = Object.assign(new EventTarget(), {
+      offsetTop: 20,
+      height: 540,
+    });
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: viewport,
+    });
+    try {
+      const { confirm, scroll, footer } = setupScroll();
+      footer.mockReturnValue({ top: 520 } as DOMRect);
+      confirm.focus();
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+      viewport.height = 450;
+      viewport.dispatchEvent(new Event('resize'));
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledWith(0, 46);
+    } finally {
+      if (original) Object.defineProperty(window, 'visualViewport', original);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    }
+  });
+
+  it('여유가 12px보다 작아도 보이면 그대로 두고 오류가 길어지면 다시 확인한다', async () => {
+    const { confirm, scroll, description } = setupScroll();
+    description.mockReturnValue({ bottom: 487 } as DOMRect);
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+    description.mockReturnValue({ bottom: 505 } as DOMRect);
+    fireEvent.change(confirm, { target: { value: 'abc' } });
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 29);
+  });
+
+  it('화면 크기가 변해 버튼이 안내를 덮을 때만 이동한다', async () => {
+    const { confirm, scroll, footer } = setupScroll();
+    footer.mockReturnValue({ top: 520 } as DOMRect);
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+    footer.mockReturnValue({ top: 480 } as DOMRect);
+    fireEvent.resize(window);
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 36);
+  });
+
+  it('버튼이 고정되지 않는 PC 배치에서는 이동하지 않는다', async () => {
+    const { confirm, scroll } = setupScroll(1280);
+    confirm.focus();
+    await nextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it.each([320, 1280])(
+    '포커스를 잃은 입력란은 이동시키지 않는다 (%ipx)',
+    async (width) => {
+      const { confirm, scroll } = setupScroll(width);
+      confirm.focus();
+      confirm.blur();
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+    },
+  );
+});
