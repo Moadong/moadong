@@ -81,7 +81,7 @@ export const queryKeys = {
   runner: {
     all: ['runner'] as const,
     leaderboard: () => ['runner', 'leaderboard'] as const,
-    yesterday: () => ['runner', 'yesterday'] as const,
+    lastWeek: () => ['runner', 'lastWeek'] as const,
   },
   statistics: {
     overview: (startDate: string, endDate: string) =>
