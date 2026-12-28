@@ -142,13 +142,14 @@ const ApplicationEditor = ({
     previousQuota: typeof draftQuota;
     remaining: number;
   }>();
-  const remaining =
-    remainingOverride &&
+  const isOverrideCurrent =
+    remainingOverride !== undefined &&
     remainingOverride.clubId === clubId &&
     remainingOverride.resetAt === resetAt &&
-    remainingOverride.previousQuota === draftQuota
-      ? remainingOverride.remaining
-      : draftQuota?.remaining;
+    remainingOverride.previousQuota === draftQuota;
+  const remaining = isOverrideCurrent
+    ? remainingOverride.remaining
+    : draftQuota?.remaining;
   const isDraftLimitReached = remaining === 0;
   // 저장된 지원서가 AI 초안에서 출발했는지 구분한다
   const [draftSource, setDraftSource] = useState<'manual' | 'ai' | 'template'>(
@@ -250,7 +251,7 @@ const ApplicationEditor = ({
     },
   });
 
-  const refreshQuota = (
+  const applyRemainingAndRefetch = (
     period: { clubId: typeof clubId; resetAt: number },
     remaining?: number,
   ) => {
@@ -289,7 +290,7 @@ const ApplicationEditor = ({
         question_count: draftQuestions.length,
         remaining: draft.remaining,
       });
-      refreshQuota(period, draft.remaining);
+      applyRemainingAndRefetch(period, draft.remaining);
       if (!draft.aiGenerated) {
         alert(
           'AI 생성에 실패해 기본 템플릿을 제공했어요. 질문을 직접 다듬어주세요.',
@@ -298,7 +299,7 @@ const ApplicationEditor = ({
     },
     onError: (err: Error, _, period) => {
       if (err instanceof ApiError && err.status === 429) {
-        if (period) refreshQuota(period, 0);
+        if (period) applyRemainingAndRefetch(period, 0);
         trackEvent(ADMIN_EVENT.AI_DRAFT_LIMIT_REACHED);
         alert('이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.');
         return;
