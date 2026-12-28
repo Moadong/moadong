@@ -111,6 +111,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='동아리를 소개할게요'
+              name='introDescription'
               value={introDescription}
               onChange={(e) => setIntroDescription(e.target.value)}
               placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
@@ -123,6 +124,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='이런 활동을 해요'
+              name='activityDescription'
               value={activityDescription}
               onChange={(e) => setActivityDescription(e.target.value)}
               placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
@@ -137,6 +139,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='이런 사람이 오면 좋아요'
+              name='idealCandidate.content'
               value={idealCandidate.content}
               onChange={(e) => handleIdealCandidateChange(e.target.value)}
               placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
@@ -149,6 +152,7 @@ const ClubIntroEditTabMobile = ({
             <CustomTextArea
               variant='semantic'
               label='부원이 되면 이런 혜택이 있어요'
+              name='benefits'
               value={benefits}
               onChange={(e) => setBenefits(e.target.value)}
               placeholder={BENEFITS_PLACEHOLDER}

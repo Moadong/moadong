@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
 
 const MARGIN = 12;
+const INTRO_FIELDS = [
+  'textarea[name="introDescription"]',
+  'textarea[name="activityDescription"]',
+  'textarea[name="idealCandidate.content"]',
+  'textarea[name="benefits"]',
+].join(',');
 
 // textarea 내부 글자는 DOM 좌표가 없어 같은 폭과 서체로 줄바꿈을 재현한다.
 function getEditingLine(field: HTMLTextAreaElement) {
@@ -51,17 +57,18 @@ export default function useIntroFieldScroll(enabled: boolean) {
     const container = containerRef.current;
     const actions = actionsRef.current;
     if (!enabled || !container || !actions) return;
+    const fields = new Set(
+      container.querySelectorAll<HTMLTextAreaElement>(INTRO_FIELDS),
+    );
     const header = container.querySelector('header');
     const viewport = window.visualViewport;
     let frame = 0;
 
     const reveal = () => {
       const field = document.activeElement;
-      // FAQ에는 별도 입력 컴포넌트가 있다.
       if (
         !(field instanceof HTMLTextAreaElement) ||
-        !container.contains(field) ||
-        !field.labels.length ||
+        !fields.has(field) ||
         !field.parentElement
       )
         return;
@@ -96,9 +103,7 @@ export default function useIntroFieldScroll(enabled: boolean) {
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(schedule)
         : null;
-    container.querySelectorAll('textarea').forEach((field) => {
-      if (field.labels.length) observer?.observe(field);
-    });
+    fields.forEach((field) => observer?.observe(field));
     container.addEventListener('focusin', schedule);
     container.addEventListener('input', schedule);
     container.addEventListener('selectionchange', schedule, true);
