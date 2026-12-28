@@ -4,6 +4,7 @@ import * as Styled from './CustomTextArea.styles';
 import SemanticTextArea from './SemanticTextArea';
 
 export interface CustomTextAreaProps {
+  name?: string;
   placeholder?: string;
   width?: string;
   maxLength?: number;
@@ -21,6 +22,7 @@ export interface CustomTextAreaProps {
 }
 
 const LegacyTextArea = ({
+  name,
   placeholder = '입력하세요',
   width = '100%',
   maxLength,
@@ -60,6 +62,7 @@ const LegacyTextArea = ({
       {label && <Styled.Label>{label}</Styled.Label>}
       <Styled.TextAreaWrapper>
         <Styled.TextArea
+          name={name}
           ref={textAreaRef}
           onChange={handleChange}
           placeholder={placeholder}

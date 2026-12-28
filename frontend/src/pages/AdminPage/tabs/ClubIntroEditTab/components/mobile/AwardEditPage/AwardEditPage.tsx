@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import addIcon from '@/assets/images/icons/add_icon.svg';
 import addLargeIcon from '@/assets/images/icons/add_large_icon.svg';
 import FixedBottomButtonArea from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
@@ -93,8 +92,7 @@ const AwardEditPage = ({
           {awards.length === 0 ? (
             <Styled.EmptyCard>
               <Styled.EmptyText>등록된 수상내역이 없습니다</Styled.EmptyText>
-              <AddItemButton onClick={() => setIsPickerOpen(true)}>
-                <img src={addIcon} alt='' width={16} height={16} />
+              <AddItemButton withIcon onClick={() => setIsPickerOpen(true)}>
                 <span>학기 추가</span>
               </AddItemButton>
             </Styled.EmptyCard>
@@ -124,7 +122,11 @@ const AwardEditPage = ({
         bottom='calc(101px + env(safe-area-inset-bottom))'
       />
 
-      <FixedBottomButtonArea onClick={handleSave} disabled={!isDirty}>
+      <FixedBottomButtonArea
+        variant='save'
+        onClick={handleSave}
+        disabled={!isDirty}
+      >
         저장하기
       </FixedBottomButtonArea>
 

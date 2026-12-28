@@ -5,6 +5,7 @@ import type { CustomTextAreaProps } from './CustomTextArea';
 import * as Styled from './CustomTextArea.styles';
 
 const SemanticTextArea = ({
+  name,
   placeholder = '입력하세요',
   width = '100%',
   maxLength,
@@ -32,7 +33,7 @@ const SemanticTextArea = ({
   return (
     <Styled.SemanticContainer $width={width}>
       {(label || showCount) && (
-        <Styled.Header>
+        <Styled.Header $hasLabel={Boolean(label)}>
           {label && (
             <Styled.SemanticLabel htmlFor={id}>{label}</Styled.SemanticLabel>
           )}
@@ -56,6 +57,7 @@ const SemanticTextArea = ({
       >
         <Styled.Multiline
           id={id}
+          name={name}
           ref={textAreaRef}
           aria-invalid={isError || undefined}
           aria-describedby={description || undefined}

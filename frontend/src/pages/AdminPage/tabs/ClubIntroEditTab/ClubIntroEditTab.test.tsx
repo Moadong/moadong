@@ -1,7 +1,13 @@
 import '@testing-library/jest-dom';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { ADMIN_EVENT } from '@/constants/eventName';
@@ -13,7 +19,6 @@ jest.mock(
   '@/assets/images/icons/input_clear_button_icon.svg',
   () => 'clear.svg',
 );
-jest.mock('@/assets/images/icons/add_icon.svg', () => 'add_icon.svg');
 jest.mock(
   '@/assets/images/icons/add_large_icon.svg',
   () => 'add_large_icon.svg',
@@ -142,4 +147,222 @@ it('모바일에서 지우기와 원복, 수상 편집 왕복 및 PC 전환 후�
     tags: ['사진'],
     content: '누구나',
   });
+});
+
+describe('소개 입력란의 상하단 가림', () => {
+  const bounds = (el: Element, start: number, end: number) =>
+    jest.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+      top: start,
+      bottom: end,
+      height: end - start,
+    } as DOMRect);
+
+  const nextFrame = () =>
+    new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  it('FAQ 답변에 라벨이 연결되어도 화면을 이동하지 않는다', async () => {
+    const save = setup(320);
+    const answer = screen.getByDisplayValue('답변');
+    const label = document.createElement('label');
+    label.htmlFor = answer.id = 'faq-answer';
+    answer.parentElement!.append(label);
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    bounds(save.parentElement!, 488, 568);
+    bounds(answer.parentElement!, 532, 608);
+    act(() => answer.focus());
+    fireEvent(document, new Event('selectionchange'));
+    await nextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it('키보드가 표시 영역을 줄이면 보정하고 가용 공간이 없으면 멈춘다', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    const viewport = Object.assign(new EventTarget(), {
+      offsetTop: 20,
+      height: 548,
+    });
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: viewport,
+    });
+    try {
+      const save = setup(320);
+      const field = screen.getByLabelText('동아리를 소개할게요');
+      const scroll = jest
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+      bounds(document.querySelector('header')!, 0, 48);
+      bounds(save.parentElement!, 488, 568);
+      bounds(field.parentElement!, 300, 376);
+      act(() => field.focus());
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+      viewport.height = 300;
+      viewport.dispatchEvent(new Event('resize'));
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledWith(0, 68);
+      viewport.height = 28;
+      viewport.dispatchEvent(new Event('resize'));
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      if (original) Object.defineProperty(window, 'visualViewport', original);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    }
+  });
+
+  it('네 입력란만 함께 관찰하고 앞 칸 높이가 바뀌면 포커스 위치를 다시 확인한다', async () => {
+    const original = window.ResizeObserver;
+    const observers: { fields: Element[]; notify: () => void }[] = [];
+    window.ResizeObserver = class implements ResizeObserver {
+      fields: Element[] = [];
+      constructor(callback: ResizeObserverCallback) {
+        observers.push({
+          fields: this.fields,
+          notify: () => callback([], this),
+        });
+      }
+      observe(field: Element) {
+        this.fields.push(field);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    try {
+      const save = setup(320);
+      const fields = [
+        '동아리를 소개할게요',
+        '이런 활동을 해요',
+        '이런 사람이 오면 좋아요',
+        '부원이 되면 이런 혜택이 있어요',
+      ].map((label) => screen.getByLabelText(label));
+      const observer = observers.find((o) => o.fields.length > 1);
+      expect(observer?.fields).toEqual(fields);
+      const scroll = jest
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+      bounds(save.parentElement!, 488, 568);
+      const box = fields[3].parentElement!;
+      bounds(box, 400, 476);
+      act(() => fields[3].focus());
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+      bounds(box, 424, 500);
+      observer!.notify();
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledWith(0, 24);
+    } finally {
+      window.ResizeObserver = original;
+    }
+  });
+
+  it('긴 글을 역방향으로 선택하면 선택 시작점의 줄을 기준으로 올린다', async () => {
+    const save = setup(320);
+    const field =
+      screen.getByLabelText<HTMLTextAreaElement>('이런 활동을 해요');
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    bounds(document.querySelector('header')!, 0, 48);
+    bounds(save.parentElement!, 488, 568);
+    bounds(field.parentElement!, -300, 900);
+    bounds(field, -300, 900);
+    field.style.lineHeight = '24px';
+    jest
+      .spyOn(HTMLSpanElement.prototype, 'getClientRects')
+      .mockImplementation(function (this: HTMLSpanElement) {
+        return [
+          { top: this.textContent === '동' ? 322 : 600, height: 20 },
+        ] as unknown as DOMRectList;
+      });
+    act(() => {
+      field.focus();
+      field.setSelectionRange(1, 2, 'backward');
+    });
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, -40);
+  });
+
+  it.each([
+    [532, 608, 132],
+    [20, 96, -40],
+    [411, 487, 0],
+    [30, 468, -20],
+    [30.8, 466.8, -21],
+  ])(
+    '입력란이 %f~%fpx에 있으면 %ipx만 보정한다',
+    async (top, bottom, delta) => {
+      const save = setup(320);
+      const field = screen.getByLabelText('이런 사람이 오면 좋아요');
+      const scroll = jest
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+      bounds(document.querySelector('header')!, 0, 48);
+      bounds(save.parentElement!, 488, 568);
+      bounds(field.parentElement!, top, bottom);
+      act(() => field.focus());
+      await nextFrame();
+      if (delta) expect(scroll).toHaveBeenCalledWith(0, delta);
+      else expect(scroll).not.toHaveBeenCalled();
+    },
+  );
+
+  it('입력란과 지우기 버튼을 함께 감싼 외곽이 가려지면 보정한다', async () => {
+    const save = setup(320);
+    const field = screen.getByLabelText('이런 활동을 해요');
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    bounds(save.parentElement!, 488, 568);
+    bounds(field, 412, 488);
+    act(() => field.focus());
+    const clear = screen.getByRole('button', {
+      name: '이런 활동을 해요 지우기',
+    });
+    expect(field.parentElement).toBe(clear.parentElement);
+    bounds(clear.parentElement!, 411, 489);
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 13);
+  });
+
+  it('화면이 닫히면 문서의 선택 변경 감지를 해제한다', () => {
+    const add = jest.spyOn(document, 'addEventListener');
+    const remove = jest.spyOn(document, 'removeEventListener');
+    setup(320);
+    const listener = add.mock.calls.find(
+      ([type, , capture]) => type === 'selectionchange' && capture === true,
+    );
+    expect(listener).toBeDefined();
+    cleanup();
+    expect(remove).toHaveBeenCalledWith(...listener!);
+  });
+
+  it.each(['입력란', '문서', '입력란과 문서'])(
+    '%s에서 선택 변경을 감지하면 긴 글의 편집 줄이 가려질 때만 한 번 보정한다',
+    async (source) => {
+      const save = setup(320);
+      const field = screen.getByLabelText('이런 활동을 해요');
+      const scroll = jest
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+      jest
+        .spyOn(save.parentElement!, 'getBoundingClientRect')
+        .mockReturnValue({ top: 488 } as DOMRect);
+      jest
+        .spyOn(field.parentElement!, 'getBoundingClientRect')
+        .mockReturnValue({ top: -300, height: 1200, bottom: 900 } as DOMRect);
+      field.style.lineHeight = '24px';
+      const line = (top: number) =>
+        [{ top, height: 20 }] as unknown as DOMRectList;
+      const rects = jest
+        .spyOn(HTMLSpanElement.prototype, 'getClientRects')
+        .mockReturnValue(line(100));
+      act(() => field.focus());
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+      rects.mockReturnValue(line(482));
+      if (source !== '문서') fireEvent(field, new Event('selectionchange'));
+      if (source !== '입력란')
+        fireEvent(document, new Event('selectionchange'));
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledWith(0, 28);
+    },
+  );
 });

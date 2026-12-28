@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
+import { getInputFieldHelperId } from './getInputFieldHelperId';
 import * as Styled from './InputField.styles';
 
 interface CustomInputProps {
@@ -43,6 +44,7 @@ const InputField = ({
   isSuccess,
 }: CustomInputProps) => {
   const id = useId();
+  const helperId = getInputFieldHelperId(id);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   const isSemantic = variant === 'semantic';
@@ -66,7 +68,7 @@ const InputField = ({
     helperText && (isSemantic || isError || isSuccess),
   );
   const showCount = showMaxChar && maxLength !== undefined;
-  const description = [showHelper && id + '-helper', showCount && id + '-count']
+  const description = [showHelper && helperId, showCount && id + '-count']
     .filter(Boolean)
     .join(' ');
 
@@ -126,7 +128,7 @@ const InputField = ({
         )}
       </Styled.InputWrapper>
       {showHelper && (
-        <Styled.HelperText id={id + '-helper'} $isError={isError}>
+        <Styled.HelperText id={helperId} $isError={isError}>
           {helperText}
         </Styled.HelperText>
       )}

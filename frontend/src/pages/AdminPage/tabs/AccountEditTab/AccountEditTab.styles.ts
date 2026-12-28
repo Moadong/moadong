@@ -5,12 +5,20 @@ import {
   FIXED_BOTTOM_BUTTON_AREA_HEIGHT,
 } from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea.styles';
 import { media } from '@/styles/mediaQuery';
+import { radius } from '@/styles/theme/radius';
 import { semanticColors } from '@/styles/theme/semanticColors';
 import { setTypography, typography } from '@/styles/theme/typography';
 
 const { bg, fg } = semanticColors;
 
 export const Container = styled.div`
+  /* 전체 확대 시 상단 제목이 세 줄로 늘어나 입력란을 덮지 않도록 한다. */
+  @media (max-width: 188px) {
+    > header {
+      padding-inline: 4px;
+    }
+  }
+
   ${media.tablet} {
     max-width: 500px;
     margin: 0 auto;
@@ -89,7 +97,7 @@ export const MobileActions = styled(ButtonArea)`
 export const SubmitButton = styled(Button)`
   && {
     ${setTypography(typography.etc.semibold15)}
-    border-radius: 10px;
+    border-radius: ${radius.button};
     color: ${fg.onDark};
     background: ${bg.neutralSolid};
     &:disabled {

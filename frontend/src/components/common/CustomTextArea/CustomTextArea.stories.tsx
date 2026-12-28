@@ -10,6 +10,12 @@ const meta = {
   parameters: {
     chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
+    docs: {
+      description: {
+        component:
+          '여러 줄 내용은 SemanticDefault를 참고하세요. 기본 variant는 outlined입니다. semantic에서는 helperText가 항상 보이고 isError로 오류를 표시합니다. showMaxChar와 maxLength를 함께 쓰면 글자 수가 상단에 표시됩니다. [행사 공지 작성 폼](?path=/story/design-system-event-notice-form--default)에서 두 입력란을 함께 사용해 보세요.',
+      },
+    },
   },
   tags: ['autodocs'],
   argTypes: {

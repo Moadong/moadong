@@ -1,5 +1,6 @@
 import styled, { css } from 'styled-components';
 import { colors } from '@/styles/theme/colors';
+import { semanticColors } from '@/styles/theme/semanticColors';
 import { setTypography, typography } from '@/styles/theme/typography';
 import { Z_INDEX } from '@/styles/zIndex';
 
@@ -177,35 +178,65 @@ export const AiLoadingText = styled.p`
   color: ${colors.base.white};
 `;
 
+const { bg, fg, stroke } = semanticColors;
+
 export const AiDraftActions = styled.div`
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
 `;
 
 export const AiDraftRemaining = styled.span`
   font-size: 12px;
-  color: ${colors.gray[700]};
+  color: ${fg.neutralSecondary};
   white-space: nowrap;
 `;
 
 export const AiDraftButton = styled.button`
   display: inline-flex;
   align-items: center;
-  height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--Main-Primary-900, ${colors.primary[900]});
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 146px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid ${stroke.brand};
   border-radius: 6px;
-  background-color: ${colors.base.white};
-  color: var(--Main-Primary-900, ${colors.primary[900]});
-  font-size: 14px;
-  font-weight: 600;
+  background: ${bg.default};
+  color: ${fg.neutral};
+  ${setTypography(typography.button.button1)}
   white-space: nowrap;
   cursor: pointer;
 
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: ${bg.neutralSubtle};
+    }
+  }
+
+  &:active:not(:disabled) {
+    background: ${bg.brand};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${stroke.focus};
+    outline-offset: 2px;
+  }
+
   &:disabled {
-    opacity: 0.5;
+    background: ${bg.neutralSubtle};
+    border-color: ${stroke.neutralSubtle};
+    color: ${fg.neutralSubtle};
     cursor: not-allowed;
+  }
+
+  &[aria-busy='true'] {
+    color: ${fg.neutralSecondary};
+    border-color: ${stroke.focus};
+    cursor: progress;
   }
 `;

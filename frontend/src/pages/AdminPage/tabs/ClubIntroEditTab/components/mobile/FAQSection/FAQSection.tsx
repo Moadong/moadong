@@ -1,4 +1,3 @@
-import addIcon from '@/assets/images/icons/add_icon.svg';
 import closeCircleIcon from '@/assets/images/icons/close_circle_icon.svg';
 import { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX } from '@/constants/adminFieldLimits';
 import {
@@ -90,8 +89,7 @@ const FAQSection = ({ faqs, onChange }: FAQSectionProps) => {
           <Styled.EmptyDescription>
             지원자들의 자주 묻는 질문에 답변해보세요
           </Styled.EmptyDescription>
-          <AddItemButton onClick={handleAdd} type='button'>
-            <img src={addIcon} alt='' />
+          <AddItemButton withIcon onClick={handleAdd} type='button'>
             FAQ 추가
           </AddItemButton>
         </Styled.EmptyCard>
@@ -106,8 +104,7 @@ const FAQSection = ({ faqs, onChange }: FAQSectionProps) => {
               onDelete={handleDelete}
             />
           ))}
-          <AddItemButton onClick={handleAdd} type='button'>
-            <img src={addIcon} alt='' />
+          <AddItemButton withIcon onClick={handleAdd} type='button'>
             FAQ 추가
           </AddItemButton>
         </>

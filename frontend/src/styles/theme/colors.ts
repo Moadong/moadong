@@ -1,6 +1,7 @@
 export const colors = {
   // Primary Color : 서비스 메인 브랜드 컬러
   primary: {
+    950: '#F45113',
     900: '#FF5414',
     800: '#FF7543',
     700: '#FF9F7C',

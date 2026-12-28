@@ -81,7 +81,7 @@ const ClubInfoEditTab = () => {
         <ContentSection.Header
           title='기본 정보 수정'
           action={
-            <Button width={'150px'} animated onClick={handleUpdateClub}>
+            <Button width='135px' animated onClick={handleUpdateClub}>
               저장하기
             </Button>
           }

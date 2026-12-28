@@ -28,7 +28,7 @@ export const Card = styled.div`
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 14px 18px;
+  padding: 14px min(18px, 10%);
   gap: 5px;
   width: 100%;
   min-height: 52px;
@@ -39,7 +39,7 @@ export const Card = styled.div`
 
 export const AwardRow = styled.div`
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 5px;
@@ -69,7 +69,7 @@ export const RightArea = styled.div`
   justify-content: flex-end;
   align-items: center;
   gap: 4px;
-  flex: 1;
+  flex: 1 0 auto;
 `;
 
 export const EmptyText = styled.span`
