@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 
 const MARGIN = 12;
+const SCROLL_ROW = '[data-intro-scroll]';
+const AWARD_BUTTON_OVERLAP = '--award-button-overlap';
 const INTRO_FIELDS = [
   'textarea[name="introDescription"]',
   'textarea[name="activityDescription"]',
@@ -91,7 +93,7 @@ export default function useIntroFieldScroll(enabled: boolean) {
       const control =
         field instanceof HTMLTextAreaElement && fields.has(field)
           ? field.parentElement
-          : field.closest('[data-intro-scroll]');
+          : field.closest<HTMLElement>(SCROLL_ROW);
       if (!control) return;
 
       const start = Math.max(
@@ -104,15 +106,22 @@ export default function useIntroFieldScroll(enabled: boolean) {
       );
       if (end <= start) return;
       const box = control.getBoundingClientRect();
-      // 저장 영역 아래에서 올라오는 행도 학기 추가 버튼 뒤에 멈추지 않게 한다.
       const floating = floatingRef.current?.getBoundingClientRect();
-      if (
-        floating &&
-        box.right > floating.left &&
-        box.left < floating.right &&
-        floating.top - start >= field.getBoundingClientRect().height
-      ) {
-        end = Math.min(end, floating.top);
+      if (floating) {
+        const overlapsFloating =
+          box.left < floating.right && floating.left < box.right;
+        const fitsAboveFloating =
+          floating.top - start >= field.getBoundingClientRect().height;
+        // 한 줄도 위에 놓을 수 없으면 입력과 지우기 버튼이 플로팅 버튼 왼쪽에 오도록 한다.
+        if (overlapsFloating && !fitsAboveFloating) {
+          control.style.setProperty(
+            AWARD_BUTTON_OVERLAP,
+            Math.ceil(box.right - floating.left) + 'px',
+          );
+        } else {
+          control.style.removeProperty(AWARD_BUTTON_OVERLAP);
+          if (overlapsFloating) end = Math.min(end, floating.top);
+        }
       }
       const target = getScrollTarget(field, box, end - start);
       if (!target) return;
@@ -135,17 +144,24 @@ export default function useIntroFieldScroll(enabled: boolean) {
         ? new ResizeObserver(schedule)
         : null;
     fields.forEach((field) => observer?.observe(field));
-    let activeRow: Element | null = null;
+    let activeRow: HTMLElement | null = null;
+    const clearActiveRow = () => {
+      if (!activeRow) return;
+      observer?.unobserve(activeRow);
+      activeRow.style.removeProperty(AWARD_BUTTON_OVERLAP);
+      activeRow = null;
+    };
     const onFocus = (event: FocusEvent) => {
-      if (activeRow) observer?.unobserve(activeRow);
+      clearActiveRow();
       activeRow =
         event.target instanceof Element
-          ? event.target.closest('[data-intro-scroll]')
+          ? event.target.closest<HTMLElement>(SCROLL_ROW)
           : null;
       if (activeRow) observer?.observe(activeRow);
       schedule();
     };
     container.addEventListener('focusin', onFocus);
+    container.addEventListener('focusout', clearActiveRow);
     container.addEventListener('input', schedule);
     // 문서에만 알리는 웹뷰와 textarea에 알리는 브라우저를 한 번의 캡처 구독으로 처리한다.
     document.addEventListener('selectionchange', schedule, true);
@@ -153,8 +169,10 @@ export default function useIntroFieldScroll(enabled: boolean) {
     viewport?.addEventListener('resize', schedule);
     return () => {
       cancelAnimationFrame(frame);
+      clearActiveRow();
       observer?.disconnect();
       container.removeEventListener('focusin', onFocus);
+      container.removeEventListener('focusout', clearActiveRow);
       container.removeEventListener('input', schedule);
       document.removeEventListener('selectionchange', schedule, true);
       window.removeEventListener('resize', schedule);

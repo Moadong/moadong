@@ -215,6 +215,46 @@ describe('소개 입력란의 상하단 가림', () => {
     }
   });
 
+  it('학기 추가 버튼 위로 입력란 한 줄이 들어가지 않을 때만 오른쪽 공간을 확보한다', async () => {
+    setup(320);
+    fireEvent.click(screen.getByText('없음'));
+    fireEvent.click(screen.getByText('학기 추가'));
+    fireEvent.click(screen.getByText('추가하기'));
+    const add = screen.getByRole('button', { name: '학기 추가' });
+    const save = screen.getByRole('button', { name: '저장하기' });
+    const field = screen.getByPlaceholderText('수상내역을 입력하세요');
+    const row = field.parentElement!;
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    bounds(document.querySelector('header')!, 0, 48);
+    bounds(row, 75, 127);
+    bounds(field, 90, 112.4);
+    const resize = async (height: number, left = 252) => {
+      bounds(save.parentElement!, height - 80, height);
+      jest.spyOn(add, 'getBoundingClientRect').mockReturnValue({
+        left,
+        right: left + 48,
+        top: height - 149,
+        bottom: height - 101,
+      } as DOMRect);
+      fireEvent(window, new Event('resize'));
+      await nextFrame();
+    };
+    const inset = () => row.style.getPropertyValue('--award-button-overlap');
+    act(() => field.focus());
+    await resize(219);
+    expect(inset()).toBe('48px');
+    expect(scroll).not.toHaveBeenCalled();
+    await resize(220);
+    expect(inset()).toBe('');
+    expect(scroll).toHaveBeenCalledWith(0, 42);
+    await resize(219, 310);
+    expect(inset()).toBe('');
+    await resize(219);
+    expect(inset()).toBe('48px');
+    act(() => field.blur());
+    expect(inset()).toBe('');
+  });
+
   it('새 수상 내역 행이 학기 추가 버튼과 겹치면 그 위까지 이동한다', async () => {
     setup(320);
     fireEvent.click(screen.getByText('없음'));
