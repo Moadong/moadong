@@ -42,7 +42,7 @@ const AwardSemesterCard = ({
       </Styled.Header>
 
       {award.achievements.map((achievement, index) => (
-        <Styled.AchievementRow key={index}>
+        <Styled.AchievementRow data-intro-scroll='' key={index}>
           <Styled.AchievementInput
             value={achievement}
             placeholder='수상내역을 입력하세요'

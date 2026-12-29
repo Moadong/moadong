@@ -1,6 +1,7 @@
 import * as Styled from './MobileFloatingButton.styles';
 
 interface MobileFloatingButtonProps {
+  ref?: React.Ref<HTMLButtonElement>;
   onClick: () => void;
   icon: string;
   ariaLabel?: string;
@@ -8,6 +9,7 @@ interface MobileFloatingButtonProps {
 }
 
 const MobileFloatingButton = ({
+  ref,
   onClick,
   icon,
   ariaLabel,
@@ -15,6 +17,7 @@ const MobileFloatingButton = ({
 }: MobileFloatingButtonProps) => {
   return (
     <Styled.Button
+      ref={ref}
       type='button'
       onClick={onClick}
       aria-label={ariaLabel}
