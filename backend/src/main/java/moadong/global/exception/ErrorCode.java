@@ -26,6 +26,10 @@ public enum ErrorCode {
     CLICK_GAME_ENDED(HttpStatus.GONE, "600-16", "클릭 이벤트가 종료되었습니다."),
     AI_DRAFT_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "600-17", "이번 달 AI 초안 생성 횟수(3회)를 모두 사용했습니다."),
     AI_DRAFT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "600-18", "지금은 AI 초안을 생성할 수 없습니다. 잠시 후 다시 시도해주세요."),
+    TOO_LONG_INTRO_DESCRIPTION(HttpStatus.BAD_REQUEST, "600-19", "동아리 소개의 글자 수가 허용 범위를 초과했습니다."),
+    TOO_LONG_ACTIVITY_DESCRIPTION(HttpStatus.BAD_REQUEST, "600-20", "활동의 글자 수가 허용 범위를 초과했습니다."),
+    TOO_LONG_IDEAL_CANDIDATE_CONTENT(HttpStatus.BAD_REQUEST, "600-21", "인재상의 글자 수가 허용 범위를 초과했습니다."),
+    TOO_LONG_BENEFITS(HttpStatus.BAD_REQUEST, "600-22", "혜택의 글자 수가 허용 범위를 초과했습니다."),
 
     // 601xx: 파일/미디어 관련 오류
     IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "601-1", "이미지 업로드에 실패하였습니다."),

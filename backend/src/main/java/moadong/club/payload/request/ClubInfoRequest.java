@@ -1,6 +1,7 @@
 package moadong.club.payload.request;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import moadong.club.payload.dto.ClubDescriptionDto;
 import moadong.club.enums.ClubCategory;
 import moadong.club.enums.ClubDivision;
@@ -17,6 +18,7 @@ public record ClubInfoRequest(
     List<String> tags,
     String introduction,
     String presidentName,
+    @NotNull
     ClubDescriptionDto description,
     @PhoneNumber
     String presidentPhoneNumber,
