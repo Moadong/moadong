@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
 import ClearIcon from '@/assets/images/icons/dark_clear_button_icon.svg?react';
 import useAutoGrow from '@/hooks/useAutoGrow';
-import type { CustomTextAreaProps } from './CustomTextArea';
+import type { SemanticTextAreaProps } from './CustomTextArea';
 import * as Styled from './CustomTextArea.styles';
 
 const SemanticTextArea = ({
   name,
+  autoGrowMode,
   placeholder = '입력하세요',
   width = '100%',
   maxLength,
@@ -19,10 +20,10 @@ const SemanticTextArea = ({
   onClear,
   isError,
   helperText,
-}: CustomTextAreaProps) => {
+}: SemanticTextAreaProps) => {
   const id = useId();
   const [focusWithin, setFocusWithin] = useState(false);
-  const textAreaRef = useAutoGrow(value);
+  const textAreaRef = useAutoGrow(value, autoGrowMode);
   const showCount = showMaxChar && maxLength !== undefined;
 
   const canClear =
