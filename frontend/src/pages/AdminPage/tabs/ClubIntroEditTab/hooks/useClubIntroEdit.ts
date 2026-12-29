@@ -9,7 +9,7 @@ import { Award, ClubDetail, FAQ, IdealCandidate } from '@/types/club';
 const useClubIntroEdit = () => {
   const trackEvent = useMixpanelTrack();
   const clubDetail = useOutletContext<ClubDetail | null>();
-  const { mutate: updateClub } = useUpdateClubDetail();
+  const { mutate: updateClub } = useUpdateClubDetail(clubDetail?.id);
   const queryClient = useQueryClient();
 
   const [introDescription, setIntroDescription] = useState('');
