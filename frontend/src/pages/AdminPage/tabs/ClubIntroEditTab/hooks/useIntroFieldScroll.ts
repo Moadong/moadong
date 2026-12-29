@@ -1,5 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { AWARD_BUTTON_OVERLAP } from '../constants';
+import {
+  createViewportOrigin,
+  getScrollTarget,
+} from '../utils/introFieldGeometry';
+import { createIntroScrollSchedule } from '../utils/introFieldScrollSchedule';
 
 const MARGIN = 12;
 const SCROLL_ROW = '[data-intro-scroll]';
@@ -9,57 +14,6 @@ const INTRO_FIELDS = [
   'textarea[name="idealCandidate.content"]',
   'textarea[name="benefits"]',
 ].join(',');
-
-// textarea 내부 글자는 DOM 좌표가 없어 같은 폭과 서체로 줄바꿈을 재현한다.
-function getEditingLine(field: HTMLTextAreaElement) {
-  const style = getComputedStyle(field);
-  const lineHeight = parseFloat(style.lineHeight);
-  const index =
-    field.selectionDirection === 'backward'
-      ? field.selectionStart
-      : field.selectionEnd;
-  const mirror = document.createElement('div');
-  Object.assign(mirror.style, {
-    position: 'fixed',
-    visibility: 'hidden',
-    top: '0',
-    left: '0',
-    boxSizing: style.boxSizing,
-    width: style.width,
-    padding: style.padding,
-    font: style.font,
-    lineHeight: style.lineHeight,
-    letterSpacing: style.letterSpacing,
-    whiteSpace: style.whiteSpace,
-    wordBreak: style.wordBreak,
-    overflowWrap: style.overflowWrap,
-    tabSize: style.tabSize,
-  });
-  const tail = document.createElement('span');
-  // 뒤의 단어까지 포함해야 커서가 단어 중간에 있을 때도 같은 줄에 놓인다.
-  tail.textContent = field.value.slice(index) || '\u200b';
-  mirror.append(field.value.slice(0, index), tail);
-  document.body.append(mirror);
-  const rect = tail.getClientRects()[0];
-  mirror.remove();
-  if (!rect) return null;
-  const top =
-    field.getBoundingClientRect().top -
-    field.scrollTop +
-    rect.top +
-    (rect.height - lineHeight) / 2;
-  return { top, bottom: top + lineHeight };
-}
-
-function getScrollTarget(
-  field: HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement,
-  box: DOMRect,
-  availableHeight: number,
-) {
-  if (box.height <= availableHeight) return box;
-  if (field instanceof HTMLTextAreaElement) return getEditingLine(field);
-  return field.getBoundingClientRect();
-}
 
 export default function useIntroFieldScroll(enabled: boolean) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -76,9 +30,9 @@ export default function useIntroFieldScroll(enabled: boolean) {
     // 제목이 줄바꿈되면 높이가 달라져 MobileContainer 직속 WebviewTopBar의 실제 경계를 사용한다.
     const header = container.querySelector(':scope > header');
     const viewport = window.visualViewport;
-    let frame = 0;
+    const origin = createViewportOrigin();
 
-    const reveal = () => {
+    const measure = () => {
       const field = document.activeElement;
       if (
         !(
@@ -97,16 +51,41 @@ export default function useIntroFieldScroll(enabled: boolean) {
           : field.closest<HTMLElement>(SCROLL_ROW);
       if (!control) return;
 
+      const fixedTop = origin.getBoundingClientRect().top;
+      const visibleTop = (viewport?.offsetTop ?? 0) + fixedTop;
       const start = Math.max(
         header?.getBoundingClientRect().bottom ?? 0,
-        viewport?.offsetTop ?? 0,
+        visibleTop,
       );
-      let end = Math.min(
+      const end = Math.min(
         actions.getBoundingClientRect().top,
-        viewport ? viewport.offsetTop + viewport.height : window.innerHeight,
+        visibleTop + (viewport?.height ?? window.innerHeight),
       );
-      if (end <= start) return;
       const box = control.getBoundingClientRect();
+      return {
+        geometry: [
+          window.scrollY,
+          viewport?.offsetTop ?? 0,
+          viewport?.height ?? window.innerHeight,
+          fixedTop,
+          box.top,
+          box.height,
+          start,
+          end,
+        ],
+        reveal: () => reveal(field, control, box, start, end),
+      };
+    };
+
+    const reveal = (
+      field: HTMLTextAreaElement | HTMLInputElement | HTMLButtonElement,
+      control: HTMLElement,
+      box: DOMRect,
+      start: number,
+      end: number,
+    ) => {
+      // 키보드 전환 중에는 표시 영역이 잠시 사라질 수 있어 안정화 후 판단한다.
+      if (end <= start) return;
       const floating = floatingRef.current?.getBoundingClientRect();
       if (floating) {
         const overlapsFloating =
@@ -140,14 +119,15 @@ export default function useIntroFieldScroll(enabled: boolean) {
       else if (below > 0) window.scrollBy(0, below + margin);
     };
 
-    const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(reveal);
-    };
+    const { schedule, onDrag, endDrag, reset } = createIntroScrollSchedule(
+      container,
+      viewport,
+      measure,
+    );
     // 지우기 버튼이 나타나거나 사라지면 이전 칸까지 높이가 다시 바뀐다.
     const observer =
       typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(schedule)
+        ? new ResizeObserver(() => schedule())
         : null;
     fields.forEach((field) => observer?.observe(field));
     let activeRow: HTMLElement | null = null;
@@ -158,14 +138,19 @@ export default function useIntroFieldScroll(enabled: boolean) {
       activeRow = null;
     };
     const onFocus = (event: FocusEvent) => {
+      reset();
       clearActiveRow();
       activeRow =
         event.target instanceof Element
           ? event.target.closest<HTMLElement>(SCROLL_ROW)
           : null;
       if (activeRow) observer?.observe(activeRow);
-      schedule();
+      schedule(event);
     };
+    const touchOptions = { capture: true, passive: true };
+    document.addEventListener('touchmove', onDrag, touchOptions);
+    document.addEventListener('touchend', endDrag, touchOptions);
+    document.addEventListener('touchcancel', endDrag, touchOptions);
     container.addEventListener('focusin', onFocus);
     container.addEventListener('focusout', clearActiveRow);
     container.addEventListener('input', schedule);
@@ -174,7 +159,11 @@ export default function useIntroFieldScroll(enabled: boolean) {
     window.addEventListener('resize', schedule);
     viewport?.addEventListener('resize', schedule);
     return () => {
-      cancelAnimationFrame(frame);
+      reset();
+      origin.remove();
+      document.removeEventListener('touchmove', onDrag, true);
+      document.removeEventListener('touchend', endDrag, true);
+      document.removeEventListener('touchcancel', endDrag, true);
       clearActiveRow();
       observer?.disconnect();
       container.removeEventListener('focusin', onFocus);

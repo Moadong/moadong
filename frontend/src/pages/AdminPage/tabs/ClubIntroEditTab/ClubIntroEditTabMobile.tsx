@@ -110,6 +110,7 @@ const ClubIntroEditTabMobile = ({
           <Styled.FieldList>
             <CustomTextArea
               variant='semantic'
+              autoGrowMode='mirror'
               label='동아리를 소개할게요'
               name='introDescription'
               value={introDescription}
@@ -123,6 +124,7 @@ const ClubIntroEditTabMobile = ({
 
             <CustomTextArea
               variant='semantic'
+              autoGrowMode='mirror'
               label='이런 활동을 해요'
               name='activityDescription'
               value={activityDescription}
@@ -138,6 +140,7 @@ const ClubIntroEditTabMobile = ({
 
             <CustomTextArea
               variant='semantic'
+              autoGrowMode='mirror'
               label='이런 사람이 오면 좋아요'
               name='idealCandidate.content'
               value={idealCandidate.content}
@@ -151,6 +154,7 @@ const ClubIntroEditTabMobile = ({
 
             <CustomTextArea
               variant='semantic'
+              autoGrowMode='mirror'
               label='부원이 되면 이런 혜택이 있어요'
               name='benefits'
               value={benefits}

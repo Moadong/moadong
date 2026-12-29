@@ -4,6 +4,14 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CustomTextArea from './CustomTextArea';
 
+void (<CustomTextArea variant='semantic' autoGrowMode='mirror' />);
+// @ts-expect-error 기본 입력란은 높이 측정 방식을 선택할 수 없다.
+void (<CustomTextArea autoGrowMode='mirror' />);
+// @ts-expect-error outlined는 직접 측정만 지원한다.
+void (<CustomTextArea variant='outlined' autoGrowMode='mirror' />);
+// @ts-expect-error filled는 직접 측정만 지원한다.
+void (<CustomTextArea variant='filled' autoGrowMode='mirror' />);
+
 jest.mock(
   '@/assets/images/icons/input_clear_button_icon.svg',
   () => 'clear.svg',

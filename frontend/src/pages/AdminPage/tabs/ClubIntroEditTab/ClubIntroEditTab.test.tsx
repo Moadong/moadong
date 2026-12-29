@@ -169,6 +169,9 @@ describe('소개 입력란의 상하단 가림', () => {
       height: end - start,
     } as DOMRect);
 
+  async function settleViewport() {
+    for (let i = 0; i < 5; i++) await nextFrame();
+  }
   const nextFrame = () =>
     new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -285,6 +288,196 @@ describe('소개 입력란의 상하단 가림', () => {
     expect(scroll).toHaveBeenCalledWith(0, 142);
   });
 
+  describe('iPhone 수동 탐색', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    afterEach(() => {
+      if (original) Object.defineProperty(window, 'visualViewport', original);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    });
+    function simulateIOS(offset: () => number) {
+      const originalRect = HTMLDivElement.prototype.getBoundingClientRect;
+      jest
+        .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLDivElement) {
+          if (
+            this.style.position === 'fixed' &&
+            this.style.visibility === 'hidden'
+          )
+            return { top: -offset() } as DOMRect;
+          return originalRect.call(this);
+        });
+    }
+    it('웹뷰가 포커스 위치를 보정한 뒤 반대로 스크롤하지 않는다', async () => {
+      const { viewport, scroll } = await prepare();
+      simulateIOS(() => viewport.offsetTop);
+      const third = screen.getByLabelText('이런 사람이 오면 좋아요');
+      third.style.lineHeight = '24px';
+      viewport.offsetTop = 354;
+      bounds(third.parentElement!, 214, 290);
+      bounds(third, 215, 289);
+      jest
+        .spyOn(HTMLSpanElement.prototype, 'getClientRects')
+        .mockReturnValue([
+          { top: -339.2, height: 20 },
+        ] as unknown as DOMRectList);
+      act(() => third.focus());
+      await settleViewport();
+      expect(scroll.mock.calls).toEqual([]);
+    });
+    it('고정 요소 원점이 이동해도 긴 글의 현재 줄만 기준으로 삼는다', async () => {
+      const { field, box, viewport, scroll } = await prepare();
+      simulateIOS(() => viewport.offsetTop);
+      field.style.lineHeight = '24px';
+      viewport.offsetTop = 354;
+      bounds(box, -201, 999);
+      bounds(field, -200, 998);
+      const rects = jest.spyOn(HTMLSpanElement.prototype, 'getClientRects');
+      rects.mockReturnValue([
+        { top: 48, height: 20 },
+      ] as unknown as DOMRectList);
+      fireEvent(document, new Event('selectionchange'));
+      await settleViewport();
+      expect(scroll).not.toHaveBeenCalled();
+      rects.mockReturnValue([
+        { top: 264, height: 20 },
+      ] as unknown as DOMRectList);
+      fireEvent(document, new Event('selectionchange'));
+      await settleViewport();
+      expect(scroll.mock.calls).toEqual([[0, 26]]);
+    });
+    it('포커스 직후 가려졌다가 웹뷰가 스스로 이동하면 보정하지 않는다', async () => {
+      const { viewport, scroll } = await prepare();
+      simulateIOS(() => viewport.offsetTop);
+      const third = screen.getByLabelText('이런 사람이 오면 좋아요');
+      bounds(third.parentElement!, 490, 566);
+      act(() => third.focus());
+      await nextFrame();
+      viewport.offsetTop = 217;
+      bounds(third.parentElement!, 214, 290);
+      await settleViewport();
+      expect(scroll).not.toHaveBeenCalled();
+    });
+    it('안정화 도중 수동 이동하면 대기 중인 보정을 취소한다', async () => {
+      const { scroll } = await prepare();
+      const third = screen.getByLabelText('이런 사람이 오면 좋아요');
+      bounds(third.parentElement!, 490, 566);
+      act(() => third.focus());
+      await nextFrame();
+      fireEvent.touchMove(document.body);
+      fireEvent.touchEnd(document.body);
+      await settleViewport();
+      expect(scroll).not.toHaveBeenCalled();
+    });
+    it('계속 움직여도 10프레임 안에 재측정하고 대기를 종료한다', async () => {
+      const { scroll, viewport } = await prepare();
+      const third = screen.getByLabelText('이런 사람이 오면 좋아요');
+      bounds(third.parentElement!, 490, 566);
+      act(() => third.focus());
+      for (let i = 0; i < 10; i++) {
+        viewport.offsetTop += 2;
+        await nextFrame();
+      }
+      expect(scroll.mock.calls).toEqual([[0, 152]]);
+    });
+    async function prepare() {
+      const viewport = Object.assign(new EventTarget(), {
+        height: 506,
+        width: 390,
+        offsetTop: 104,
+      });
+      Object.defineProperty(window, 'visualViewport', {
+        configurable: true,
+        value: viewport,
+      });
+      const save = setup(390);
+      const field = screen.getByLabelText(
+        '이런 활동을 해요',
+      ) as HTMLTextAreaElement;
+      const scroll = jest
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+      bounds(document.querySelector('header')!, 0, 48);
+      bounds(save.parentElement!, 426, 506);
+      const box = field.parentElement!;
+      bounds(box, 215, 291);
+      act(() => field.focus());
+      await settleViewport();
+      scroll.mockClear();
+      return { viewport, scroll, field, box, bar: save.parentElement! };
+    }
+    it('첫 프레임에 표시 영역이 없어도 복구된 영역을 기준으로 한 번 보정한다', async () => {
+      const { scroll, field, box, bar } = await prepare();
+      bounds(box, 450, 526);
+      bounds(bar, 104, 184);
+      fireEvent.input(field);
+      await nextFrame();
+      bounds(bar, 426, 506);
+      await settleViewport();
+      expect(scroll.mock.calls).toEqual([[0, 112]]);
+    });
+    it('뷰포트와 고정 기준점의 이동이 상쇄돼도 각각 안정될 때까지 기다린다', async () => {
+      const { viewport, scroll, field, box } = await prepare();
+      let offset = viewport.offsetTop;
+      simulateIOS(() => offset);
+      bounds(box, 450, 526);
+      fireEvent.input(field);
+      await nextFrame();
+      viewport.offsetTop += 0.3;
+      offset += 0.6;
+      await nextFrame();
+      await nextFrame();
+      bounds(box, 215, 291);
+      await settleViewport();
+      expect(scroll).not.toHaveBeenCalled();
+    });
+    it('동일 크기 resize가 반복돼도 편집 줄을 되돌리지 않는다', async () => {
+      const { viewport, scroll, field, box } = await prepare();
+      viewport.offsetTop = 354;
+      field.style.lineHeight = '24px';
+      bounds(box, -640, 260);
+      bounds(field, -640, 260);
+      const line = jest.spyOn(HTMLSpanElement.prototype, 'getClientRects');
+      for (const top of [-636, -653, -564, -536, -535]) {
+        line.mockReturnValue([
+          { top: top + 642, height: 20 },
+        ] as unknown as DOMRectList);
+        viewport.dispatchEvent(new Event('resize'));
+        await settleViewport();
+      }
+      expect(scroll.mock.calls).toEqual([]);
+    });
+    it.each(['input', 'selection', 'focus'])(
+      '드래그와 관성 이동 중에는 대기하고 %s에서 보정을 재개한다',
+      async (resume) => {
+        const { viewport, scroll, field, box } = await prepare();
+        bounds(box, 0, 76);
+        fireEvent(window, new Event('resize'));
+        fireEvent.touchStart(document.body);
+        fireEvent.touchMove(document.body);
+        viewport.height = 500;
+        viewport.dispatchEvent(new Event('resize'));
+        await settleViewport();
+        fireEvent.touchEnd(document.body);
+        fireEvent(document, new Event('selectionchange'));
+        fireEvent(window, new Event('resize'));
+        await settleViewport();
+        expect(scroll).not.toHaveBeenCalled();
+        if (resume === 'input') fireEvent.input(field);
+        if (resume === 'selection') {
+          field.setSelectionRange(0, 1);
+          fireEvent(document, new Event('selectionchange'));
+        }
+        if (resume === 'focus') {
+          const next = screen.getByLabelText('동아리를 소개할게요');
+          bounds(next.parentElement!, 0, 76);
+          act(() => next.focus());
+        }
+        await settleViewport();
+        expect(scroll).toHaveBeenCalledWith(0, -116);
+      },
+    );
+  });
+
   it('키보드가 표시 영역을 줄이면 보정하고 가용 공간이 없으면 멈춘다', async () => {
     const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
     const viewport = Object.assign(new EventTarget(), {
@@ -305,15 +498,15 @@ describe('소개 입력란의 상하단 가림', () => {
       bounds(save.parentElement!, 488, 568);
       bounds(field.parentElement!, 300, 376);
       act(() => field.focus());
-      await nextFrame();
+      await settleViewport();
       expect(scroll).not.toHaveBeenCalled();
       viewport.height = 300;
       viewport.dispatchEvent(new Event('resize'));
-      await nextFrame();
+      await settleViewport();
       expect(scroll).toHaveBeenCalledWith(0, 68);
       viewport.height = 28;
       viewport.dispatchEvent(new Event('resize'));
-      await nextFrame();
+      await settleViewport();
       expect(scroll).toHaveBeenCalledTimes(1);
     } finally {
       if (original) Object.defineProperty(window, 'visualViewport', original);
@@ -763,3 +956,21 @@ it('PC 연도 탐색은 활성 옵션을 화면에 표시하고 Escape는 취소
   await user.keyboard('{Enter}{End}{Enter}');
   expect(trigger).toHaveTextContent(last.textContent!);
 });
+
+it.each([390, 700, 701])(
+  '너비 %i에서 모바일 소개 본문 네 칸에만 별도 측정을 적용한다',
+  (width) => {
+    const measured = new Set<string>();
+    jest
+      .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLTextAreaElement) {
+        if (this.getAttribute('aria-hidden') === 'true')
+          measured.add(this.value);
+        return 74;
+      });
+    setup(width);
+    expect([...measured].filter(Boolean).sort()).toEqual(
+      width <= 700 ? ['소개', '활동', '지원자', '대여'].sort() : [],
+    );
+  },
+);

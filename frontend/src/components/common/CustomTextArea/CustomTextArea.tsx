@@ -1,9 +1,9 @@
 import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
-import useAutoGrow from '@/hooks/useAutoGrow';
+import useAutoGrow, { type AutoGrowMode } from '@/hooks/useAutoGrow';
 import * as Styled from './CustomTextArea.styles';
 import SemanticTextArea from './SemanticTextArea';
 
-export interface CustomTextAreaProps {
+interface BaseTextAreaProps {
   name?: string;
   placeholder?: string;
   width?: string;
@@ -11,7 +11,6 @@ export interface CustomTextAreaProps {
   label?: string;
   showMaxChar?: boolean;
   showClearButton?: boolean;
-  variant?: 'outlined' | 'filled' | 'semantic';
   readOnly?: boolean;
   disabled?: boolean;
   value?: string;
@@ -20,6 +19,18 @@ export interface CustomTextAreaProps {
   isError?: boolean;
   helperText?: string;
 }
+
+interface LegacyTextAreaProps extends BaseTextAreaProps {
+  variant?: 'outlined' | 'filled';
+  autoGrowMode?: never;
+}
+
+export interface SemanticTextAreaProps extends BaseTextAreaProps {
+  variant: 'semantic';
+  autoGrowMode?: AutoGrowMode;
+}
+
+export type CustomTextAreaProps = LegacyTextAreaProps | SemanticTextAreaProps;
 
 const LegacyTextArea = ({
   name,
@@ -37,9 +48,7 @@ const LegacyTextArea = ({
   onClear,
   isError,
   helperText,
-}: Omit<CustomTextAreaProps, 'variant'> & {
-  variant?: 'outlined' | 'filled';
-}) => {
+}: LegacyTextAreaProps) => {
   const textAreaRef = useAutoGrow(disabled ? '' : value);
   const showCount = showMaxChar && maxLength !== undefined;
 
@@ -91,11 +100,11 @@ const LegacyTextArea = ({
   );
 };
 
-const CustomTextArea = ({ variant, ...props }: CustomTextAreaProps) =>
-  variant === 'semantic' ? (
+const CustomTextArea = (props: CustomTextAreaProps) =>
+  props.variant === 'semantic' ? (
     <SemanticTextArea {...props} />
   ) : (
-    <LegacyTextArea {...props} variant={variant} />
+    <LegacyTextArea {...props} />
   );
 
 export default CustomTextArea;
