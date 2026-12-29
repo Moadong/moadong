@@ -133,8 +133,8 @@ const AccountEditTab = () => {
               isError={isPasswordInvalid}
               helperText={
                 isPasswordInvalid
-                  ? '영문, 숫자, 특수문자(!@#$%^)를 포함해 8~20자로 입력해 주세요.'
-                  : '영문, 숫자, 특수문자(!@#$%^) 포함 8~20자'
+                  ? '8~20자, 영문·숫자와 기호(!@#$%^) 필수'
+                  : '8~20자, 영문·숫자·기호(!@#$%^) 포함'
               }
             />
             <InputField

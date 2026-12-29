@@ -44,7 +44,8 @@ function setup(width: number) {
 describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
   it('입력 조건과 오류를 각각 연결하고 비밀번호를 개별로 표시한다', () => {
     const { password, confirm, submit, fill } = setup(width);
-    expect(password).toHaveAccessibleDescription(/영문.*8~20자/);
+    const guidance = '8~20자, 영문·숫자·기호(!@#$%^) 포함';
+    expect(password).toHaveAccessibleDescription(guidance);
     expect(confirm).toHaveAccessibleDescription(
       '위와 같은 비밀번호를 입력해 주세요.',
     );
@@ -54,7 +55,7 @@ describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
     expect(password).toBeInvalid();
     expect(confirm).toBeInvalid();
     expect(password).toHaveAccessibleDescription(
-      /포함해 8~20자로 입력해 주세요/,
+      '8~20자, 영문·숫자와 기호(!@#$%^) 필수',
     );
     expect(confirm).toHaveAccessibleDescription(
       '비밀번호가 일치하지 않습니다.',
@@ -67,6 +68,7 @@ describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
     ).toBeEnabled();
     fill(valid, valid);
     expect(password).toBeValid();
+    expect(password).toHaveAccessibleDescription(guidance);
     expect(confirm).toBeValid();
     expect(submit).toBeEnabled();
   });
@@ -204,9 +206,7 @@ describe('고정 버튼에 가려진 입력란과 안내', () => {
 
   it('본인 안내가 연결되지 않으면 다른 칸의 안내를 따라 이동하지 않는다', async () => {
     const { confirm, scroll } = setupScroll();
-    const otherHelper = screen.getByText(
-      '영문, 숫자, 특수문자(!@#$%^) 포함 8~20자',
-    );
+    const otherHelper = screen.getByText('8~20자, 영문·숫자·기호(!@#$%^) 포함');
     confirm.setAttribute('aria-describedby', otherHelper.id);
     jest
       .spyOn(otherHelper, 'getBoundingClientRect')
