@@ -5,6 +5,7 @@ import { requestFeedbackPrompt } from '@/feedbackPrompt/feedbackPromptController
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import { useUpdateClubDetail } from '@/hooks/Queries/useClub';
+import { EMPTY_CLUB_DESCRIPTION } from '@/pages/AdminPage/constants/emptyClubDescription';
 import { TAG_COLORS } from '@/styles/clubTags';
 import { ClubDetail, SNSPlatform } from '@/types/club';
 import { createUuid } from '@/utils/createUuid';
@@ -55,7 +56,8 @@ const useClubInfoEdit = () => {
   useTrackPageView(PAGE_VIEW.CLUB_INFO_EDIT_PAGE);
 
   const clubDetail = useOutletContext<ClubDetail | null>();
-  const { mutate: updateClub } = useUpdateClubDetail();
+  const { mutate: updateClub } = useUpdateClubDetail(clubDetail?.id);
+  const description = clubDetail?.description ?? EMPTY_CLUB_DESCRIPTION;
 
   const [initialValues, setInitialValues] = useState<InitialValues | null>(
     null,
@@ -162,7 +164,7 @@ const useClubInfoEdit = () => {
       presidentName: clubPresidentName,
       presidentPhoneNumber: telephoneNumber,
       socialLinks: socialLinks,
-      description: clubDetail.description,
+      description,
     };
 
     updateClub(updatedData, {
@@ -209,7 +211,7 @@ const useClubInfoEdit = () => {
         presidentName: clubPresidentName,
         presidentPhoneNumber: telephoneNumber,
         socialLinks: mergedLinks,
-        description: clubDetail.description,
+        description,
       },
       {
         onSuccess: () => {
@@ -238,7 +240,7 @@ const useClubInfoEdit = () => {
         presidentName: clubPresidentName,
         presidentPhoneNumber: telephoneNumber,
         socialLinks: socialLinks,
-        description: clubDetail.description,
+        description,
       },
       {
         onSuccess: () => {

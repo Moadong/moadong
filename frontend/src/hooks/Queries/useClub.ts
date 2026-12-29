@@ -132,13 +132,20 @@ export const useUpdateClubDescription = () => {
   });
 };
 
-export const useUpdateClubDetail = () => {
+export const useUpdateClubDetail = (clubId: string | undefined) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (updatedData: Partial<ClubDetail>) =>
       updateClubDetail(updatedData),
-    onSuccess: () => {
+    onSuccess: (_, submitted) => {
+      // 재조회 전에 다른 탭에서 저장해도 방금 저장한 소개나 기본 정보를 덮어쓰지 않는다.
+      if (clubId) {
+        queryClient.setQueryData<ClubDetail>(
+          queryKeys.club.detail(clubId),
+          (club) => club && { ...club, ...submitted },
+        );
+      }
       queryClient.invalidateQueries({
         queryKey: queryKeys.club.allDetails,
       });

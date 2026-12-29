@@ -1,12 +1,6 @@
 import Button from '@/components/common/Button/Button';
 import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import {
-  ACTIVITY_DESCRIPTION_MAX,
-  BENEFITS_MAX,
-  IDEAL_CANDIDATE_MAX,
-  INTRO_DESCRIPTION_MAX,
-} from '@/constants/adminFieldLimits';
-import {
   ACTIVITY_DESCRIPTION_PLACEHOLDER,
   BENEFITS_PLACEHOLDER,
   IDEAL_CANDIDATE_PLACEHOLDER,
@@ -27,7 +21,14 @@ const ClubIntroEditTab = () => {
   const { isMobile, isTablet } = useDevice();
   useTrackPageView(PAGE_VIEW.CLUB_INTRO_EDIT_PAGE);
 
+  const editor = useClubIntroEdit();
+  if (isMobile || isTablet) {
+    return <ClubIntroEditTabMobile {...editor} />;
+  }
+
   const {
+    fieldLimits,
+    isPending,
     introDescription,
     setIntroDescription,
     activityDescription,
@@ -40,32 +41,8 @@ const ClubIntroEditTab = () => {
     setBenefits,
     faqs,
     setFaqs,
-    isDirty,
     handleUpdateClub,
-    handleUpdateClubWithAwards,
-  } = useClubIntroEdit();
-
-  if (isMobile || isTablet) {
-    return (
-      <ClubIntroEditTabMobile
-        introDescription={introDescription}
-        setIntroDescription={setIntroDescription}
-        activityDescription={activityDescription}
-        setActivityDescription={setActivityDescription}
-        awards={awards}
-        setAwards={setAwards}
-        idealCandidate={idealCandidate}
-        setIdealCandidate={setIdealCandidate}
-        benefits={benefits}
-        setBenefits={setBenefits}
-        faqs={faqs}
-        setFaqs={setFaqs}
-        isDirty={isDirty}
-        handleUpdateClub={handleUpdateClub}
-        handleUpdateClubWithAwards={handleUpdateClubWithAwards}
-      />
-    );
-  }
+  } = editor;
 
   return (
     <Styled.Container>
@@ -73,7 +50,12 @@ const ClubIntroEditTab = () => {
         <ContentSection.Header
           title='상세 정보 수정'
           action={
-            <Button width={'150px'} animated onClick={handleUpdateClub}>
+            <Button
+              width={'150px'}
+              animated
+              disabled={isPending}
+              onClick={handleUpdateClub}
+            >
               저장하기
             </Button>
           }
@@ -86,8 +68,7 @@ const ClubIntroEditTab = () => {
             placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
             value={introDescription}
             onChange={(e) => setIntroDescription(e.target.value)}
-            maxLength={INTRO_DESCRIPTION_MAX}
-            showMaxChar={true}
+            {...fieldLimits.introDescription}
           />
 
           <CustomTextArea
@@ -96,8 +77,7 @@ const ClubIntroEditTab = () => {
             placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
             value={activityDescription}
             onChange={(e) => setActivityDescription(e.target.value)}
-            maxLength={ACTIVITY_DESCRIPTION_MAX}
-            showMaxChar={true}
+            {...fieldLimits.activityDescription}
           />
 
           <AwardEditor awards={awards} onChange={setAwards} />
@@ -110,8 +90,7 @@ const ClubIntroEditTab = () => {
             onChange={(e) =>
               setIdealCandidate({ ...idealCandidate, content: e.target.value })
             }
-            maxLength={IDEAL_CANDIDATE_MAX}
-            showMaxChar={true}
+            {...fieldLimits.idealCandidate}
           />
 
           <CustomTextArea
@@ -120,8 +99,7 @@ const ClubIntroEditTab = () => {
             placeholder={BENEFITS_PLACEHOLDER}
             value={benefits}
             onChange={(e) => setBenefits(e.target.value)}
-            maxLength={BENEFITS_MAX}
-            showMaxChar={true}
+            {...fieldLimits.benefits}
           />
 
           <FAQEditor faqs={faqs} onChange={setFaqs} />

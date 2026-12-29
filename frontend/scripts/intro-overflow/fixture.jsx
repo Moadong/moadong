@@ -2,6 +2,12 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import {
+  ACTIVITY_DESCRIPTION_MAX,
+  BENEFITS_MAX,
+  IDEAL_CANDIDATE_MAX,
+  INTRO_DESCRIPTION_MAX,
+} from '@/constants/adminFieldLimits';
+import {
   Background,
   Layout,
   MainContent,
@@ -29,6 +35,22 @@ createRoot(document.getElementById('root')).render(
         <Layout>
           <MainContent>
             <ClubIntroEditTabMobile
+              fieldLimits={{
+                introDescription: {
+                  maxLength: INTRO_DESCRIPTION_MAX,
+                  showMaxChar: true,
+                },
+                activityDescription: {
+                  maxLength: ACTIVITY_DESCRIPTION_MAX,
+                  showMaxChar: true,
+                },
+                idealCandidate: {
+                  maxLength: IDEAL_CANDIDATE_MAX,
+                  showMaxChar: true,
+                },
+                benefits: { maxLength: BENEFITS_MAX, showMaxChar: true },
+              }}
+              isPending={false}
               introDescription={text}
               activityDescription={text.repeat(2)}
               idealCandidate={{ content: text, tags: [] }}

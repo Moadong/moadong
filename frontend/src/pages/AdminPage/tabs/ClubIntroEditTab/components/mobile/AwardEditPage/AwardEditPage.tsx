@@ -14,6 +14,7 @@ import SemesterPickerSheet from './SemesterPickerSheet';
 
 interface AwardEditPageProps {
   initialAwards: Award[];
+  isPending: boolean;
   onSave: (awards: Award[]) => void;
   onSaveToServer: (awards: Award[]) => void;
   onBack: () => void;
@@ -21,6 +22,7 @@ interface AwardEditPageProps {
 
 const AwardEditPage = ({
   initialAwards,
+  isPending,
   onSave,
   onSaveToServer,
   onBack,
@@ -109,7 +111,7 @@ const AwardEditPage = ({
         ref={actionsRef}
         variant='save'
         onClick={handleSave}
-        disabled={!isDirty}
+        disabled={!isDirty || isPending}
       >
         저장하기
       </FixedBottomButtonArea>
