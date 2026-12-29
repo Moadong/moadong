@@ -117,6 +117,22 @@ it('모바일에서는 조건을 충족하고 두 값이 일치해야 저장할 
   expect(submit).toBeEnabled();
 });
 
+it('PC에서 형식이 잘못된 비밀번호를 제출하면 입력란과 같은 조건을 알리고 요청을 보내지 않는다', () => {
+  const alert = jest.spyOn(window, 'alert').mockImplementation(() => {});
+  const { password, submit, fill } = setup(1280);
+  const requirements = '8~20자, 영문·숫자와 기호(!@#$%^) 필수';
+  fill('Sample99', 'Sample99');
+  expect(password).toHaveAccessibleDescription(requirements);
+  expect(submit).toBeEnabled();
+
+  fireEvent.click(submit);
+
+  expect(alert).toHaveBeenCalledWith(
+    `비밀번호가 조건에 맞지 않습니다.\n${requirements}`,
+  );
+  expect(changePassword).not.toHaveBeenCalled();
+});
+
 it('PC에서 빈 값으로 제출하면 안내하고 저장 실패 시 재입력 없이 다시 시도할 수 있다', async () => {
   const alert = jest.spyOn(window, 'alert').mockImplementation(() => {});
   const { password, confirm, submit, fill } = setup(1280);

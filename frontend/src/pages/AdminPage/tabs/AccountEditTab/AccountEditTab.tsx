@@ -15,6 +15,8 @@ import usePasswordFieldScroll from './hooks/usePasswordFieldScroll';
 const PASSWORD_REGEX =
   /^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[!@#$%^])(?!.*\s).{8,20}$/;
 
+const PASSWORD_FORMAT_ERROR = '8~20자, 영문·숫자와 기호(!@#$%^) 필수';
+
 const AccountEditTab = () => {
   const { isMobile, isTablet } = useDevice();
   const compact = isMobile || isTablet;
@@ -45,9 +47,7 @@ const AccountEditTab = () => {
       return;
     }
     if (isPasswordInvalid) {
-      alert(
-        '비밀번호가 정책에 맞지 않습니다. (영문, 숫자, 특수문자 포함 8~20자)',
-      );
+      alert(`비밀번호가 조건에 맞지 않습니다.\n${PASSWORD_FORMAT_ERROR}`);
       return;
     }
     if (isMismatch) {
@@ -133,7 +133,7 @@ const AccountEditTab = () => {
               isError={isPasswordInvalid}
               helperText={
                 isPasswordInvalid
-                  ? '8~20자, 영문·숫자와 기호(!@#$%^) 필수'
+                  ? PASSWORD_FORMAT_ERROR
                   : '8~20자, 영문·숫자·기호(!@#$%^) 포함'
               }
             />
