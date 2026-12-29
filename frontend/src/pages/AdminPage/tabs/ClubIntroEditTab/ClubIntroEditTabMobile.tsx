@@ -4,46 +4,26 @@ import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import FixedBottomButtonArea from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
 import {
-  ACTIVITY_DESCRIPTION_MAX,
-  BENEFITS_MAX,
-  IDEAL_CANDIDATE_MAX,
-  INTRO_DESCRIPTION_MAX,
-} from '@/constants/adminFieldLimits';
-import {
   ACTIVITY_DESCRIPTION_PLACEHOLDER,
   BENEFITS_PLACEHOLDER,
   IDEAL_CANDIDATE_PLACEHOLDER,
   INTRO_DESCRIPTION_PLACEHOLDER,
 } from '@/constants/adminFieldPlaceholders';
-import { Award, FAQ, IdealCandidate } from '@/types/club';
 import * as Styled from './ClubIntroEditTabMobile.styles';
 import ContactLink from './components/ContactLink/ContactLink';
 import AwardEditPage from './components/mobile/AwardEditPage/AwardEditPage';
 import AwardSection from './components/mobile/AwardSection/AwardSection';
 import FAQSection from './components/mobile/FAQSection/FAQSection';
+import type useClubIntroEdit from './hooks/useClubIntroEdit';
 import useIntroFieldScroll from './hooks/useIntroFieldScroll';
 
-interface ClubIntroEditTabMobileProps {
-  introDescription: string;
-  setIntroDescription: (v: string) => void;
-  activityDescription: string;
-  setActivityDescription: (v: string) => void;
-  awards: Award[];
-  setAwards: (awards: Award[]) => void;
-  idealCandidate: IdealCandidate;
-  setIdealCandidate: (v: IdealCandidate) => void;
-  benefits: string;
-  setBenefits: (v: string) => void;
-  faqs: FAQ[];
-  setFaqs: (v: FAQ[]) => void;
-  isDirty: boolean;
-  handleUpdateClub: () => void;
-  handleUpdateClubWithAwards: (awards: Award[]) => void;
-}
+type ClubIntroEditTabMobileProps = ReturnType<typeof useClubIntroEdit>;
 
 type ActivePage = 'main' | 'award';
 
 const ClubIntroEditTabMobile = ({
+  fieldLimits,
+  isPending,
   introDescription,
   setIntroDescription,
   activityDescription,
@@ -86,6 +66,7 @@ const ClubIntroEditTabMobile = ({
     return (
       <AwardEditPage
         initialAwards={awards}
+        isPending={isPending}
         onSave={setAwards}
         onSaveToServer={handleUpdateClubWithAwards}
         onBack={() => setActivePage('main')}
@@ -116,8 +97,7 @@ const ClubIntroEditTabMobile = ({
               value={introDescription}
               onChange={(e) => setIntroDescription(e.target.value)}
               placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
-              maxLength={INTRO_DESCRIPTION_MAX}
-              showMaxChar
+              {...fieldLimits.introDescription}
               showClearButton
               onClear={() => setIntroDescription('')}
             />
@@ -130,8 +110,7 @@ const ClubIntroEditTabMobile = ({
               value={activityDescription}
               onChange={(e) => setActivityDescription(e.target.value)}
               placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
-              maxLength={ACTIVITY_DESCRIPTION_MAX}
-              showMaxChar
+              {...fieldLimits.activityDescription}
               showClearButton
               onClear={() => setActivityDescription('')}
             />
@@ -146,8 +125,7 @@ const ClubIntroEditTabMobile = ({
               value={idealCandidate.content}
               onChange={(e) => handleIdealCandidateChange(e.target.value)}
               placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
-              maxLength={IDEAL_CANDIDATE_MAX}
-              showMaxChar
+              {...fieldLimits.idealCandidate}
               showClearButton
               onClear={() => handleIdealCandidateChange('')}
             />
@@ -160,8 +138,7 @@ const ClubIntroEditTabMobile = ({
               value={benefits}
               onChange={(e) => setBenefits(e.target.value)}
               placeholder={BENEFITS_PLACEHOLDER}
-              maxLength={BENEFITS_MAX}
-              showMaxChar
+              {...fieldLimits.benefits}
               showClearButton
               onClear={() => setBenefits('')}
             />
@@ -176,7 +153,7 @@ const ClubIntroEditTabMobile = ({
         ref={actionsRef}
         variant='save'
         onClick={handleUpdateClub}
-        disabled={!isDirty}
+        disabled={!isDirty || isPending}
       >
         저장하기
       </FixedBottomButtonArea>

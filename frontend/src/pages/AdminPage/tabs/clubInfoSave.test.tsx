@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import fetchMock from 'jest-fetch-mock';
 import { queryKeys } from '@/constants/queryKeys';
 import useClubInfoEdit from './ClubInfoEditTab/hooks/useClubInfoEdit';
+import useClubIntroEdit from './ClubIntroEditTab/hooks/useClubIntroEdit';
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,
@@ -71,6 +72,34 @@ async function requestBody() {
   return JSON.parse(String(options?.body));
 }
 
+it('소개를 같은 길이로 교체해도 활동, 인재상 태그와 내용, 혜택을 그대로 보낸다', async () => {
+  const editor = setup(useClubIntroEdit);
+  const introDescription = '새'.repeat(600);
+  act(() => editor.current.setIntroDescription(introDescription));
+  act(() => editor.current.handleUpdateClub());
+  expect((await requestBody()).description).toEqual({
+    ...original,
+    introDescription,
+  });
+});
+
+it('FAQ만 변경할 때 공백과 줄바꿈을 포함한 장문 네 개를 그대로 보낸다', async () => {
+  const editor = setup(useClubIntroEdit);
+  const faqs = [{ question: '질문', answer: '새 답변' }];
+  act(() => editor.current.setFaqs(faqs));
+  act(() => editor.current.handleUpdateClub());
+  expect((await requestBody()).description).toEqual({ ...original, faqs });
+});
+
+it('수상 내역만 저장하면 원문과 태그를 그대로 보낸다', async () => {
+  const editor = setup(useClubIntroEdit);
+  act(() => editor.current.handleUpdateClubWithAwards([]));
+  expect((await requestBody()).description).toEqual({
+    ...original,
+    awards: [],
+  });
+});
+
 it.each(['기본 정보', '링크', '자유 태그'])(
   '%s 저장 시 소개 전체를 보존한다',
   async (path) => {
@@ -96,6 +125,57 @@ it.each(['기본 정보', '링크', '자유 태그'])(
   },
 );
 
+it('수상 내역 저장 시 수정하지 않은 null 본문과 인재상을 빈 문자열로 바꾸지 않는다', async () => {
+  const description = {
+    ...original,
+    introDescription: null,
+    idealCandidate: null,
+    benefits: null,
+  };
+  const editor = setup(useClubIntroEdit, description);
+  act(() => editor.current.handleUpdateClubWithAwards([]));
+  expect((await requestBody()).description).toEqual({
+    ...description,
+    awards: [],
+  });
+});
+
+it.each([400, 409])(
+  '%i 응답 뒤 편집값을 유지하고 자동으로 재시도하지 않는다',
+  async (status) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    fetchMock.mockResponseOnce(
+      JSON.stringify({ statuscode: status === 400 ? '600-19' : 'CONFLICT' }),
+      { status },
+    );
+    const editor = setup(useClubIntroEdit);
+    const draft = '수'.repeat(550);
+    act(() => editor.current.setIntroDescription(draft));
+    act(() => editor.current.handleUpdateClub());
+    await waitFor(() =>
+      expect(window.alert).toHaveBeenCalledWith(
+        expect.stringContaining('실패'),
+      ),
+    );
+    expect(editor.current.introDescription).toBe(draft);
+    expect(editor.current.fieldLimits.introDescription.maxLength).toBe(600);
+    expect(editor.current.isDirty).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('소개 저장 직후 재조회가 끝나기 전에도 다른 탭은 축소해 저장한 소개를 읽는다', async () => {
+  const client = new QueryClient();
+  const editor = setup(useClubIntroEdit, original, client);
+  const shortened = '가'.repeat(550);
+  act(() => editor.current.setIntroDescription(shortened));
+  act(() => editor.current.handleUpdateClub());
+  await waitFor(() => expect(editor.current.isDirty).toBe(false));
+  expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
+    description: { ...original, introDescription: shortened },
+  });
+});
+
 it('기본 정보 저장 시 기존 description이 null이어도 필수 객체를 보낸다', async () => {
   const editor = setup(useClubInfoEdit, null);
   act(() => editor.current.setIntroduction('한 줄'));
@@ -106,6 +186,23 @@ it('기본 정보 저장 시 기존 description이 null이어도 필수 객체�
     idealCandidate: { content: '' },
     benefits: '',
   });
+});
+
+it('저장 중 추가로 입력한 값은 남기고 전송한 길이만 다음 한도로 적용한다', async () => {
+  const editor = setup(useClubIntroEdit);
+  const sent = '가'.repeat(550);
+  const next = '나'.repeat(520);
+  act(() => editor.current.setIntroDescription(sent));
+  act(() => {
+    editor.current.handleUpdateClub();
+    editor.current.setIntroDescription(next);
+  });
+  expect((await requestBody()).description.introDescription).toBe(sent);
+  await waitFor(() =>
+    expect(editor.current.fieldLimits.introDescription.maxLength).toBe(550),
+  );
+  expect(editor.current.introDescription).toBe(next);
+  expect(editor.current.isDirty).toBe(true);
 });
 
 it('기본 정보 저장 직후 소개 탭이 읽는 캐시에도 새 태그와 기존 장문이 함께 남는다', async () => {
@@ -120,4 +217,22 @@ it('기본 정보 저장 직후 소개 탭이 읽는 캐시에도 새 태그와 
       description: original,
     }),
   );
+});
+
+it('인재상 본문만 교체할 때 null 태그를 그대로 보낸다', async () => {
+  const editor = setup(useClubIntroEdit, {
+    ...original,
+    idealCandidate: { tags: null, content: '기존' },
+  });
+  act(() =>
+    editor.current.setIdealCandidate({
+      ...editor.current.idealCandidate,
+      content: '교체',
+    }),
+  );
+  act(() => editor.current.handleUpdateClub());
+  expect((await requestBody()).description.idealCandidate).toEqual({
+    tags: null,
+    content: '교체',
+  });
 });

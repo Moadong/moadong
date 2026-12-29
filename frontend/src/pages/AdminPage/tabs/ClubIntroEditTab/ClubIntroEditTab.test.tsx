@@ -35,9 +35,10 @@ jest.mock(
 jest.mock('@/assets/images/icons/selectArrow.svg', () => 'selectArrow.svg');
 
 const mockUpdate = jest.fn();
+let mockPending = false;
 const mockTrack = jest.fn();
 jest.mock('@/hooks/Queries/useClub', () => ({
-  useUpdateClubDetail: () => ({ mutate: mockUpdate }),
+  useUpdateClubDetail: () => ({ mutate: mockUpdate, isPending: mockPending }),
 }));
 jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => mockTrack);
 jest.mock('@/hooks/Mixpanel/useTrackPageView', () => jest.fn());
@@ -45,6 +46,7 @@ jest.mock('@/utils/webviewBridge', () => ({ requestNavigateBack: jest.fn() }));
 
 const widthBefore = window.innerWidth;
 afterEach(() => {
+  mockPending = false;
   window.innerWidth = widthBefore;
   jest.restoreAllMocks();
   jest.clearAllMocks();
@@ -58,7 +60,11 @@ const description = {
   benefits: '대여',
   faqs: [{ id: 'faq', question: '질문', answer: '답변' }],
 };
-function setup(width: number, awards: unknown[] = []) {
+function setup(
+  width: number,
+  awards: unknown[] = [],
+  saved: Partial<typeof description> = {},
+) {
   window.innerWidth = width;
   jest.spyOn(window, 'alert').mockImplementation(() => {});
   jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -72,7 +78,7 @@ function setup(width: number, awards: unknown[] = []) {
                 <Outlet
                   context={{
                     id: 'club',
-                    description: { ...description, awards },
+                    description: { ...description, ...saved, awards },
                   }}
                 />
               }
@@ -102,12 +108,13 @@ it.each([700, 701])(
     const activity = screen.getByLabelText('이런 활동을 해요');
     const candidate = screen.getByLabelText('이런 사람이 오면 좋아요');
     const benefits = screen.getByLabelText('부원이 되면 이런 혜택이 있어요');
-    expect(intro).toHaveAttribute('maxlength', '200');
-    for (const field of [activity, candidate, benefits])
-      expect(field).toHaveAttribute('maxlength', '500');
-    expect(intro).toHaveAccessibleDescription('2 / 200');
+    expect(intro).toHaveAttribute('maxlength', '500');
+    expect(activity).toHaveAttribute('maxlength', '1000');
+    expect(candidate).toHaveAttribute('maxlength', '700');
+    expect(benefits).toHaveAttribute('maxlength', '1000');
+    expect(intro).toHaveAccessibleDescription('2 / 500');
     await user.type(activity, '{Enter}출사');
-    expect(activity).toHaveAccessibleDescription('5 / 500');
+    expect(activity).toHaveAccessibleDescription('5 / 1000');
     expect(mockUpdate).not.toHaveBeenCalled();
     fireEvent.change(candidate, { target: { value: '사진 초보' } });
     expect(save).toBeEnabled();
@@ -138,7 +145,7 @@ it('모바일에서 지우기와 원복, 수상 편집 왕복 및 PC 전환 후�
   await user.click(input);
   await user.click(screen.getByRole('button', { name: label + ' 지우기' }));
   expect(input).toHaveFocus();
-  expect(input).toHaveAccessibleDescription('0 / 500');
+  expect(input).toHaveAccessibleDescription('0 / 700');
   expect(save).toBeEnabled();
   fireEvent.change(input, { target: { value: '지원자' } });
   expect(save).toBeDisabled();
@@ -158,6 +165,185 @@ it('모바일에서 지우기와 원복, 수상 편집 왕복 및 PC 전환 후�
     content: '누구나',
   });
 });
+
+describe.each([700, 701])('%ipx 소개 정보 장문 보호', (width) => {
+  it.each([
+    ['동아리를 소개할게요', 500],
+    ['이런 활동을 해요', 1000],
+    ['이런 사람이 오면 좋아요', 700],
+    ['부원이 되면 이런 혜택이 있어요', 1000],
+  ] as const)(
+    '%s의 기본 한도 %i자까지 입력하고 초과 글자는 막는다',
+    async (label, limit) => {
+      const user = userEvent.setup();
+      setup(width);
+      const field = screen.getByLabelText(label);
+      await user.clear(field);
+      const near = '가'.repeat(limit - 3) + '🙂';
+      await user.paste(near);
+      expect(field).toHaveAccessibleDescription(`${limit - 1} / ${limit}`);
+      await user.keyboard('끝');
+      expect(field).toHaveValue(near + '끝');
+      await user.keyboard('더');
+      expect(field).toHaveValue(near + '끝');
+    },
+  );
+
+  it('기존 300자 소개에서 한 글자를 선택해 교체하면 앞뒤 원문이 보존된다', async () => {
+    const user = userEvent.setup();
+    const tail = '가'.repeat(298);
+    setup(width, [], { introDescription: '앞원' + tail });
+    const intro =
+      screen.getByLabelText<HTMLTextAreaElement>('동아리를 소개할게요');
+    await user.click(intro);
+    intro.setSelectionRange(1, 2);
+    await user.keyboard('새');
+    expect(intro).toHaveValue('앞새' + tail);
+    expect(intro).toHaveAccessibleDescription('300 / 500');
+  });
+
+  it.each([
+    ['동아리를 소개할게요', 600],
+    ['이런 활동을 해요', 1100],
+    ['이런 사람이 오면 좋아요', 800],
+    ['부원이 되면 이런 혜택이 있어요', 1200],
+  ] as const)(
+    '%s에서 저장된 길이 %i까지 교체할 수 있고 더 늘릴 수 없다',
+    async (label, length) => {
+      const user = userEvent.setup();
+      setup(width, [], {
+        introDescription: '가'.repeat(600),
+        activityDescription: '가'.repeat(1100),
+        idealCandidate: {
+          ...description.idealCandidate,
+          content: '가'.repeat(800),
+        },
+        benefits: '가'.repeat(1200),
+      });
+      const field = screen.getByLabelText<HTMLTextAreaElement>(label);
+      expect(field).toHaveValue('가'.repeat(length));
+      await user.click(field);
+      field.setSelectionRange(length - 2, length);
+      await user.paste('🙂');
+      const replaced = '가'.repeat(length - 2) + '🙂';
+      expect(field).toHaveValue(replaced);
+      await user.keyboard('나');
+      expect(field).toHaveValue(replaced);
+      expect(field).toHaveAccessibleDescription(`${length} / ${length}`);
+    },
+  );
+
+  it('저장 전에는 삭제한 분량을 다시 입력할 수 있다', async () => {
+    const user = userEvent.setup();
+    setup(width, [], { introDescription: '가'.repeat(600) });
+    const intro =
+      screen.getByLabelText<HTMLTextAreaElement>('동아리를 소개할게요');
+    await user.click(intro);
+    intro.setSelectionRange(550, 600);
+    await user.keyboard('{Backspace}');
+    expect(intro).toHaveValue('가'.repeat(550));
+    await user.paste('나'.repeat(50));
+    expect(intro).toHaveValue('가'.repeat(550) + '나'.repeat(50));
+  });
+
+  it('600자를 550자로 줄여 저장하다 실패하면 600자까지 다시 입력할 수 있다', async () => {
+    const user = userEvent.setup();
+    const save = setup(width, [], { introDescription: '가'.repeat(600) });
+    const intro = screen.getByLabelText('동아리를 소개할게요');
+    fireEvent.change(intro, { target: { value: '가'.repeat(550) } });
+    await user.click(save);
+    act(() => mockUpdate.mock.calls[0][1].onError(new Error('저장 실패')));
+    expect(intro).toHaveValue('가'.repeat(550));
+    expect(save).toBeEnabled();
+    await user.click(intro);
+    await user.paste('나'.repeat(50));
+    expect(intro).toHaveValue('가'.repeat(550) + '나'.repeat(50));
+  });
+
+  it.each([
+    [550, 550],
+    [480, 500],
+  ])(
+    '600자를 %i자로 저장하면 %i자까지만 다시 입력할 수 있다',
+    async (saved, limit) => {
+      const user = userEvent.setup();
+      const save = setup(width, [], { introDescription: '가'.repeat(600) });
+      const intro = screen.getByLabelText('동아리를 소개할게요');
+      fireEvent.change(intro, { target: { value: '가'.repeat(saved) } });
+      await user.click(save);
+      expect(mockUpdate.mock.calls[0][0].description.introDescription).toBe(
+        '가'.repeat(saved),
+      );
+      act(() => mockUpdate.mock.calls[0][1].onSuccess());
+      expect(intro).toHaveAccessibleDescription(`${saved} / ${limit}`);
+      await user.click(intro);
+      if (saved < limit) await user.paste('나'.repeat(limit - saved));
+      await user.keyboard('다');
+      expect(intro).toHaveValue(
+        '가'.repeat(saved) + '나'.repeat(limit - saved),
+      );
+    },
+  );
+});
+
+it('모바일 수상 저장에 함께 보낸 소개가 600자에서 550자로 줄면 다음 한도도 550자다', async () => {
+  const user = userEvent.setup();
+  const award = { year: 2024, semesterTerm: 'FIRST', achievements: ['기존'] };
+  setup(390, [award], { introDescription: '가'.repeat(600) });
+  const label = '동아리를 소개할게요';
+  const shortened = '가'.repeat(550);
+  fireEvent.change(screen.getByLabelText(label), {
+    target: { value: shortened },
+  });
+  await user.click(button(/수상 내역 편집/));
+  await user.type(screen.getByDisplayValue('기존'), '상');
+  await user.click(button('저장하기'));
+  expect(mockUpdate.mock.calls[0][0].description).toMatchObject({
+    introDescription: shortened,
+    awards: [{ ...award, achievements: ['기존상'] }],
+  });
+  act(() => mockUpdate.mock.calls[0][1].onSuccess());
+  expect(screen.getByLabelText(label)).toHaveAccessibleDescription('550 / 550');
+  expect(button('저장하기')).toBeDisabled();
+});
+
+it('이전 요청이 진행 중일 때 모바일 수상 저장을 눌러도 편집 화면을 닫지 않는다', async () => {
+  mockPending = true;
+  const user = userEvent.setup();
+  setup(390, [{ year: 2024, semesterTerm: 'FIRST', achievements: ['기존'] }]);
+  await user.click(button(/수상 내역 편집/));
+  await user.type(screen.getByDisplayValue('기존'), '상');
+  expect(button('저장하기')).toBeDisabled();
+  await user.click(button('저장하기'));
+  expect(screen.getByDisplayValue('기존상')).toBeInTheDocument();
+  expect(mockUpdate).not.toHaveBeenCalled();
+});
+
+it.each([700, 701])(
+  '%ipx에서 저장 중 다시 늘린 초안이 새 한도를 넘으면 원문을 보존하고 재전송을 막는다',
+  async (width) => {
+    const user = userEvent.setup();
+    const save = setup(width, [], { introDescription: '가'.repeat(600) });
+    const intro =
+      screen.getByLabelText<HTMLTextAreaElement>('동아리를 소개할게요');
+    fireEvent.change(intro, { target: { value: '가'.repeat(550) } });
+    await user.click(save);
+    const draft = '가'.repeat(580);
+    fireEvent.change(intro, { target: { value: draft } });
+    act(() => mockUpdate.mock.calls[0][1].onSuccess());
+    expect(intro).toHaveValue(draft);
+    await user.click(save);
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(intro).toHaveAccessibleDescription(/580 \/ 550/);
+    await user.click(intro);
+    intro.setSelectionRange(0, 1);
+    await user.keyboard('나');
+    expect(intro).toHaveValue('나' + '가'.repeat(579));
+    fireEvent.change(intro, { target: { value: '나'.repeat(550) } });
+    await user.click(save);
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+  },
+);
 
 describe('소개 입력란의 상하단 가림', () => {
   const bounds = (el: Element, start: number, end: number) =>
