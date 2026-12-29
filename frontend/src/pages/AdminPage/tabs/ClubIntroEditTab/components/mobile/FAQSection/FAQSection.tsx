@@ -25,7 +25,7 @@ const FAQItemEditor = ({
 }: FAQItemEditorProps) => (
   <Styled.FAQCard>
     <Styled.QuestionRow>
-      <Styled.QuestionContent>
+      <Styled.QuestionContent data-intro-scroll=''>
         <Styled.FAQNumber>Q{index + 1}</Styled.FAQNumber>
         <Styled.QuestionInput
           value={faq.question}
@@ -39,7 +39,7 @@ const FAQItemEditor = ({
       </ClearButton>
     </Styled.QuestionRow>
     <Styled.AnswerWrapper>
-      <Styled.AnswerCard>
+      <Styled.AnswerCard data-intro-scroll=''>
         <ClearableTextArea
           value={faq.answer}
           onChange={(value) => onChange(index, 'answer', value)}

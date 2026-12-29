@@ -49,8 +49,19 @@ function getEditingLine(field: HTMLTextAreaElement) {
   return { top, bottom: top + lineHeight };
 }
 
+function getScrollTarget(
+  field: HTMLInputElement | HTMLTextAreaElement,
+  box: DOMRect,
+  availableHeight: number,
+) {
+  if (box.height <= availableHeight) return box;
+  if (field instanceof HTMLTextAreaElement) return getEditingLine(field);
+  return field.getBoundingClientRect();
+}
+
 export default function useIntroFieldScroll(enabled: boolean) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const floatingRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -68,24 +79,42 @@ export default function useIntroFieldScroll(enabled: boolean) {
     const reveal = () => {
       const field = document.activeElement;
       if (
-        !(field instanceof HTMLTextAreaElement) ||
-        !fields.has(field) ||
-        !field.parentElement
+        !(
+          field instanceof HTMLTextAreaElement ||
+          field instanceof HTMLInputElement
+        ) ||
+        !container.contains(field)
       )
         return;
+
+      // FAQ와 수상 행은 마운트 후에도 추가된다. 라벨 유무와 무관하게 지정된 행만 찾는다.
+      const control =
+        field instanceof HTMLTextAreaElement && fields.has(field)
+          ? field.parentElement
+          : field.closest('[data-intro-scroll]');
+      if (!control) return;
 
       const start = Math.max(
         header?.getBoundingClientRect().bottom ?? 0,
         viewport?.offsetTop ?? 0,
       );
-      const end = Math.min(
+      let end = Math.min(
         actions.getBoundingClientRect().top,
         viewport ? viewport.offsetTop + viewport.height : window.innerHeight,
       );
       if (end <= start) return;
-      // SemanticTextArea에서 textarea와 지우기 버튼을 함께 감싸는 Control까지 보여야 한다.
-      const box = field.parentElement.getBoundingClientRect();
-      const target = box.height <= end - start ? box : getEditingLine(field);
+      const box = control.getBoundingClientRect();
+      // 저장 영역 아래에서 올라오는 행도 학기 추가 버튼 뒤에 멈추지 않게 한다.
+      const floating = floatingRef.current?.getBoundingClientRect();
+      if (
+        floating &&
+        box.right > floating.left &&
+        box.left < floating.right &&
+        floating.top - start >= field.getBoundingClientRect().height
+      ) {
+        end = Math.min(end, floating.top);
+      }
+      const target = getScrollTarget(field, box, end - start);
       if (!target) return;
       const { top, bottom } = target;
       // 한쪽에 여유를 두더라도 반대쪽 경계를 넘지 않도록 정수 픽셀 안에서 제한한다.
@@ -106,7 +135,17 @@ export default function useIntroFieldScroll(enabled: boolean) {
         ? new ResizeObserver(schedule)
         : null;
     fields.forEach((field) => observer?.observe(field));
-    container.addEventListener('focusin', schedule);
+    let activeRow: Element | null = null;
+    const onFocus = (event: FocusEvent) => {
+      if (activeRow) observer?.unobserve(activeRow);
+      activeRow =
+        event.target instanceof Element
+          ? event.target.closest('[data-intro-scroll]')
+          : null;
+      if (activeRow) observer?.observe(activeRow);
+      schedule();
+    };
+    container.addEventListener('focusin', onFocus);
     container.addEventListener('input', schedule);
     // 문서에만 알리는 웹뷰와 textarea에 알리는 브라우저를 한 번의 캡처 구독으로 처리한다.
     document.addEventListener('selectionchange', schedule, true);
@@ -115,7 +154,7 @@ export default function useIntroFieldScroll(enabled: boolean) {
     return () => {
       cancelAnimationFrame(frame);
       observer?.disconnect();
-      container.removeEventListener('focusin', schedule);
+      container.removeEventListener('focusin', onFocus);
       container.removeEventListener('input', schedule);
       document.removeEventListener('selectionchange', schedule, true);
       window.removeEventListener('resize', schedule);
@@ -123,5 +162,5 @@ export default function useIntroFieldScroll(enabled: boolean) {
     };
   }, [enabled]);
 
-  return { containerRef, actionsRef };
+  return { containerRef, actionsRef, floatingRef };
 }

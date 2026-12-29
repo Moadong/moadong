@@ -152,6 +152,8 @@ it('모바일에서 지우기와 원복, 수상 편집 왕복 및 PC 전환 후�
 describe('소개 입력란의 상하단 가림', () => {
   const bounds = (el: Element, start: number, end: number) =>
     jest.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+      left: 20,
+      right: 300,
       top: start,
       bottom: end,
       height: end - start,
@@ -160,7 +162,7 @@ describe('소개 입력란의 상하단 가림', () => {
   const nextFrame = () =>
     new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-  it('FAQ 답변에 라벨이 연결되어도 화면을 이동하지 않는다', async () => {
+  it('화면에 보이는 FAQ 답변은 라벨이 연결되어도 이동하지 않는다', async () => {
     const save = setup(320);
     const answer = screen.getByDisplayValue('답변');
     const label = document.createElement('label');
@@ -168,11 +170,71 @@ describe('소개 입력란의 상하단 가림', () => {
     answer.parentElement!.append(label);
     const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
     bounds(save.parentElement!, 488, 568);
-    bounds(answer.parentElement!, 532, 608);
+    const row = answer.closest('[data-intro-scroll]')!;
+    bounds(row, 300, 376);
     act(() => answer.focus());
     fireEvent(document, new Event('selectionchange'));
     await nextFrame();
     expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it('큰 FAQ 답변은 카드 전체 대신 편집 중인 줄을 보정한다', async () => {
+    const save = setup(320);
+    const field = screen.getByDisplayValue('답변');
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    bounds(document.querySelector('header')!, 0, 48);
+    bounds(save.parentElement!, 208, 288);
+    bounds(field.closest('[data-intro-scroll]')!, 87, 513);
+    bounds(field, 100, 500);
+    field.style.lineHeight = '24px';
+    jest
+      .spyOn(HTMLSpanElement.prototype, 'getClientRects')
+      .mockReturnValue([{ top: 122, height: 20 }] as unknown as DOMRectList);
+    act(() => field.focus());
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 48);
+  });
+
+  it('추가한 FAQ 질문과 답변을 표시 영역이 줄어들 때만 보정한다', async () => {
+    const save = setup(320);
+    fireEvent.click(screen.getByText('FAQ 추가'));
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    for (const placeholder of ['질문을 입력해주세요', '답변을 입력해주세요']) {
+      const field = screen.getAllByPlaceholderText(placeholder)[1];
+      bounds(save.parentElement!, 488, 568);
+      const row = field.closest('[data-intro-scroll]')!;
+      bounds(row, 320, 362);
+      act(() => field.focus());
+      await nextFrame();
+      expect(scroll).not.toHaveBeenCalled();
+      bounds(save.parentElement!, 300, 380);
+      fireEvent(window, new Event('resize'));
+      await nextFrame();
+      expect(scroll).toHaveBeenCalledWith(0, 74);
+      scroll.mockClear();
+    }
+  });
+
+  it('새 수상 내역 행이 학기 추가 버튼과 겹치면 그 위까지 이동한다', async () => {
+    setup(320);
+    fireEvent.click(screen.getByText('없음'));
+    fireEvent.click(screen.getByText('학기 추가'));
+    fireEvent.click(screen.getByText('추가하기'));
+    const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const save = screen.getByRole('button', { name: '저장하기' });
+    const add = screen.getByRole('button', { name: '학기 추가' });
+    const field = screen.getByPlaceholderText('수상내역을 입력하세요');
+    bounds(save.parentElement!, 208, 288);
+    bounds(add, 139, 187);
+    bounds(field.parentElement!, 125, 177);
+    act(() => field.focus());
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 50);
+    scroll.mockClear();
+    bounds(field.parentElement!, 217, 269);
+    fireEvent(window, new Event('resize'));
+    await nextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 142);
   });
 
   it('키보드가 표시 영역을 줄이면 보정하고 가용 공간이 없으면 멈춘다', async () => {

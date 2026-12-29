@@ -7,6 +7,7 @@ import AddItemButton from '@/pages/AdminPage/components/AddItemButton/AddItemBut
 import MobileFloatingButton from '@/pages/AdminPage/components/MobileFloatingButton/MobileFloatingButton';
 import { Award, SemesterTermType } from '@/types/club';
 import { getAwardSortValue } from '@/utils/awardHelpers';
+import useIntroFieldScroll from '../../../hooks/useIntroFieldScroll';
 import * as Styled from './AwardEditPage.styles';
 import AwardSemesterCard from './AwardSemesterCard';
 import SemesterPickerSheet from './SemesterPickerSheet';
@@ -24,6 +25,7 @@ const AwardEditPage = ({
   onSaveToServer,
   onBack,
 }: AwardEditPageProps) => {
+  const { containerRef, actionsRef, floatingRef } = useIntroFieldScroll(true);
   const [awards, setAwards] = useState<Award[]>(initialAwards);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
@@ -77,7 +79,7 @@ const AwardEditPage = ({
 
   return (
     <>
-      <Styled.Container>
+      <Styled.Container ref={containerRef}>
         <WebviewTopBar title='이런 상을 받았어요' onBack={onBack} />
         <Styled.Content>
           <Styled.PageHeader>
@@ -116,6 +118,7 @@ const AwardEditPage = ({
       </Styled.Container>
 
       <MobileFloatingButton
+        ref={floatingRef}
         onClick={() => setIsPickerOpen(true)}
         icon={addLargeIcon}
         ariaLabel='학기 추가'
@@ -123,6 +126,7 @@ const AwardEditPage = ({
       />
 
       <FixedBottomButtonArea
+        ref={actionsRef}
         variant='save'
         onClick={handleSave}
         disabled={!isDirty}
