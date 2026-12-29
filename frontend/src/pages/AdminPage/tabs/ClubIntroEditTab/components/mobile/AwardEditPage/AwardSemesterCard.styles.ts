@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { AWARD_BUTTON_OVERLAP } from '@/pages/AdminPage/tabs/ClubIntroEditTab/constants';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
 
@@ -35,7 +36,7 @@ export const AchievementRow = styled.div`
   flex-direction: row;
   align-items: center;
   padding: 14px 18px;
-  padding-right: max(18px, calc(var(--award-button-overlap, 0px) + 8px));
+  padding-right: max(18px, calc(var(${AWARD_BUTTON_OVERLAP}, 0px) + 8px));
   gap: 8px;
   width: 100%;
   background: ${colors.base.white};

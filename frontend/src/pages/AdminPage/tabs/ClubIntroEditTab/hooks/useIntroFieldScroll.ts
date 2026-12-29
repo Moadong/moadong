@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
+import { AWARD_BUTTON_OVERLAP } from '../constants';
 
 const MARGIN = 12;
 const SCROLL_ROW = '[data-intro-scroll]';
-const AWARD_BUTTON_OVERLAP = '--award-button-overlap';
 const INTRO_FIELDS = [
   'textarea[name="introDescription"]',
   'textarea[name="activityDescription"]',

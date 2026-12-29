@@ -14,6 +14,7 @@ import { ADMIN_EVENT } from '@/constants/eventName';
 import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminContact';
 import { theme } from '@/styles/theme';
 import ClubIntroEditTab from './ClubIntroEditTab';
+import { AWARD_BUTTON_OVERLAP } from './constants';
 
 jest.mock(
   '@/assets/images/icons/input_clear_button_icon.svg',
@@ -239,7 +240,7 @@ describe('소개 입력란의 상하단 가림', () => {
       fireEvent(window, new Event('resize'));
       await nextFrame();
     };
-    const inset = () => row.style.getPropertyValue('--award-button-overlap');
+    const inset = () => row.style.getPropertyValue(AWARD_BUTTON_OVERLAP);
     act(() => field.focus());
     await resize(219);
     expect(inset()).toBe('48px');
