@@ -73,7 +73,7 @@ const AwardEditor = ({ awards, onChange }: AwardEditorProps) => {
           onSelect={setSelectedSemester}
         />
         <Styled.AddButton
-          ref={(el) => editor.focus.registerAdd(el)}
+          ref={(el) => editor.rows.registerAdd(el)}
           onClick={handleAddSemester}
         >
           학기 추가
@@ -83,7 +83,7 @@ const AwardEditor = ({ awards, onChange }: AwardEditorProps) => {
       <Styled.AwardsList>
         {editor.sortedAwards.map(({ award, sourceIndex }, index) => (
           <SemesterItem
-            key={editor.focus.keys[sourceIndex]}
+            key={editor.rows.keys[sourceIndex]}
             award={award}
             index={index}
             editor={editor}
@@ -118,7 +118,7 @@ function SemesterItem({
       achievements.filter((_, i) => i !== row),
     );
   };
-  const firstRef = (el: HTMLElement | null) => editor.focus.register(index, el);
+  const firstRef = (el: HTMLElement | null) => editor.rows.register(index, el);
   return (
     <Styled.AwardItem>
       <Styled.SemesterHeader>

@@ -75,7 +75,7 @@ const AwardEditPage = ({
               <Styled.EmptyText>등록된 수상내역이 없습니다</Styled.EmptyText>
               <AddItemButton
                 withIcon
-                ref={(el) => editor.focus.registerAdd(el)}
+                ref={(el) => editor.rows.registerAdd(el)}
                 onClick={(e) => openPicker(e.currentTarget)}
               >
                 <span>학기 추가</span>
@@ -85,9 +85,9 @@ const AwardEditPage = ({
             <Styled.AwardList>
               {editor.sortedAwards.map(({ award, sourceIndex }, index) => (
                 <AwardSemesterCard
-                  key={editor.focus.keys[sourceIndex]}
+                  key={editor.rows.keys[sourceIndex]}
                   award={award}
-                  firstRef={(el) => editor.focus.register(index, el)}
+                  firstRef={(el) => editor.rows.register(index, el)}
                   onChange={(values) => editor.update(index, values)}
                   onDelete={() => editor.remove(index)}
                 />

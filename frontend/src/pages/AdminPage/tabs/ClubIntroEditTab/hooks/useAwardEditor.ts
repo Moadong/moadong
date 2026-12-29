@@ -11,8 +11,8 @@ export default function useAwardEditor(
   onChange: (awards: Award[]) => void,
   order: 'asc' | 'desc',
 ) {
-  const focus = useEditableRows(awards.length);
-  // 표시와 포커스는 PC 최신순, 모바일 편집은 과거순이다. 저장 배열은 원래 순서로 편집한다.
+  const rows = useEditableRows(awards.length);
+  // 표시와 포커스는 order를 따르고, 저장 배열은 순서를 유지한 채 sourceIndex로 편집한다.
   const displayOrder = (items: Award[]) =>
     items
       .map((award, sourceIndex) => ({ award, sourceIndex }))
@@ -23,14 +23,14 @@ export default function useAwardEditor(
   const sortedAwards = displayOrder(awards);
   const add = (year: number, semesterTerm: SemesterTermType) => {
     const next = [...awards, { year, semesterTerm, achievements: [''] }];
-    focus.focusAfterAdd(
+    rows.focusAfterAdd(
       displayOrder(next).findIndex((row) => row.sourceIndex === awards.length),
     );
     onChange(next);
   };
   const remove = (index: number) => {
     const { sourceIndex } = sortedAwards[index];
-    focus.removeRow(sourceIndex, index);
+    rows.removeRow(sourceIndex, index);
     onChange(awards.filter((_, i) => i !== sourceIndex));
   };
   const update = (index: number, achievements: string[]) => {
@@ -39,5 +39,5 @@ export default function useAwardEditor(
       awards.map((a, i) => (i === sourceIndex ? { ...a, achievements } : a)),
     );
   };
-  return { focus, sortedAwards, add, remove, update };
+  return { rows, sortedAwards, add, remove, update };
 }
