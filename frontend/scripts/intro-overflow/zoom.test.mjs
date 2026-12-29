@@ -111,7 +111,8 @@ async function focusAndSettle(field) {
   await field.focus();
   await field.evaluate(async (el) => {
     await document.fonts.ready;
-    // 포커스 보정은 두 프레임 연속 좌표가 일치한 후 실행된다.
+    // 앱은 좌표가 연속 두 번 안정되면 포커스를 보정한다.
+    // 검사는 보정 후 움직임까지 확인하려고 직전 프레임과 좌표가 세 번 연속 같을 때까지 기다린다.
     const frame = () => new Promise((done) => requestAnimationFrame(done));
     let last,
       stable = 0;

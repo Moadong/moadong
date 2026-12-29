@@ -1,9 +1,9 @@
 # 소개 정보 수정 화면의 가로 넘침 검사
 
-개발 의존성과 Google Chrome이 설치된 환경에서 `frontend/`를 기준으로 실행한다.
+개발 의존성과 Google Chrome을 설치한 뒤 `frontend/`에서 `.nvmrc`에 지정된 Node.js 22.12.0으로 실행한다.
 
 ```sh
-node --test scripts/intro-overflow/zoom.test.mjs
+npm run test:intro-overflow
 ```
 
 별도 Chrome 프로필에서 375×812 창을 전체 200%로 확대한다. 서비스의 `index.html`과 관리자 레이아웃, 모바일 소개 폼을 사용한다. 조회와 저장은 연결하지 않고 가상 데이터와 로컬 Pretendard만 사용한다. 별도 서버나 테스트 계정은 필요하지 않다.

@@ -12,7 +12,7 @@ export function inspect() {
     window.scrollTo({ left, behavior: 'instant' });
     return scrollX;
   };
-  // 375px / 2 = 187.5px. 정수로 반올림된 두 너비의 차이는 진단용이다.
+  // 문서 양 끝에서 실제로 이동할 수 있는 거리로 가로 넘침을 판정한다.
   const rightEdge = move(root.scrollWidth);
   const leftEdge = move(-root.scrollWidth);
   const distance = rightEdge - leftEdge;
@@ -66,6 +66,7 @@ export function inspect() {
     distance,
     clipped: [...clipped],
     viewport: visualViewport.width,
+    // 375px의 200% 확대 시 표시 너비는 187.5px이므로 정수 너비는 진단에만 쓴다.
     width: root.clientWidth,
     scrollWidth: root.scrollWidth,
   };
