@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { AWARD_BUTTON_OVERLAP } from '../constants';
-import { createViewportOrigin, getScrollTarget } from './introFieldGeometry';
-import { createIntroScrollSchedule } from './introFieldScrollSchedule';
+import {
+  createViewportOrigin,
+  getScrollTarget,
+} from '../utils/introFieldGeometry';
+import { createIntroScrollSchedule } from '../utils/introFieldScrollSchedule';
 
 const MARGIN = 12;
 const SCROLL_ROW = '[data-intro-scroll]';

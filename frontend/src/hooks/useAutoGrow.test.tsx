@@ -88,6 +88,8 @@ it('별도 측정 중 실제 입력란의 높이와 포커스를 유지하고 �
   const Field = ({ value }: { value: string }) => (
     <textarea
       aria-label='본문'
+      className='intro-body'
+      style={{ width: '312.5px' }}
       rows={2}
       placeholder='안내'
       ref={useAutoGrow(value, 'mirror')}
@@ -108,6 +110,8 @@ it('별도 측정 중 실제 입력란의 높이와 포커스를 유지하고 �
       expect(this).not.toBe(field);
       expect(this).toHaveAttribute('aria-hidden', 'true');
       expect(this).not.toHaveAttribute('name');
+      expect(this.className).toBe(field.className);
+      expect(this.style.width).toBe(getComputedStyle(field).width);
       expect(this.placeholder).toBe(field.placeholder);
       expect(this.rows).toBe(2);
       expect(field.style.height).not.toBe('auto');

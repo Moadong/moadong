@@ -1,7 +1,7 @@
 const MAX_SAMPLES = 10;
 const STABLE_FRAMES = 2;
 
-function selection() {
+function getSelectionKey() {
   const field = document.activeElement;
   if (
     !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)
@@ -25,7 +25,7 @@ export function createIntroScrollSchedule(
   let samples = 0;
   let browsing = false;
   let dragging = false;
-  let previousSelection = '';
+  let previousSelectionKey = '';
   let viewHeight = viewport?.height;
   let viewWidth = viewport?.width;
 
@@ -67,7 +67,7 @@ export function createIntroScrollSchedule(
   }
 
   function endDrag() {
-    if (dragging) previousSelection = selection();
+    if (dragging) previousSelectionKey = getSelectionKey();
     dragging = false;
   }
 
@@ -88,7 +88,7 @@ export function createIntroScrollSchedule(
       const moved =
         !dragging &&
         event?.type === 'selectionchange' &&
-        selection() !== previousSelection;
+        getSelectionKey() !== previousSelectionKey;
       if (!moved && event?.type !== 'input' && event?.type !== 'focusin')
         return;
       browsing = false;
