@@ -318,7 +318,7 @@ it('편집 중 재조회는 초안과 기존 한도를 유지하고 원복 시 �
   );
 });
 
-it('저장 응답과 재조회가 늦게 와도 요청 뒤 늘린 장문은 남기고 재전송을 차단한다', async () => {
+async function startPendingIntroSave() {
   const client = new QueryClient();
   const editor = setup(useEditorWithClub, original, client);
   let complete!: (body: string) => void;
@@ -327,11 +327,36 @@ it('저장 응답과 재조회가 늦게 와도 요청 뒤 늘린 장문은 남�
   });
   fetchMock.mockResponseOnce(() => pending);
   const sent = '가'.repeat(550);
-  const next = '나'.repeat(580);
   act(() => editor.current.setIntroDescription(sent));
   act(() => editor.current.handleUpdateClub());
   expect((await requestBody()).description.introDescription).toBe(sent);
   await waitFor(() => expect(editor.current.isPending).toBe(true));
+  return { client, editor, complete };
+}
+
+it('저장 중 초안을 원복하면 재조회가 도착해도 원문을 유지한다', async () => {
+  const { client, editor, complete } = await startPendingIntroSave();
+  act(() => editor.current.setIntroDescription(original.introDescription));
+  expect(editor.current.isDirty).toBe(false);
+  const fresh = '다'.repeat(520);
+  await refetchIntro(client, fresh);
+  await waitFor(() =>
+    expect(editor.current.club.description.introDescription).toBe(fresh),
+  );
+  expect(editor.current.isPending).toBe(true);
+  expect(editor.current.introDescription).toBe(original.introDescription);
+  complete('');
+  await waitFor(() => expect(editor.current.isPending).toBe(false));
+  expect(editor.current.introDescription).toBe(original.introDescription);
+  expect(editor.current.isDirty).toBe(true);
+  expect(editor.current.fieldLimits.introDescription.helperText).toContain(
+    '600 / 550',
+  );
+});
+
+it('저장 응답과 재조회가 늦게 와도 요청 뒤 늘린 장문은 남기고 재전송을 차단한다', async () => {
+  const { client, editor, complete } = await startPendingIntroSave();
+  const next = '나'.repeat(580);
   act(() => editor.current.setIntroDescription(next));
   complete('');
   await waitFor(() => expect(editor.current.isPending).toBe(false));

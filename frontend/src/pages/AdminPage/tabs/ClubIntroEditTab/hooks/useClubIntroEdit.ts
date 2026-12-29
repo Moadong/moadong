@@ -34,6 +34,7 @@ const useClubIntroEdit = () => {
   if (lastDescription !== description) {
     // 편집 중 건너뛴 응답은 초안을 원복해도 다시 적용하지 않는다.
     setLastDescription(description);
+    // 저장 중 원복하면 isDirty가 false여도 재조회나 캐시 갱신으로 원문을 덮으면 안 된다.
     if (!isDirty && !isPending) {
       setSaved(description);
       setDraft(description);
