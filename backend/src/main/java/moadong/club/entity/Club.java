@@ -96,6 +96,8 @@ public class Club implements Persistable<String> {
     public void update(ClubInfoRequest request) {
         validateTags(request.tags());
         validateIntroduction(request.introduction());
+        ClubDescription nextDescription = request.description().toEntity();
+        nextDescription.validateLengthsAgainst(this.clubDescription);
 
         this.name = request.name();
         this.category = request.category().name();
@@ -103,7 +105,7 @@ public class Club implements Persistable<String> {
         this.state = ClubState.AVAILABLE;
         this.socialLinks = request.socialLinks();
         this.clubRecruitmentInformation.update(request);
-        this.clubDescription = request.description().toEntity();
+        this.clubDescription = nextDescription;
     }
 
     private void validateTags(List<String> tags) {

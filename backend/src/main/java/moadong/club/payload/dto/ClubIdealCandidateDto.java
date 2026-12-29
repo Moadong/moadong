@@ -1,6 +1,7 @@
 package moadong.club.payload.dto;
 
 import jakarta.validation.constraints.Size;
+import moadong.club.entity.ClubDescription;
 import moadong.club.entity.ClubIdealCandidate;
 
 import java.util.List;
@@ -8,7 +9,7 @@ import java.util.List;
 public record ClubIdealCandidateDto(
     List<@Size(max = 10) String> tags,
 
-    @Size(max = 700)
+    @Size(max = ClubDescription.MAX_IDEAL_CANDIDATE_LENGTH)
     String content
 ) {
     public static ClubIdealCandidateDto from(ClubIdealCandidate candidate) {
