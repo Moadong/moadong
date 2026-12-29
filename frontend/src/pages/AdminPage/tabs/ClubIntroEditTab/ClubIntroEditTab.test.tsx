@@ -58,7 +58,7 @@ const description = {
   benefits: '대여',
   faqs: [{ id: 'faq', question: '질문', answer: '답변' }],
 };
-function setup(width: number) {
+function setup(width: number, awards: unknown[] = []) {
   window.innerWidth = width;
   jest.spyOn(window, 'alert').mockImplementation(() => {});
   jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -67,7 +67,16 @@ function setup(width: number) {
       <ThemeProvider theme={theme}>
         <MemoryRouter>
           <Routes>
-            <Route element={<Outlet context={{ id: 'club', description }} />}>
+            <Route
+              element={
+                <Outlet
+                  context={{
+                    id: 'club',
+                    description: { ...description, awards },
+                  }}
+                />
+              }
+            >
               <Route index element={<ClubIntroEditTab />} />
             </Route>
           </Routes>
@@ -646,6 +655,14 @@ it('모바일 학기 표시 순서와 저장 순서를 구분하고 삭제 후 �
   const oldest = await addSemester('{Home}');
   const newest = await addSemester('{End}');
   const oldField = box(oldest + ' 수상 내역 1번');
+  const middle = await addSemester('{Home}');
+  expect(screen.getAllByRole('textbox', { name: /수상 내역 1번/ })).toEqual([
+    oldField,
+    box(middle + ' 수상 내역 1번'),
+    box(newest + ' 수상 내역 1번'),
+  ]);
+  await user.click(button(middle + ' 삭제'));
+  expect(box(newest + ' 수상 내역 1번')).toHaveFocus();
   await user.click(button(newest + ' 삭제'));
   expect(oldField).toHaveFocus();
   await addSemester('{End}');
@@ -663,4 +680,86 @@ it('모바일 학기 표시 순서와 저장 순서를 구분하고 삭제 후 �
       achievements: ['abc'],
     },
   ]);
+});
+
+const missingTerm = {
+  year: new Date().getFullYear(),
+  semesterTerm: null,
+  achievements: ['기존'],
+};
+
+it('모바일 요약은 최신순으로 표시하고 누락된 학기에 대체 이름을 제공한다', () => {
+  setup(390, [
+    { year: 2020, semesterTerm: 'FIRST', achievements: ['이전'] },
+    missingTerm,
+  ]);
+  expect(
+    screen.getAllByRole('button', { name: /수상 내역 편집/ })[0],
+  ).toHaveAccessibleName('학기 미지정 수상 내역 편집, 1건');
+});
+
+it('PC에서 정렬값이 같아도 새 학기에 포커스하고 저장 순서를 유지한다', async () => {
+  const user = userEvent.setup();
+  const previous = {
+    year: 2020,
+    semesterTerm: 'FIRST',
+    achievements: ['이전'],
+  };
+  const save = setup(701, [previous, missingTerm]);
+  await user.click(screen.getByRole('combobox', { name: '학기' }));
+  await user.keyboard('{End}{Enter}');
+  await user.click(button('학기 추가'));
+  const added = box(/2학기 수상 내역 1번/);
+  expect(added).toHaveFocus();
+  expect(screen.getAllByRole('textbox', { name: /수상 내역 1번/ })).toEqual([
+    screen.getByDisplayValue('기존'),
+    added,
+    screen.getByDisplayValue('이전'),
+  ]);
+  await user.keyboard('상');
+  await user.click(save);
+  expect(mockUpdate.mock.calls[0][0].description.awards).toEqual([
+    previous,
+    missingTerm,
+    { ...missingTerm, semesterTerm: 'SECOND', achievements: ['상'] },
+  ]);
+});
+
+it.each([390, 701])(
+  '%ipx 중복 학기 중 앞 학기를 삭제해도 뒤 입력란과 편집값을 보존한다',
+  async (width) => {
+    const user = userEvent.setup();
+    const first = { year: 2024, semesterTerm: 'FIRST', achievements: ['첫째'] };
+    setup(width, [first, { ...first, achievements: ['둘째'] }]);
+    if (width === 390)
+      await user.click(
+        screen.getAllByRole('button', { name: /수상 내역 편집/ })[0],
+      );
+    const second = screen.getByDisplayValue('둘째');
+    await user.type(second, '상');
+    await user.click(screen.getAllByRole('button', { name: /1학기 삭제/ })[0]);
+    expect(screen.getByDisplayValue('둘째상')).toBe(second);
+    expect(second).toHaveFocus();
+  },
+);
+
+it('PC 연도 탐색은 활성 옵션을 화면에 표시하고 Escape는 취소, Enter는 확정한다', async () => {
+  const user = userEvent.setup();
+  setup(701);
+  const trigger = screen.getByRole('combobox', { name: '연도' });
+  const before = trigger.textContent;
+  await user.click(trigger);
+  const last = screen.getAllByRole('option').at(-1)!;
+  last.scrollIntoView = jest.fn();
+  await user.keyboard('{End}');
+  expect(last.scrollIntoView).toHaveBeenCalledWith(
+    expect.objectContaining({ block: 'nearest' }),
+  );
+  expect(trigger).toHaveAttribute('aria-activedescendant', last.id);
+  expect(last).toHaveAttribute('aria-selected', 'true');
+  await user.keyboard('{Escape}');
+  expect(trigger).toHaveTextContent(before!);
+  expect(trigger).toHaveFocus();
+  await user.keyboard('{Enter}{End}{Enter}');
+  expect(trigger).toHaveTextContent(last.textContent!);
 });

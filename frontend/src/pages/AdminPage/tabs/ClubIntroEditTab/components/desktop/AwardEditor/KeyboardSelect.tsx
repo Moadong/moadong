@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import selectIcon from '@/assets/images/icons/selectArrow.svg';
 import {
   DropDownWrapper,
@@ -7,7 +7,7 @@ import {
 } from '@/components/common/CustomDropDown/CustomDropDown.styles';
 import { DropdownTrigger } from './AwardEditor.styles';
 
-interface SemesterSelectProps<T extends string> {
+interface KeyboardSelectProps<T extends string> {
   label: string;
   width: number;
   options: readonly { value: T; label: string }[];
@@ -15,15 +15,23 @@ interface SemesterSelectProps<T extends string> {
   onSelect: (value: T) => void;
 }
 
-export default function SemesterSelect<T extends string>({
+export default function KeyboardSelect<T extends string>({
   label,
   width,
   options,
   value,
   onSelect,
-}: SemesterSelectProps<T>) {
+}: KeyboardSelectProps<T>) {
   const id = useId();
   const [active, setActive] = useState<number | null>(null);
+  const activeOption = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    activeOption.current?.scrollIntoView?.({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+  }, [active]);
+
   const selected = options.findIndex((o) => o.value === value);
   const choose = (index: number) => {
     onSelect(options[index].value);
@@ -85,6 +93,7 @@ export default function SemesterSelect<T extends string>({
           {options.map((option, index) => (
             <OptionItem
               key={option.value}
+              ref={active === index ? activeOption : undefined}
               role='option'
               id={id + '-' + index}
               aria-selected={active === index}

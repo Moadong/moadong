@@ -1,6 +1,6 @@
 import { Award, SemesterTermType } from '@/types/club';
 import { formatSemesterLabel, getAwardSortValue } from '@/utils/awardHelpers';
-import { useRowFocus } from './useEditableRows';
+import useEditableRows from './useEditableRows';
 
 export function semesterName(award: Award) {
   return formatSemesterLabel(award)?.replace(' ', '년 ') ?? '학기 미지정';
@@ -9,26 +9,35 @@ export function semesterName(award: Award) {
 export default function useAwardEditor(
   awards: Award[],
   onChange: (awards: Award[]) => void,
+  order: 'asc' | 'desc',
 ) {
-  const focus = useRowFocus(awards.length);
-  // 포커스만 최신 학기 순서로 계산하고 저장 순서는 바꾸지 않는다.
-  const sortedAwards = [...awards].sort(
-    (a, b) => getAwardSortValue(b) - getAwardSortValue(a),
-  );
+  const focus = useEditableRows(awards.length);
+  // 표시와 포커스는 PC 최신순, 모바일 편집은 과거순이다. 저장 배열은 원래 순서로 편집한다.
+  const displayOrder = (items: Award[]) =>
+    items
+      .map((award, sourceIndex) => ({ award, sourceIndex }))
+      .sort((a, b) => {
+        const diff = getAwardSortValue(a.award) - getAwardSortValue(b.award);
+        return order === 'asc' ? diff : -diff;
+      });
+  const sortedAwards = displayOrder(awards);
   const add = (year: number, semesterTerm: SemesterTermType) => {
-    const added = { year, semesterTerm, achievements: [''] };
+    const next = [...awards, { year, semesterTerm, achievements: [''] }];
     focus.focusAfterAdd(
-      awards.filter((a) => getAwardSortValue(a) > getAwardSortValue(added))
-        .length,
+      displayOrder(next).findIndex((row) => row.sourceIndex === awards.length),
     );
-    onChange([...awards, added]);
+    onChange(next);
   };
   const remove = (index: number) => {
-    focus.focusAfterDelete(index);
-    onChange(awards.filter((a) => a !== sortedAwards[index]));
+    const { sourceIndex } = sortedAwards[index];
+    focus.removeRow(sourceIndex, index);
+    onChange(awards.filter((_, i) => i !== sourceIndex));
   };
-  const update = (award: Award, achievements: string[]) => {
-    onChange(awards.map((a) => (a === award ? { ...a, achievements } : a)));
+  const update = (index: number, achievements: string[]) => {
+    const { sourceIndex } = sortedAwards[index];
+    onChange(
+      awards.map((a, i) => (i === sourceIndex ? { ...a, achievements } : a)),
+    );
   };
   return { focus, sortedAwards, add, remove, update };
 }

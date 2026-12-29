@@ -39,7 +39,7 @@ const AwardEditPage = ({
 
   const isDirty = JSON.stringify(awards) !== JSON.stringify(initialAwards);
 
-  const editor = useAwardEditor(awards, setAwards);
+  const editor = useAwardEditor(awards, setAwards, 'asc');
   const opener = useRef<HTMLButtonElement | null>(null);
   const openPicker = (button: HTMLButtonElement | null) => {
     opener.current = button;
@@ -83,12 +83,12 @@ const AwardEditPage = ({
             </Styled.EmptyCard>
           ) : (
             <Styled.AwardList>
-              {editor.sortedAwards.map((award, index) => (
+              {editor.sortedAwards.map(({ award, sourceIndex }, index) => (
                 <AwardSemesterCard
-                  key={`${award.year}-${award.semesterTerm}`}
+                  key={editor.focus.keys[sourceIndex]}
                   award={award}
                   firstRef={(el) => editor.focus.register(index, el)}
-                  onChange={(values) => editor.update(award, values)}
+                  onChange={(values) => editor.update(index, values)}
                   onDelete={() => editor.remove(index)}
                 />
               ))}

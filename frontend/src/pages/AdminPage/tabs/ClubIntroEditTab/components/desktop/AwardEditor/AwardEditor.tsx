@@ -6,7 +6,7 @@ import useAwardEditor, { semesterName } from '../../../hooks/useAwardEditor';
 import useEditableRows from '../../../hooks/useEditableRows';
 import { FieldLabel } from '../../FieldLabel';
 import * as Styled from './AwardEditor.styles';
-import SemesterSelect from './SemesterSelect';
+import KeyboardSelect from './KeyboardSelect';
 
 interface AwardEditorProps {
   awards: Award[];
@@ -37,7 +37,7 @@ const AwardEditor = ({ awards, onChange }: AwardEditorProps) => {
   const [selectedSemester, setSelectedSemester] = useState<SemesterTermType>(
     SemesterTerm.FIRST,
   );
-  const editor = useAwardEditor(awards, onChange);
+  const editor = useAwardEditor(awards, onChange, 'desc');
   const yearOptions = generateYearOptions(currentYear);
   const handleAddSemester = () => {
     const year = parseInt(selectedYear, 10);
@@ -58,14 +58,14 @@ const AwardEditor = ({ awards, onChange }: AwardEditorProps) => {
       <Styled.Label>이런 상을 받았어요</Styled.Label>
 
       <Styled.AddSemesterSection>
-        <SemesterSelect
+        <KeyboardSelect
           label='연도'
           width={120}
           options={yearOptions}
           value={selectedYear}
           onSelect={setSelectedYear}
         />
-        <SemesterSelect
+        <KeyboardSelect
           label='학기'
           width={100}
           options={SEMESTER_OPTIONS}
@@ -81,9 +81,9 @@ const AwardEditor = ({ awards, onChange }: AwardEditorProps) => {
       </Styled.AddSemesterSection>
 
       <Styled.AwardsList>
-        {editor.sortedAwards.map((award, index) => (
+        {editor.sortedAwards.map(({ award, sourceIndex }, index) => (
           <SemesterItem
-            key={`${award.year}-${award.semesterTerm}`}
+            key={editor.focus.keys[sourceIndex]}
             award={award}
             index={index}
             editor={editor}
@@ -109,12 +109,12 @@ function SemesterItem({
   const id = useId();
   const add = () => {
     rows.focusAfterAdd();
-    editor.update(award, [...achievements, '']);
+    editor.update(index, [...achievements, '']);
   };
   const remove = (row: number) => {
     rows.removeRow(row);
     editor.update(
-      award,
+      index,
       achievements.filter((_, i) => i !== row),
     );
   };
@@ -150,7 +150,7 @@ function SemesterItem({
                 value={value}
                 onChange={(e) =>
                   editor.update(
-                    award,
+                    index,
                     achievements.map((v, i) =>
                       i === row ? e.target.value : v,
                     ),

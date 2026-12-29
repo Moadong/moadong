@@ -6,7 +6,7 @@ import ClearButton from '@/pages/AdminPage/components/ClearButton';
 import { Award } from '@/types/club';
 import { formatSemesterLabel } from '@/utils/awardHelpers';
 import { semesterName } from '../../../hooks/useAwardEditor';
-import { useRowFocus } from '../../../hooks/useEditableRows';
+import useRowFocus from '../../../hooks/useRowFocus';
 import { FieldLabel } from '../../FieldLabel';
 import * as Styled from './AwardSemesterCard.styles';
 

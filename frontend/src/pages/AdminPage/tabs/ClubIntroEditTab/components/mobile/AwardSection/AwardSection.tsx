@@ -1,6 +1,11 @@
 import rightArrowIcon from '@/assets/images/icons/right_arrow_icon.svg';
 import { Award } from '@/types/club';
-import { formatSemesterLabel, getAwardSortValue } from '@/utils/awardHelpers';
+import {
+  formatSemesterLabel,
+  getAwardKey,
+  getAwardSortValue,
+} from '@/utils/awardHelpers';
+import { semesterName } from '../../../hooks/useAwardEditor';
 import * as Styled from './AwardSection.styles';
 
 interface AwardSectionProps {
@@ -32,11 +37,11 @@ const AwardSection = ({ awards, onNavigate }: AwardSectionProps) => {
             </Styled.NavButton>
           </Styled.AwardRow>
         ) : (
-          sortedAwards.map((award) => (
+          sortedAwards.map((award, index) => (
             <Styled.AwardRow
               type='button'
-              aria-label={`${formatSemesterLabel(award)} 수상 내역 편집, ${award.achievements.length}건`}
-              key={`${award.year}-${award.semesterTerm}`}
+              aria-label={`${semesterName(award)} 수상 내역 편집, ${award.achievements.length}건`}
+              key={getAwardKey(award, index)}
               onClick={() => onNavigate?.(award)}
             >
               <Styled.SemesterChip>
