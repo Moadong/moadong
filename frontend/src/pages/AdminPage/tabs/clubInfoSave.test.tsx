@@ -1,9 +1,17 @@
-import { PropsWithChildren } from 'react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { PropsWithChildren, useLayoutEffect } from 'react';
+import {
+  MemoryRouter,
+  Outlet,
+  Route,
+  Routes,
+  useOutletContext,
+} from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import fetchMock from 'jest-fetch-mock';
 import { queryKeys } from '@/constants/queryKeys';
+import { clubQueries, useGetClubDetail } from '@/hooks/Queries/useClub';
+import type { ClubDetail } from '@/types/club';
 import useClubInfoEdit from './ClubInfoEditTab/hooks/useClubInfoEdit';
 import useClubIntroEdit from './ClubIntroEditTab/hooks/useClubIntroEdit';
 
@@ -25,6 +33,12 @@ const original = {
   awards: [{ year: 2024, semesterTerm: 'FIRST', achievements: ['입상'] }],
   faqs: [{ question: '질문', answer: '답변' }],
 };
+
+// 캐시 변경은 화면에 전달하되 GET 요청 시점은 각 테스트에서 제어한다.
+function ClubOutlet() {
+  const { data } = useGetClubDetail('club', { enabled: false });
+  return <Outlet context={data} />;
+}
 
 function setup<T>(
   hook: () => T,
@@ -48,7 +62,7 @@ function setup<T>(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <Routes>
-          <Route element={<Outlet context={club} />}>
+          <Route element={<ClubOutlet />}>
             <Route index element={children} />
           </Route>
         </Routes>
@@ -235,4 +249,102 @@ it('인재상 본문만 교체할 때 null 태그를 그대로 보낸다', async
     tags: null,
     content: '교체',
   });
+});
+
+async function refetchIntro(client: QueryClient, introDescription: string) {
+  const club = client.getQueryData<ClubDetail>(queryKeys.club.detail('club'));
+  fetchMock.mockResponseOnce(
+    JSON.stringify({
+      club: { ...club, description: { ...original, introDescription } },
+    }),
+    { headers: { 'Content-Type': 'application/json' } },
+  );
+  await act(async () => {
+    await client.fetchQuery({
+      ...clubQueries.detail('club'),
+      staleTime: 0,
+      retry: false,
+    });
+  });
+}
+
+it('편집 전 재조회 결과가 반영된 첫 화면부터 새 원문과 한도를 함께 보여준다', async () => {
+  const client = new QueryClient();
+  const fresh = '새'.repeat(540);
+  const frames: [string, number][] = [];
+  setup(
+    function useObservedEditor() {
+      const editor = useClubIntroEdit();
+      const club = useOutletContext<ClubDetail>();
+      useLayoutEffect(() => {
+        if (club.description.introDescription === fresh) {
+          frames.push([
+            editor.introDescription,
+            editor.fieldLimits.introDescription.maxLength,
+          ]);
+        }
+      });
+    },
+    original,
+    client,
+  );
+
+  await refetchIntro(client, fresh);
+  await waitFor(() => expect(frames[0]).toEqual([fresh, 540]));
+});
+
+function useEditorWithClub() {
+  return { ...useClubIntroEdit(), club: useOutletContext<ClubDetail>() };
+}
+
+it('편집 중 재조회는 초안과 기존 한도를 유지하고 원복 시 무시했던 응답을 다시 적용하지 않는다', async () => {
+  const client = new QueryClient();
+  const editor = setup(useEditorWithClub, original, client);
+  const draft = '수'.repeat(580);
+  act(() => editor.current.setIntroDescription(draft));
+  const fresh = '새'.repeat(540);
+  await refetchIntro(client, fresh);
+  await waitFor(() =>
+    expect(editor.current.club.description.introDescription).toBe(fresh),
+  );
+  expect(editor.current.introDescription).toBe(draft);
+  expect(editor.current.fieldLimits.introDescription.maxLength).toBe(600);
+  act(() => editor.current.setIntroDescription(original.introDescription));
+  expect(editor.current.isDirty).toBe(false);
+  expect(editor.current.introDescription).toBe(original.introDescription);
+  await refetchIntro(client, '다'.repeat(510));
+  await waitFor(() =>
+    expect(editor.current.fieldLimits.introDescription.maxLength).toBe(510),
+  );
+});
+
+it('저장 응답과 재조회가 늦게 와도 요청 뒤 늘린 장문은 남기고 재전송을 차단한다', async () => {
+  const client = new QueryClient();
+  const editor = setup(useEditorWithClub, original, client);
+  let complete!: (body: string) => void;
+  const pending = new Promise<string>((resolve) => {
+    complete = resolve;
+  });
+  fetchMock.mockResponseOnce(() => pending);
+  const sent = '가'.repeat(550);
+  const next = '나'.repeat(580);
+  act(() => editor.current.setIntroDescription(sent));
+  act(() => editor.current.handleUpdateClub());
+  expect((await requestBody()).description.introDescription).toBe(sent);
+  await waitFor(() => expect(editor.current.isPending).toBe(true));
+  act(() => editor.current.setIntroDescription(next));
+  complete('');
+  await waitFor(() => expect(editor.current.isPending).toBe(false));
+  const fresh = '다'.repeat(520);
+  await refetchIntro(client, fresh);
+  await waitFor(() =>
+    expect(editor.current.club.description.introDescription).toBe(fresh),
+  );
+  expect(editor.current.introDescription).toBe(next);
+  expect(editor.current.fieldLimits.introDescription.helperText).toContain(
+    '580 / 550',
+  );
+  act(() => editor.current.handleUpdateClub());
+  expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('초과'));
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });

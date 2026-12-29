@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   ACTIVITY_DESCRIPTION_MAX,
@@ -24,19 +24,21 @@ const useClubIntroEdit = () => {
   const clubDetail = useOutletContext<ClubDetail | null>();
   const { mutate: updateClub, isPending } = useUpdateClubDetail(clubDetail?.id);
   const description = clubDetail?.description ?? EMPTY_CLUB_DESCRIPTION;
+  const [lastDescription, setLastDescription] = useState(description);
   const [saved, setSaved] = useState(description);
   const [draft, setDraft] = useState(description);
 
   const isDirty =
     draft !== saved && JSON.stringify(draft) !== JSON.stringify(saved);
 
-  useEffect(() => {
-    if (!isDirty) {
+  if (lastDescription !== description) {
+    // 편집 중 건너뛴 응답은 초안을 원복해도 다시 적용하지 않는다.
+    setLastDescription(description);
+    if (!isDirty && !isPending) {
       setSaved(description);
       setDraft(description);
     }
-    // 편집 중에는 재조회로 입력을 덮지 않고, 원복할 때 이전 응답을 다시 적용하지 않는다.
-  }, [description]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   // 저장 전에는 삭제한 분량을 다시 입력할 수 있어야 한다. 서버와 동일한 UTF-16 길이를 쓴다.
   const fieldLimits = {
