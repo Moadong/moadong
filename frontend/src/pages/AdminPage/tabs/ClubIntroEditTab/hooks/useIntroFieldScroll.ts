@@ -52,7 +52,7 @@ function getEditingLine(field: HTMLTextAreaElement) {
 }
 
 function getScrollTarget(
-  field: HTMLInputElement | HTMLTextAreaElement,
+  field: HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement,
   box: DOMRect,
   availableHeight: number,
 ) {
@@ -83,7 +83,8 @@ export default function useIntroFieldScroll(enabled: boolean) {
       if (
         !(
           field instanceof HTMLTextAreaElement ||
-          field instanceof HTMLInputElement
+          field instanceof HTMLInputElement ||
+          (field instanceof HTMLButtonElement && field.closest(SCROLL_ROW))
         ) ||
         !container.contains(field)
       )
@@ -110,8 +111,13 @@ export default function useIntroFieldScroll(enabled: boolean) {
       if (floating) {
         const overlapsFloating =
           box.left < floating.right && floating.left < box.right;
+        // 지우기 버튼(22px)으로 이동해도 입력 한 줄(22.4px)을 기준으로 여백을 유지한다.
+        const input =
+          field instanceof HTMLButtonElement
+            ? (control.querySelector('input') ?? field)
+            : field;
         const fitsAboveFloating =
-          floating.top - start >= field.getBoundingClientRect().height;
+          floating.top - start >= input.getBoundingClientRect().height;
         // 한 줄도 위에 놓을 수 없으면 입력과 지우기 버튼이 플로팅 버튼 왼쪽에 오도록 한다.
         if (overlapsFloating && !fitsAboveFloating) {
           control.style.setProperty(

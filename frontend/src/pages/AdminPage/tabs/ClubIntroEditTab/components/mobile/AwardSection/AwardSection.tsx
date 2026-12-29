@@ -21,7 +21,11 @@ const AwardSection = ({ awards, onNavigate }: AwardSectionProps) => {
       </Styled.Header>
       <Styled.Card>
         {isEmpty ? (
-          <Styled.AwardRow onClick={() => onNavigate?.()}>
+          <Styled.AwardRow
+            type='button'
+            aria-label='수상 내역 편집, 없음'
+            onClick={() => onNavigate?.()}
+          >
             <Styled.EmptyText>없음</Styled.EmptyText>
             <Styled.NavButton>
               <img src={rightArrowIcon} alt='편집' />
@@ -30,6 +34,8 @@ const AwardSection = ({ awards, onNavigate }: AwardSectionProps) => {
         ) : (
           sortedAwards.map((award) => (
             <Styled.AwardRow
+              type='button'
+              aria-label={`${formatSemesterLabel(award)} 수상 내역 편집, ${award.achievements.length}건`}
               key={`${award.year}-${award.semesterTerm}`}
               onClick={() => onNavigate?.(award)}
             >

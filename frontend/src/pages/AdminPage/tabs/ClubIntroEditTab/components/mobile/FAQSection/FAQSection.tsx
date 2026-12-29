@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import closeCircleIcon from '@/assets/images/icons/close_circle_icon.svg';
 import { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX } from '@/constants/adminFieldLimits';
 import {
@@ -8,52 +9,63 @@ import AddItemButton from '@/pages/AdminPage/components/AddItemButton/AddItemBut
 import ClearableTextArea from '@/pages/AdminPage/components/ClearableTextArea/ClearableTextArea';
 import ClearButton from '@/pages/AdminPage/components/ClearButton';
 import { FAQ } from '@/types/club';
+import useFAQEditor from '../../../hooks/useFAQEditor';
+import { FAQFieldLabels } from '../../FieldLabel';
 import * as Styled from './FAQSection.styles';
 
 interface FAQItemEditorProps {
   faq: FAQ;
   index: number;
-  onChange: (index: number, field: keyof FAQ, value: string) => void;
-  onDelete: (index: number) => void;
+  editor: ReturnType<typeof useFAQEditor>;
 }
 
-const FAQItemEditor = ({
-  faq,
-  index,
-  onChange,
-  onDelete,
-}: FAQItemEditorProps) => (
-  <Styled.FAQCard>
-    <Styled.QuestionRow>
-      <Styled.QuestionContent data-intro-scroll=''>
-        <Styled.FAQNumber>Q{index + 1}</Styled.FAQNumber>
-        <Styled.QuestionInput
-          value={faq.question}
-          onChange={(e) => onChange(index, 'question', e.target.value)}
-          placeholder={FAQ_QUESTION_PLACEHOLDER}
-          maxLength={FAQ_QUESTION_MAX}
-        />
-      </Styled.QuestionContent>
-      <ClearButton onClick={() => onDelete(index)} type='button'>
-        <img src={closeCircleIcon} alt='삭제' />
-      </ClearButton>
-    </Styled.QuestionRow>
-    <Styled.AnswerWrapper>
-      <Styled.AnswerCard data-intro-scroll=''>
-        <ClearableTextArea
-          value={faq.answer}
-          onChange={(value) => onChange(index, 'answer', value)}
-          placeholder={FAQ_ANSWER_PLACEHOLDER}
-          maxLength={FAQ_ANSWER_MAX}
-        />
-      </Styled.AnswerCard>
-      <Styled.CharCount>
-        질문: {faq.question.length}/{FAQ_QUESTION_MAX} | 답변:{' '}
-        {faq.answer.length}/{FAQ_ANSWER_MAX}
-      </Styled.CharCount>
-    </Styled.AnswerWrapper>
-  </Styled.FAQCard>
-);
+const FAQItemEditor = ({ faq, index, editor }: FAQItemEditorProps) => {
+  const id = useId();
+
+  return (
+    <Styled.FAQCard>
+      <FAQFieldLabels id={id} index={index} faq={faq} />
+      <Styled.QuestionRow>
+        <Styled.QuestionContent data-intro-scroll=''>
+          <Styled.FAQNumber>Q{index + 1}</Styled.FAQNumber>
+          <Styled.QuestionInput
+            ref={(el) => editor.rows.register(index, el)}
+            id={id + '-question'}
+            aria-describedby={id + '-question-count'}
+            value={faq.question}
+            onChange={(e) => editor.update(index, 'question', e.target.value)}
+            placeholder={FAQ_QUESTION_PLACEHOLDER}
+            maxLength={FAQ_QUESTION_MAX}
+          />
+        </Styled.QuestionContent>
+        <ClearButton
+          aria-label={`FAQ ${index + 1}번 삭제`}
+          onClick={() => editor.remove(index)}
+          type='button'
+        >
+          <img src={closeCircleIcon} alt='' />
+        </ClearButton>
+      </Styled.QuestionRow>
+      <Styled.AnswerWrapper>
+        <Styled.AnswerCard data-intro-scroll=''>
+          <ClearableTextArea
+            id={id + '-answer'}
+            describedBy={id + '-answer-count'}
+            clearLabel={`FAQ ${index + 1}번 답변 지우기`}
+            value={faq.answer}
+            onChange={(value) => editor.update(index, 'answer', value)}
+            placeholder={FAQ_ANSWER_PLACEHOLDER}
+            maxLength={FAQ_ANSWER_MAX}
+          />
+        </Styled.AnswerCard>
+        <Styled.CharCount>
+          질문: {faq.question.length}/{FAQ_QUESTION_MAX} | 답변:{' '}
+          {faq.answer.length}/{FAQ_ANSWER_MAX}
+        </Styled.CharCount>
+      </Styled.AnswerWrapper>
+    </Styled.FAQCard>
+  );
+};
 
 interface FAQSectionProps {
   faqs: FAQ[];
@@ -61,24 +73,7 @@ interface FAQSectionProps {
 }
 
 const FAQSection = ({ faqs, onChange }: FAQSectionProps) => {
-  const handleFieldChange = (
-    index: number,
-    field: keyof FAQ,
-    value: string,
-  ) => {
-    onChange(
-      faqs.map((faq, i) => (i === index ? { ...faq, [field]: value } : faq)),
-    );
-  };
-
-  const handleDelete = (index: number) => {
-    onChange(faqs.filter((_, i) => i !== index));
-  };
-
-  const handleAdd = () => {
-    onChange([...faqs, { question: '', answer: '' }]);
-  };
-
+  const editor = useFAQEditor(faqs, onChange);
   return (
     <Styled.Wrapper>
       <Styled.Header>
@@ -89,7 +84,12 @@ const FAQSection = ({ faqs, onChange }: FAQSectionProps) => {
           <Styled.EmptyDescription>
             지원자들의 자주 묻는 질문에 답변해보세요
           </Styled.EmptyDescription>
-          <AddItemButton withIcon onClick={handleAdd} type='button'>
+          <AddItemButton
+            withIcon
+            ref={(el) => editor.rows.registerAdd(el)}
+            onClick={editor.add}
+            type='button'
+          >
             FAQ 추가
           </AddItemButton>
         </Styled.EmptyCard>
@@ -97,14 +97,18 @@ const FAQSection = ({ faqs, onChange }: FAQSectionProps) => {
         <>
           {faqs.map((faq, index) => (
             <FAQItemEditor
-              key={index}
+              key={editor.rows.keys[index]}
               faq={faq}
               index={index}
-              onChange={handleFieldChange}
-              onDelete={handleDelete}
+              editor={editor}
             />
           ))}
-          <AddItemButton withIcon onClick={handleAdd} type='button'>
+          <AddItemButton
+            withIcon
+            ref={(el) => editor.rows.registerAdd(el)}
+            onClick={editor.add}
+            type='button'
+          >
             FAQ 추가
           </AddItemButton>
         </>

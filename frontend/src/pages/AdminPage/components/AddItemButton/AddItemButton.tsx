@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 import styled from 'styled-components';
 import { semanticColors } from '@/styles/theme/semanticColors';
 import { setTypography, typography } from '@/styles/theme/typography';
@@ -48,6 +48,7 @@ const AddItemRoot = styled.button<{ $withIcon: boolean }>`
 
 interface AddItemButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   withIcon?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 const AddItemButton = ({
