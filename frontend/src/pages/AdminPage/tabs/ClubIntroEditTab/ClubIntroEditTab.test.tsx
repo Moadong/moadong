@@ -129,10 +129,16 @@ it.each([700, 701])(
       idealCandidate: { tags: ['사진'], content: '사진 초보' },
     });
     act(() => mockUpdate.mock.calls[0][1].onError(new Error('실패')));
+    expect(window.alert).toHaveBeenCalledWith(
+      '동아리 상세 정보 수정에 실패했습니다: 실패',
+    );
     expect(candidate).toHaveValue('사진 초보');
     await user.click(save);
     expect(mockUpdate).toHaveBeenCalledTimes(2);
     act(() => mockUpdate.mock.calls[1][1].onSuccess());
+    expect(window.alert).toHaveBeenLastCalledWith(
+      '동아리 상세 정보가 성공적으로 수정되었습니다.',
+    );
     expect(save).toHaveProperty('disabled', width === 700);
   },
 );
@@ -303,8 +309,32 @@ it('모바일 수상 저장에 함께 보낸 소개가 600자에서 550자로 �
     awards: [{ ...award, achievements: ['기존상'] }],
   });
   act(() => mockUpdate.mock.calls[0][1].onSuccess());
+  expect(mockTrack).not.toHaveBeenCalledWith(
+    ADMIN_EVENT.CLUB_UPDATE_BUTTON_CLICKED,
+    expect.anything(),
+  );
+  expect(window.alert).not.toHaveBeenCalled();
   expect(screen.getByLabelText(label)).toHaveAccessibleDescription('550 / 550');
   expect(button('저장하기')).toBeDisabled();
+});
+
+it('마지막 수상 내역을 지운 뒤 저장에 실패하면 수상 오류를 안내하고 삭제한 초안을 유지한다', async () => {
+  const user = userEvent.setup();
+  setup(390, [{ year: 2024, semesterTerm: 'FIRST', achievements: ['기존'] }]);
+  await user.click(button(/수상 내역 편집/));
+  await user.click(button(/학기 삭제/));
+  await user.click(button('저장하기'));
+  expect(mockUpdate.mock.calls[0][0].description.awards).toEqual([]);
+  act(() => mockUpdate.mock.calls[0][1].onError(new Error('실패')));
+  expect(window.alert).toHaveBeenCalledWith(
+    '수상 내역 수정에 실패했습니다: 실패',
+  );
+  expect(mockTrack).not.toHaveBeenCalledWith(
+    ADMIN_EVENT.CLUB_UPDATE_BUTTON_CLICKED,
+    expect.anything(),
+  );
+  expect(screen.queryByText('기존')).not.toBeInTheDocument();
+  expect(button('저장하기')).toBeEnabled();
 });
 
 it('이전 요청이 진행 중일 때 모바일 수상 저장을 눌러도 편집 화면을 닫지 않는다', async () => {

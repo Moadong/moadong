@@ -63,7 +63,14 @@ const useClubIntroEdit = () => {
   const edit = (changes: Partial<DetailedDescription>) =>
     setDraft((prev) => ({ ...prev, ...changes }));
 
-  const save = (newAwards?: Award[]) => {
+  const submitDescription = (
+    submitted: DetailedDescription,
+    callbacks: {
+      onSubmit?: () => void;
+      onSuccess?: () => void;
+      onError: (error: Error) => void;
+    },
+  ) => {
     if (!clubDetail?.id) {
       alert('클럽 정보가 로드되지 않았습니다.');
       return;
@@ -74,12 +81,7 @@ const useClubIntroEdit = () => {
       return;
     }
 
-    if (!newAwards) {
-      trackEvent(ADMIN_EVENT.CLUB_UPDATE_BUTTON_CLICKED, { section: 'intro' });
-    }
-
-    // 모바일 수상 저장도 소개 전체를 전송한다. 요청 후 입력한 내용은 draft에 남긴다.
-    const submitted = newAwards ? { ...draft, awards: newAwards } : draft;
+    callbacks.onSubmit?.();
     updateClub(
       {
         name: clubDetail.name,
@@ -94,17 +96,35 @@ const useClubIntroEdit = () => {
       },
       {
         onSuccess: () => {
+          // 요청 뒤 추가로 편집한 초안은 유지하고 실제 전송한 내용만 저장 기준으로 삼는다.
           setSaved(submitted);
-          if (!newAwards)
-            alert('동아리 상세 정보가 성공적으로 수정되었습니다.');
+          callbacks.onSuccess?.();
         },
-        onError: (error) => {
-          const target = newAwards ? '수상 내역' : '동아리 상세 정보';
-          alert(`${target} 수정에 실패했습니다: ${error.message}`);
-        },
+        onError: callbacks.onError,
       },
     );
   };
+
+  const handleUpdateClub = () =>
+    submitDescription(draft, {
+      onSubmit: () =>
+        trackEvent(ADMIN_EVENT.CLUB_UPDATE_BUTTON_CLICKED, {
+          section: 'intro',
+        }),
+      onSuccess: () => alert('동아리 상세 정보가 성공적으로 수정되었습니다.'),
+      onError: (error) =>
+        alert(`동아리 상세 정보 수정에 실패했습니다: ${error.message}`),
+    });
+
+  // 모바일 수상 편집 화면은 저장과 동시에 닫히므로 실패할 때만 알린다.
+  const handleUpdateClubWithAwards = (awards: Award[]) =>
+    submitDescription(
+      { ...draft, awards },
+      {
+        onError: (error) =>
+          alert(`수상 내역 수정에 실패했습니다: ${error.message}`),
+      },
+    );
 
   return {
     fieldLimits,
@@ -129,8 +149,8 @@ const useClubIntroEdit = () => {
     setFaqs: (faqs: FAQ[]) => edit({ faqs }),
     isDirty,
     isPending,
-    handleUpdateClub: () => save(),
-    handleUpdateClubWithAwards: save,
+    handleUpdateClub,
+    handleUpdateClubWithAwards,
   };
 };
 
