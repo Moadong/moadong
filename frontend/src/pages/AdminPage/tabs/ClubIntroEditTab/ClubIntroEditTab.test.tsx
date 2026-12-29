@@ -58,7 +58,7 @@ const description = {
   benefits: '대여',
   faqs: [{ id: 'faq', question: '질문', answer: '답변' }],
 };
-function setup(width: number) {
+function setup(width: number, awards: unknown[] = []) {
   window.innerWidth = width;
   jest.spyOn(window, 'alert').mockImplementation(() => {});
   jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -67,7 +67,16 @@ function setup(width: number) {
       <ThemeProvider theme={theme}>
         <MemoryRouter>
           <Routes>
-            <Route element={<Outlet context={{ id: 'club', description }} />}>
+            <Route
+              element={
+                <Outlet
+                  context={{
+                    id: 'club',
+                    description: { ...description, awards },
+                  }}
+                />
+              }
+            >
               <Route index element={<ClubIntroEditTab />} />
             </Route>
           </Routes>
@@ -166,9 +175,7 @@ describe('소개 입력란의 상하단 가림', () => {
   it('화면에 보이는 FAQ 답변은 라벨이 연결되어도 이동하지 않는다', async () => {
     const save = setup(320);
     const answer = screen.getByDisplayValue('답변');
-    const label = document.createElement('label');
-    label.htmlFor = answer.id = 'faq-answer';
-    answer.parentElement!.append(label);
+    expect(screen.getByLabelText('FAQ 1번 답변')).toBe(answer);
     const scroll = jest.spyOn(window, 'scrollBy').mockImplementation(() => {});
     bounds(save.parentElement!, 488, 568);
     const row = answer.closest('[data-intro-scroll]')!;
@@ -468,4 +475,291 @@ describe('소개 입력란의 상하단 가림', () => {
       expect(scroll).toHaveBeenCalledWith(0, 28);
     },
   );
+});
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const box = (name: string | RegExp) => screen.getByRole('textbox', { name });
+
+it.each([700, 701])(
+  '%ipx FAQ 번호, 설명과 삭제 후 포커스를 함께 갱신한다',
+  async (width) => {
+    const user = userEvent.setup();
+    const save = setup(width);
+    const add = () => button(/FAQ 추가/);
+    expect(box('FAQ 1번 질문')).toHaveAccessibleDescription(
+      '2자 입력, 최대 100자',
+    );
+    expect(box('FAQ 1번 답변')).toHaveAccessibleDescription(
+      '2자 입력, 최대 300자',
+    );
+    await user.click(add());
+    expect(box('FAQ 2번 질문')).toHaveFocus();
+    await user.click(add());
+    const third = box('FAQ 3번 질문');
+    await user.keyboard('abc');
+    expect(third).toHaveAccessibleDescription('3자 입력, 최대 100자');
+    expect(box('FAQ 3번 답변')).toHaveAccessibleDescription(
+      '0자 입력, 최대 300자',
+    );
+    const ids = Array.from(document.querySelectorAll('[id]'), (el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    await user.click(button('FAQ 2번 삭제'));
+    expect(box('FAQ 2번 질문')).toBe(third);
+    expect(third).toHaveFocus();
+    await user.click(save);
+    expect(mockUpdate.mock.calls[0][0].description.faqs).toEqual([
+      ...description.faqs,
+      { question: 'abc', answer: '' },
+    ]);
+    await user.click(button('FAQ 2번 삭제'));
+    expect(box('FAQ 1번 질문')).toHaveFocus();
+    await user.click(button('FAQ 1번 삭제'));
+    expect(add()).toHaveFocus();
+  },
+);
+
+it.each(['{Enter}', ' '])(
+  '모바일 답변과 수상 내역에서 Tab 이동 및 %s 지우기 후 입력으로 복귀한다',
+  async (key) => {
+    const user = userEvent.setup();
+    setup(375);
+    async function clear(field: HTMLElement, name: RegExp) {
+      await user.click(field);
+      await user.tab();
+      expect(button(name)).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(field).toHaveFocus();
+      await user.tab();
+      await user.keyboard(key);
+      expect(field).toHaveFocus();
+      expect(field).toHaveValue('');
+    }
+    await clear(box('FAQ 1번 답변'), /FAQ 1번 답변 지우기/);
+    await user.click(button(/수상 내역 편집/));
+    await user.click(screen.getByText('학기 추가'));
+    await user.click(button('추가하기'));
+    const first = box(/년 [12]학기 수상 내역 1번/);
+    expect(first).toHaveFocus();
+    await user.keyboard('abc');
+    await clear(first, /수상 내역 1번 내용 지우기/);
+    await user.click(button(/년 [12]학기 수상내역 추가/));
+    expect(box(/수상 내역 2번/)).toHaveFocus();
+    await user.click(button(/년 [12]학기 삭제/));
+    expect(screen.getByText('학기 추가').closest('button')).toHaveFocus();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  },
+);
+
+it('PC에서 수상 행과 학기 삭제 후 표시 순서의 이웃으로 이동한다', async () => {
+  const user = userEvent.setup();
+  setup(701);
+  const add = button('학기 추가');
+  await user.click(add);
+  const first = box(/1학기 수상 내역 1번/);
+  expect(first).toHaveFocus();
+  await user.click(button(/1학기 수상 내역 추가/));
+  const second = box(/1학기 수상 내역 2번/);
+  expect(second).toHaveFocus();
+  await user.keyboard('abc');
+  await user.click(button(/1학기 수상 내역 1번 삭제/));
+  expect(box(/1학기 수상 내역 1번/)).toBe(second);
+  expect(second).toHaveFocus();
+  await user.click(button(/1학기 삭제/));
+  expect(add).toHaveFocus();
+});
+
+it('모바일 학기 선택을 키보드로 변경하고 취소하면 여는 버튼으로 돌아간다', async () => {
+  const user = userEvent.setup();
+  setup(375);
+  await user.click(screen.getByText('없음'));
+  const open = screen.getByText('학기 추가').closest('button')!;
+  await user.click(open);
+  const list = screen.getByRole('listbox', { name: '학기를 선택해주세요' });
+  expect(list).toHaveFocus();
+  const before = list.getAttribute('aria-activedescendant');
+  await user.keyboard('{ArrowUp}');
+  expect(list.getAttribute('aria-activedescendant')).not.toBe(before);
+  await user.keyboard('{Escape}');
+  expect(open).toHaveFocus();
+});
+
+it('PC 학기를 키보드로 선택하고 최신 학기를 삭제하면 이전 학기에 포커스한다', async () => {
+  const user = userEvent.setup();
+  setup(701);
+  const add = button('학기 추가');
+  await user.click(add);
+  const first = box(/1학기 수상 내역 1번/);
+  const term = screen.getByRole('combobox', { name: '학기' });
+  act(() => term.focus());
+  await user.keyboard('{Enter}{ArrowDown}{Enter}');
+  await user.click(add);
+  expect(box(/2학기 수상 내역 1번/)).toHaveFocus();
+  await user.click(button(/2학기 삭제/));
+  expect(first).toHaveFocus();
+});
+
+it('낮은 화면에서 수상 지우기 버튼에 포커스해도 학기 추가 버튼을 피한다', async () => {
+  setup(320);
+  fireEvent.click(screen.getByText('없음'));
+  fireEvent.click(screen.getByText('학기 추가'));
+  fireEvent.click(button('추가하기'));
+  const field = box(/수상 내역 1번/);
+  fireEvent.change(field, { target: { value: '상' } });
+  const row = field.closest<HTMLElement>('[data-intro-scroll]')!;
+  const clear = button(/내용 지우기/);
+  const rect = (
+    el: Element,
+    top: number,
+    bottom: number,
+    left = 0,
+    right = 300,
+  ) =>
+    jest.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+      top,
+      bottom,
+      left,
+      right,
+      height: bottom - top,
+    } as DOMRect);
+  rect(document.querySelector('header')!, 0, 48);
+  rect(button('저장하기').parentElement!, 139, 219);
+  rect(button('학기 추가'), 70, 118, 252);
+  rect(row, 70, 122);
+  rect(field, 85, 108);
+  rect(clear, 85, 107, 216, 238);
+  act(() => clear.focus());
+  await act(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+  expect(row.style.getPropertyValue(AWARD_BUTTON_OVERLAP)).toBe('48px');
+});
+
+it('모바일 학기 표시 순서와 저장 순서를 구분하고 삭제 후 인접 학기로 이동한다', async () => {
+  const user = userEvent.setup();
+  setup(390);
+  await user.click(button(/수상 내역 편집/));
+  const addSemester = async (key: string) => {
+    await user.click(
+      screen.getAllByRole('button', { name: '학기 추가' }).at(-1)!,
+    );
+    await user.keyboard(key);
+    const selected = screen.getByRole('option', { selected: true });
+    const [year, term] = selected.textContent!.split(' ');
+    await user.keyboard('{Tab}{Enter}');
+    const label = year + '년 ' + term;
+    expect(box(label + ' 수상 내역 1번')).toHaveFocus();
+    await user.keyboard('abc');
+    return label;
+  };
+  const oldest = await addSemester('{Home}');
+  const newest = await addSemester('{End}');
+  const oldField = box(oldest + ' 수상 내역 1번');
+  const middle = await addSemester('{Home}');
+  expect(screen.getAllByRole('textbox', { name: /수상 내역 1번/ })).toEqual([
+    oldField,
+    box(middle + ' 수상 내역 1번'),
+    box(newest + ' 수상 내역 1번'),
+  ]);
+  await user.click(button(middle + ' 삭제'));
+  expect(box(newest + ' 수상 내역 1번')).toHaveFocus();
+  await user.click(button(newest + ' 삭제'));
+  expect(oldField).toHaveFocus();
+  await addSemester('{End}');
+  await user.click(button('저장하기'));
+  const awards = mockUpdate.mock.calls[0][0].description.awards;
+  expect(awards).toEqual([
+    {
+      year: Number(oldest.slice(0, 4)),
+      semesterTerm: 'FIRST',
+      achievements: ['abc'],
+    },
+    {
+      year: Number(newest.slice(0, 4)),
+      semesterTerm: 'SECOND',
+      achievements: ['abc'],
+    },
+  ]);
+});
+
+const missingTerm = {
+  year: new Date().getFullYear(),
+  semesterTerm: null,
+  achievements: ['기존'],
+};
+
+it('모바일 요약은 최신순으로 표시하고 누락된 학기에 대체 이름을 제공한다', () => {
+  setup(390, [
+    { year: 2020, semesterTerm: 'FIRST', achievements: ['이전'] },
+    missingTerm,
+  ]);
+  expect(
+    screen.getAllByRole('button', { name: /수상 내역 편집/ })[0],
+  ).toHaveAccessibleName('학기 미지정 수상 내역 편집, 1건');
+});
+
+it('PC에서 정렬값이 같아도 새 학기에 포커스하고 저장 순서를 유지한다', async () => {
+  const user = userEvent.setup();
+  const previous = {
+    year: 2020,
+    semesterTerm: 'FIRST',
+    achievements: ['이전'],
+  };
+  const save = setup(701, [previous, missingTerm]);
+  await user.click(screen.getByRole('combobox', { name: '학기' }));
+  await user.keyboard('{End}{Enter}');
+  await user.click(button('학기 추가'));
+  const added = box(/2학기 수상 내역 1번/);
+  expect(added).toHaveFocus();
+  expect(screen.getAllByRole('textbox', { name: /수상 내역 1번/ })).toEqual([
+    screen.getByDisplayValue('기존'),
+    added,
+    screen.getByDisplayValue('이전'),
+  ]);
+  await user.keyboard('상');
+  await user.click(save);
+  expect(mockUpdate.mock.calls[0][0].description.awards).toEqual([
+    previous,
+    missingTerm,
+    { ...missingTerm, semesterTerm: 'SECOND', achievements: ['상'] },
+  ]);
+});
+
+it.each([390, 701])(
+  '%ipx 중복 학기 중 앞 학기를 삭제해도 뒤 입력란과 편집값을 보존한다',
+  async (width) => {
+    const user = userEvent.setup();
+    const first = { year: 2024, semesterTerm: 'FIRST', achievements: ['첫째'] };
+    setup(width, [first, { ...first, achievements: ['둘째'] }]);
+    if (width === 390)
+      await user.click(
+        screen.getAllByRole('button', { name: /수상 내역 편집/ })[0],
+      );
+    const second = screen.getByDisplayValue('둘째');
+    await user.type(second, '상');
+    await user.click(screen.getAllByRole('button', { name: /1학기 삭제/ })[0]);
+    expect(screen.getByDisplayValue('둘째상')).toBe(second);
+    expect(second).toHaveFocus();
+  },
+);
+
+it('PC 연도 탐색은 활성 옵션을 화면에 표시하고 Escape는 취소, Enter는 확정한다', async () => {
+  const user = userEvent.setup();
+  setup(701);
+  const trigger = screen.getByRole('combobox', { name: '연도' });
+  const before = trigger.textContent;
+  await user.click(trigger);
+  const last = screen.getAllByRole('option').at(-1)!;
+  last.scrollIntoView = jest.fn();
+  await user.keyboard('{End}');
+  expect(last.scrollIntoView).toHaveBeenCalledWith(
+    expect.objectContaining({ block: 'nearest' }),
+  );
+  expect(trigger).toHaveAttribute('aria-activedescendant', last.id);
+  expect(last).toHaveAttribute('aria-selected', 'true');
+  await user.keyboard('{Escape}');
+  expect(trigger).toHaveTextContent(before!);
+  expect(trigger).toHaveFocus();
+  await user.keyboard('{Enter}{End}{Enter}');
+  expect(trigger).toHaveTextContent(last.textContent!);
 });

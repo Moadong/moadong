@@ -1,6 +1,11 @@
 import rightArrowIcon from '@/assets/images/icons/right_arrow_icon.svg';
 import { Award } from '@/types/club';
-import { formatSemesterLabel, getAwardSortValue } from '@/utils/awardHelpers';
+import {
+  formatSemesterLabel,
+  getAwardKey,
+  getAwardSortValue,
+} from '@/utils/awardHelpers';
+import { semesterName } from '../../../hooks/useAwardEditor';
 import * as Styled from './AwardSection.styles';
 
 interface AwardSectionProps {
@@ -21,16 +26,22 @@ const AwardSection = ({ awards, onNavigate }: AwardSectionProps) => {
       </Styled.Header>
       <Styled.Card>
         {isEmpty ? (
-          <Styled.AwardRow onClick={() => onNavigate?.()}>
+          <Styled.AwardRow
+            type='button'
+            aria-label='수상 내역 편집, 없음'
+            onClick={() => onNavigate?.()}
+          >
             <Styled.EmptyText>없음</Styled.EmptyText>
             <Styled.NavButton>
               <img src={rightArrowIcon} alt='편집' />
             </Styled.NavButton>
           </Styled.AwardRow>
         ) : (
-          sortedAwards.map((award) => (
+          sortedAwards.map((award, index) => (
             <Styled.AwardRow
-              key={`${award.year}-${award.semesterTerm}`}
+              type='button'
+              aria-label={`${semesterName(award)} 수상 내역 편집, ${award.achievements.length}건`}
+              key={getAwardKey(award, index)}
               onClick={() => onNavigate?.(award)}
             >
               <Styled.SemesterChip>

@@ -37,7 +37,13 @@ export const Card = styled.div`
   border-radius: 14px;
 `;
 
-export const AwardRow = styled.div`
+export const AwardRow = styled.button`
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -47,7 +53,7 @@ export const AwardRow = styled.div`
   cursor: pointer;
 `;
 
-export const SemesterChip = styled.div`
+export const SemesterChip = styled.span`
   display: flex;
   justify-content: center;
   align-items: center;
@@ -63,7 +69,7 @@ export const SemesterChip = styled.div`
   color: ${colors.gray[800]};
 `;
 
-export const RightArea = styled.div`
+export const RightArea = styled.span`
   display: flex;
   flex-direction: row;
   justify-content: flex-end;
