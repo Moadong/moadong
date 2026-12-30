@@ -1141,6 +1141,34 @@ it('모바일 요약은 최신순으로 표시하고 누락된 학기에 대체 
   ).toHaveAccessibleName('학기 미지정 수상 내역 편집, 1건');
 });
 
+it.each([390, 1280])(
+  '%ipx에서 누락되거나 비정상인 학기는 미지정으로 표시하고 수상 내용을 유지한다',
+  async (width) => {
+    const user = userEvent.setup();
+    setup(width, [
+      missingTerm,
+      { year: 2023, semesterTerm: 'UNKNOWN', achievements: ['특별상'] },
+      { year: 2024, semesterTerm: 'SECOND', achievements: ['우수상'] },
+    ]);
+    if (width === 390) {
+      const rows = screen.getAllByRole('button', {
+        name: /학기 미지정 수상 내역 편집/,
+      });
+      expect(rows).toHaveLength(2);
+      rows.forEach((row) => expect(row).toHaveTextContent('학기 미지정'));
+      await user.click(rows[0]);
+    }
+    expect(screen.getAllByText('학기 미지정')).toHaveLength(2);
+    expect(screen.getByText('2024 2학기')).toBeVisible();
+    expect(screen.queryByText('2023 2학기')).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('textbox', { name: '학기 미지정 수상 내역 1번' }),
+    ).toHaveLength(2);
+    expect(screen.getByDisplayValue('기존')).toBeEnabled();
+    expect(screen.getByDisplayValue('특별상')).toBeEnabled();
+  },
+);
+
 it('PC에서 정렬값이 같아도 새 학기에 포커스하고 저장 순서를 유지한다', async () => {
   const user = userEvent.setup();
   const previous = {

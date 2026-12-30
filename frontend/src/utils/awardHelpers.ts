@@ -1,11 +1,9 @@
 import { Award, SemesterTerm, SemesterTermType } from '@/types/club';
 
 export const formatSemesterLabel = (award: Award): string | null => {
-  if (award?.year && award?.semesterTerm) {
-    const semesterLabel =
-      award.semesterTerm === SemesterTerm.FIRST ? '1학기' : '2학기';
-    return `${award.year} ${semesterLabel}`;
-  }
+  if (!award?.year) return null;
+  if (award.semesterTerm === SemesterTerm.FIRST) return `${award.year} 1학기`;
+  if (award.semesterTerm === SemesterTerm.SECOND) return `${award.year} 2학기`;
   return null;
 };
 

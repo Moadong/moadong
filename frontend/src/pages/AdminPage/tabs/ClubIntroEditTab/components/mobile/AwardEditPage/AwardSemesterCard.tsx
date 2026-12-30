@@ -3,9 +3,11 @@ import closeCircleIcon from '@/assets/images/icons/close_circle_icon.svg';
 import ClearButtonIcon from '@/assets/images/icons/dark_clear_button_icon.svg?react';
 import AddItemButton from '@/pages/AdminPage/components/AddItemButton/AddItemButton';
 import ClearButton from '@/pages/AdminPage/components/ClearButton';
-import { semesterName } from '@/pages/AdminPage/utils/semesterName';
+import {
+  semesterLabel,
+  semesterName,
+} from '@/pages/AdminPage/utils/semesterName';
 import { Award } from '@/types/club';
-import { formatSemesterLabel } from '@/utils/awardHelpers';
 import useRowFocus from '../../../hooks/useRowFocus';
 import { FieldLabel } from '../../FieldLabel';
 import * as Styled from './AwardSemesterCard.styles';
@@ -23,7 +25,6 @@ const AwardSemesterCard = ({
   onChange,
   onDelete,
 }: AwardSemesterCardProps) => {
-  const semesterLabel = formatSemesterLabel(award) ?? '';
   const semester = semesterName(award);
   const rows = useRowFocus(award.achievements.length);
   const handleAddAchievement = () => {
@@ -34,7 +35,7 @@ const AwardSemesterCard = ({
   return (
     <Styled.Card>
       <Styled.Header>
-        <Styled.SemesterLabel>{semesterLabel}</Styled.SemesterLabel>
+        <Styled.SemesterLabel>{semesterLabel(award)}</Styled.SemesterLabel>
         <ClearButton
           type='button'
           onClick={onDelete}

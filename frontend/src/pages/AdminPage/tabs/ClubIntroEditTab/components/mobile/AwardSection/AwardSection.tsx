@@ -1,11 +1,10 @@
 import rightArrowIcon from '@/assets/images/icons/right_arrow_icon.svg';
-import { semesterName } from '@/pages/AdminPage/utils/semesterName';
-import { Award } from '@/types/club';
 import {
-  formatSemesterLabel,
-  getAwardKey,
-  getAwardSortValue,
-} from '@/utils/awardHelpers';
+  semesterLabel,
+  semesterName,
+} from '@/pages/AdminPage/utils/semesterName';
+import { Award } from '@/types/club';
+import { getAwardKey, getAwardSortValue } from '@/utils/awardHelpers';
 import * as Styled from './AwardSection.styles';
 
 interface AwardSectionProps {
@@ -47,9 +46,7 @@ const AwardSection = ({ awards, onNavigate, disabled }: AwardSectionProps) => {
               key={getAwardKey(award, index)}
               onClick={() => onNavigate?.(award)}
             >
-              <Styled.SemesterChip>
-                {formatSemesterLabel(award)}
-              </Styled.SemesterChip>
+              <Styled.SemesterChip>{semesterLabel(award)}</Styled.SemesterChip>
               <Styled.RightArea>
                 <Styled.AchievementCount>
                   {award.achievements.length}

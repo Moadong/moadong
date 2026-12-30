@@ -52,6 +52,14 @@ describe('awardHelpers', () => {
       expect(formatSemesterLabel(award as Award)).toBeNull();
     });
 
+    it.each([null, '', 'UNKNOWN', 'second', 'SECOND '])(
+      '유효하지 않은 학기 값 %p를 2학기로 해석하지 않는다',
+      (semesterTerm) => {
+        const award = { ...validAward2024Second, semesterTerm } as Award;
+        expect(formatSemesterLabel(award)).toBeNull();
+      },
+    );
+
     it('year와 semesterTerm이 모두 없으면 null을 반환해야 한다', () => {
       const award: Partial<Award> = {
         achievements: [],
