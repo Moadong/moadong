@@ -173,10 +173,7 @@ export function useRecruitmentDraft(
     dialog:
       conflict && !dismissed
         ? {
-            field:
-              conflict === 'period'
-                ? ('모집 기간' as const)
-                : ('모집 대상' as const),
+            label: conflict === 'period' ? '모집 기간' : '모집 대상',
             mine:
               conflict === 'period' ? periodLabel(draft.period) : draft.target,
             latest:

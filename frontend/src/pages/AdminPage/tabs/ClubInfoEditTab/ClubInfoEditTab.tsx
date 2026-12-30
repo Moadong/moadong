@@ -1,4 +1,5 @@
 import Button from '@/components/common/Button/Button';
+import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
 import InputField from '@/components/common/InputField/InputField';
 import {
   CLUB_INTRODUCTION_MAX,
@@ -12,7 +13,6 @@ import { ADMIN_EVENT, INPUT_FIELD } from '@/constants/eventName';
 import { SNS_CONFIG } from '@/constants/snsConfig';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useDevice from '@/hooks/useDevice';
-import ClubConflictDialog from '@/pages/AdminPage/components/ClubConflictDialog/ClubConflictDialog';
 import ClubCoverEditor from '@/pages/AdminPage/components/ClubCoverEditor/ClubCoverEditor';
 import ClubLogoEditor from '@/pages/AdminPage/components/ClubLogoEditor/ClubLogoEditor';
 import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';

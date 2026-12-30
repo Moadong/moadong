@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { setYear } from 'date-fns';
 import Button from '@/components/common/Button/Button';
+import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
 import InputField from '@/components/common/InputField/InputField';
 import Toast from '@/components/common/Toast/Toast';
 import ToggleButton from '@/components/common/ToggleButton/ToggleButton';
@@ -14,7 +15,6 @@ import { requestFeedbackPrompt } from '@/feedbackPrompt/feedbackPromptController
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useDevice from '@/hooks/useDevice';
-import ClubConflictDialog from '@/pages/AdminPage/components/ClubConflictDialog/ClubConflictDialog';
 import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';
 import { ClubDetail } from '@/types/club';
 import { createUuid } from '@/utils/createUuid';

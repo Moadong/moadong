@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { addDays, format, setYear } from 'date-fns';
 import { ko } from 'date-fns/locale';
+import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
 import InputField from '@/components/common/InputField/InputField';
 import Modal from '@/components/common/Modal/Modal';
 import ToggleButton from '@/components/common/ToggleButton/ToggleButton';
@@ -11,7 +12,6 @@ import {
 import { ADMIN_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useUpdateClubDescription } from '@/hooks/Queries/useClub';
-import ClubConflictDialog from '@/pages/AdminPage/components/ClubConflictDialog/ClubConflictDialog';
 import { ClubDetail } from '@/types/club';
 import {
   Period,
@@ -226,7 +226,7 @@ function PeriodEditor({
   if (conflict === 'open' && retry) {
     return (
       <ClubConflictDialog
-        field='모집 기간'
+        label='모집 기간'
         latest={periodLabel(current)}
         mine={periodLabel(retry.period)}
         close={() => setConflict('dismissed')}
