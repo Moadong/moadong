@@ -25,12 +25,14 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -108,9 +110,49 @@ class ClubAdminControllerTest {
         verify(clubProfileService, never()).updateClubStateByClubId(any(), any(), any());
     }
 
+    private static final String PATCH_BODY = """
+            {"version":0,"changes":{"introduction":"한 줄 소개"}}
+            """;
+
+    @Test
+    void 인증하지_않은_요청은_동아리_약력을_수정하지_못한다() throws Exception {
+        mockMvc.perform(patch("/api/club/info").contentType(MediaType.APPLICATION_JSON).content(PATCH_BODY))
+                .andExpect(status().isForbidden());
+
+        verify(clubProfileService, never()).patchClubInfo(any(), any());
+    }
+
+    @Test
+    void 동아리_관리자는_본인_경로만_사용할_수_있다() throws Exception {
+        var owner = new CustomUserDetails(User.builder().id("owner").userId("club-owner")
+                .role(UserRole.CLUB_ADMIN).build());
+
+        mockMvc.perform(patch("/api/admin/club/{clubId}/info", CLUB_ID).with(user(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(PATCH_BODY))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/club/info").with(user(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(PATCH_BODY))
+                .andExpect(status().isOk());
+
+        verify(clubProfileService, never()).patchClubInfoByClubId(any(), any(), any());
+        verify(clubProfileService).patchClubInfo(any(), eq(owner));
+    }
+
+    @Test
+    void 개발자는_지정한_동아리의_약력을_부분_수정한다() throws Exception {
+        var developer = new CustomUserDetails(User.builder().id("dev").userId("developer")
+                .role(UserRole.DEVELOPER).build());
+
+        mockMvc.perform(patch("/api/admin/club/{clubId}/info", CLUB_ID).with(user(developer))
+                        .contentType(MediaType.APPLICATION_JSON).content(PATCH_BODY))
+                .andExpect(status().isOk());
+
+        verify(clubProfileService).patchClubInfoByClubId(eq(CLUB_ID), any(), eq(developer));
+    }
+
     @Configuration
     @EnableWebMvc
-    @Import(SecurityConfig.class)
+    @Import({SecurityConfig.class, ClubProfileController.class})
     static class TestConfig {
 
         @Bean

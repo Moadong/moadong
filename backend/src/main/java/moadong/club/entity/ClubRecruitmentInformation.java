@@ -10,7 +10,9 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import moadong.club.enums.ClubRecruitmentStatus;
+import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
+import moadong.club.payload.request.ClubRecruitmentInfoPatchRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.global.RegexConstants;
 import org.checkerframework.common.aliasing.qual.Unique;
@@ -85,7 +87,18 @@ public class ClubRecruitmentInformation {
         this.recruitmentStart = request.recruitmentStart();
         this.recruitmentEnd = request.recruitmentEnd();
         this.recruitmentTarget = request.recruitmentTarget();
-        this.externalApplicationUrl = request.externalApplicationUrl();
+        if (request.hasExternalApplicationUrl()) {
+            this.externalApplicationUrl = request.externalApplicationUrl();
+        }
+    }
+
+    public void patchRecruitment(ClubRecruitmentInfoPatchRequest.Changes changes) {
+        if (changes.recruitmentStart() != null) {
+            recruitmentStart = changes.recruitmentStart().value();
+            recruitmentEnd = changes.recruitmentEnd().value();
+        }
+        if (changes.recruitmentTarget() != null) recruitmentTarget = changes.recruitmentTarget().value();
+        if (changes.externalApplicationUrl() != null) externalApplicationUrl = changes.externalApplicationUrl().value();
     }
 
     public boolean hasRecruitmentPeriod() {
@@ -121,6 +134,13 @@ public class ClubRecruitmentInformation {
         this.presidentName = request.presidentName();
         this.presidentTelephoneNumber = request.presidentPhoneNumber();
         this.tags = request.tags();
+    }
+
+    public void patchInfo(ClubInfoPatchRequest.Changes changes) {
+        if (changes.introduction() != null) introduction = changes.introduction();
+        if (changes.presidentName() != null) presidentName = changes.presidentName();
+        if (changes.presidentPhoneNumber() != null) presidentTelephoneNumber = changes.presidentPhoneNumber();
+        if (changes.tags() != null) tags = changes.tags();
     }
 
     public void updateCover(String cover) {

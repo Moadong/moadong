@@ -8,18 +8,21 @@ import moadong.runner.entity.RunnerScore;
 import moadong.runner.payload.request.RunnerNicknameUpdateRequest;
 import moadong.runner.payload.request.RunnerScoreSaveRequest;
 import moadong.runner.payload.response.RunnerLeaderboardEntry;
-import moadong.runner.repository.RunnerScoreRepository;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -36,11 +39,11 @@ public class RunnerService {
     static final double RATE_SLACK = 1.1;
     static final int SCORE_SLACK = 30;
     // 토큰은 공짜로 다시 받을 수 있어 수명을 줄여도 위조 비용은 그대로다. 한 토큰을 오래 돌려 쓰는 범위만 좁힌다.
-    // 어제 쌓은 최고점을 다음 날 제출하는 것도 이 제한이 막는다. 자정을 걸친 판은 저장 시점 날짜(오늘) 랭킹에 들어간다.
+    // 어제 쌓은 최고점을 다음 날 제출하는 것도 이 제한이 막는다. 점수는 저장 시점 날짜로 기록되며, 해당 날짜가 속한 주의 랭킹에 반영된다.
+    // 일요일 자정을 걸치면 다음 주 랭킹으로 넘어간다.
     static final long MAX_RUN_TOKEN_AGE_MS = 60L * 60 * 1000;
     static final String SAVES_METRIC = "runner.score.saves";
 
-    private final RunnerScoreRepository runnerScoreRepository;
     private final MongoTemplate mongoTemplate;
     private final RunnerRunTokenProvider runTokenProvider;
     private final MeterRegistry meterRegistry;
@@ -123,10 +126,46 @@ public class RunnerService {
         }
     }
 
-    public List<RunnerLeaderboardEntry> getLeaderboard(LocalDate date, int limit) {
-        List<RunnerScore> scores = runnerScoreRepository.findByDateOrderByScoreDesc(date, PageRequest.of(0, limit));
+    public List<RunnerLeaderboardEntry> getThisWeekLeaderboard(int limit) {
+        return getWeeklyLeaderboard(weekStartMonday(LocalDate.now(KST)), limit);
+    }
+
+    public List<RunnerLeaderboardEntry> getLastWeekLeaderboard(int limit) {
+        return getWeeklyLeaderboard(weekStartMonday(LocalDate.now(KST)).minusWeeks(1), limit);
+    }
+
+    public List<RunnerLeaderboardEntry> getDailyLeaderboard(LocalDate date, int limit) {
+        return aggregateLeaderboard(Criteria.where("date").is(date), limit);
+    }
+
+    List<RunnerLeaderboardEntry> getWeeklyLeaderboard(LocalDate weekStart, int limit) {
+        return aggregateLeaderboard(Criteria.where("date").gte(weekStart).lte(weekStart.plusDays(6)), limit);
+    }
+
+    private List<RunnerLeaderboardEntry> aggregateLeaderboard(Criteria dateCriteria, int limit) {
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(dateCriteria),
+                Aggregation.group("nickname").max("score").as("score"),
+                // 그룹 키 _id는 닉네임이다. 인원 제한 전에 동점 순서를 확정한다.
+                Aggregation.sort(Sort.by(Sort.Order.desc("score"), Sort.Order.asc("_id"))),
+                Aggregation.limit(limit),
+                Aggregation.project("score").and("_id").as("nickname")
+        );
+        AggregationResults<NicknameScore> results =
+                mongoTemplate.aggregate(aggregation, RunnerScore.class, NicknameScore.class);
+        List<NicknameScore> scores = results.getMappedResults();
         return IntStream.range(0, scores.size())
-                .mapToObj(i -> new RunnerLeaderboardEntry(i + 1, scores.get(i).getNickname(), scores.get(i).getScore()))
+                .mapToObj(i -> new RunnerLeaderboardEntry(i + 1, scores.get(i).nickname(), scores.get(i).score()))
                 .toList();
+    }
+
+    static LocalDate weekStartMonday(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
+    private record NicknameScore(String nickname, int score) {
+        NicknameScore {
+            if (nickname == null) nickname = "";
+        }
     }
 }

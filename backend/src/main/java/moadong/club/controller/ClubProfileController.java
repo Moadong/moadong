@@ -4,10 +4,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
+import moadong.club.payload.request.ClubRecruitmentInfoPatchRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.club.payload.response.ClubCalendarEventsResponse;
 import moadong.club.payload.response.ClubDetailedResponse;
+import moadong.club.payload.response.ClubInfoPatchResponse;
+import moadong.club.payload.response.ClubRecruitmentInfoPatchResponse;
 import moadong.club.service.ClubProfileService;
 import moadong.global.payload.Response;
 import moadong.user.annotation.CurrentUser;
@@ -65,6 +69,27 @@ public class ClubProfileController {
         @RequestBody @Validated ClubInfoRequest request) {
         clubProfileService.updateClubInfo(request, user);
         return Response.ok("success update club");
+    }
+
+    @PatchMapping("/info")
+    @Operation(summary = "조회 버전을 확인하고 클럽 약력의 변경 항목만 수정합니다.")
+    @PreAuthorize("isAuthenticated()")
+    @SecurityRequirement(name = "BearerAuth")
+    public ResponseEntity<Response<ClubInfoPatchResponse>> patchClubInfo(
+            @CurrentUser CustomUserDetails user,
+            @RequestBody @Validated ClubInfoPatchRequest request) {
+        return Response.ok(clubProfileService.patchClubInfo(request, user));
+    }
+
+    @PatchMapping("/description")
+    @Operation(summary = "조회 버전과 일치하는 동아리 모집정보의 변경 항목만 수정합니다.",
+            description = "모집 시작일과 종료일은 함께 변경합니다. 생략은 유지, null은 삭제입니다.")
+    @PreAuthorize("isAuthenticated()")
+    @SecurityRequirement(name = "BearerAuth")
+    public ResponseEntity<Response<ClubRecruitmentInfoPatchResponse>> patchClubRecruitmentInfo(
+            @CurrentUser CustomUserDetails user,
+            @RequestBody ClubRecruitmentInfoPatchRequest request) {
+        return Response.ok(clubProfileService.patchClubRecruitmentInfo(request, user));
     }
 
     @PutMapping("/description")

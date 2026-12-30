@@ -5,6 +5,7 @@ import moadong.club.enums.ClubState;
 
 public record ClubListResponse(List<ClubListResponseItem> clubs) {
 
-    public record ClubListResponseItem(String id, String name, String userId, ClubState state) {
+    public record ClubListResponseItem(String id, String name, String userId, ClubState state,
+                                       boolean initialPublishPending) {
     }
 }
