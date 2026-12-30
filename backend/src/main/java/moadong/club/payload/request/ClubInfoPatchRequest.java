@@ -1,16 +1,15 @@
 package moadong.club.payload.request;
 
+import static moadong.club.payload.request.ClubPatchFields.*;
+
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.databind.JsonNode;
-import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.StreamSupport;
 import moadong.club.entity.ClubDescription;
@@ -27,11 +26,7 @@ public record ClubInfoPatchRequest(long version, @Valid Changes changes) {
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static ClubInfoPatchRequest from(JsonNode body) {
         requireObject(body, "version", "changes");
-        JsonNode version = body.path("version");
-        if (!version.isIntegralNumber() || !version.canConvertToLong() || version.longValue() < 0) {
-            throw new IllegalArgumentException("조회 버전이 필요합니다.");
-        }
-        return new ClubInfoPatchRequest(version.longValue(), Changes.from(body.path("changes")));
+        return new ClubInfoPatchRequest(requireVersion(body), Changes.from(body.path("changes")));
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -43,7 +38,7 @@ public record ClubInfoPatchRequest(long version, @Valid Changes changes) {
         static Changes from(JsonNode node) {
             requireObject(node, "name", "category", "division", "tags", "introduction",
                     "presidentName", "presidentPhoneNumber", "socialLinks", "description");
-            String name = optional(node, "name", ClubInfoPatchRequest::text);
+            String name = optional(node, "name", ClubPatchFields::text);
             if (name != null && name.isBlank()) {
                 throw new IllegalArgumentException("동아리 이름은 비울 수 없습니다.");
             }
@@ -51,9 +46,9 @@ public record ClubInfoPatchRequest(long version, @Valid Changes changes) {
                     optional(node, "category", value -> ClubCategory.valueOf(text(value))),
                     optional(node, "division", value -> ClubDivision.valueOf(text(value))),
                     optional(node, "tags", ClubInfoPatchRequest::strings),
-                    optional(node, "introduction", ClubInfoPatchRequest::text),
-                    optional(node, "presidentName", ClubInfoPatchRequest::text),
-                    optional(node, "presidentPhoneNumber", ClubInfoPatchRequest::text),
+                    optional(node, "introduction", ClubPatchFields::text),
+                    optional(node, "presidentName", ClubPatchFields::text),
+                    optional(node, "presidentPhoneNumber", ClubPatchFields::text),
                     optional(node, "socialLinks", Changes::links),
                     optional(node, "description", Description::from));
         }
@@ -64,18 +59,6 @@ public record ClubInfoPatchRequest(long version, @Valid Changes changes) {
             node.fields().forEachRemaining(entry -> result.put(entry.getKey(),
                     entry.getValue().isNull() ? null : text(entry.getValue())));
             return result;
-        }
-    }
-
-    // 필드 생략은 null, 명시적인 삭제는 new TextChange(null)로 구분한다.
-    @Schema(implementation = String.class, nullable = true)
-    public record TextChange(@JsonValue String value) {
-        static TextChange from(JsonNode value) {
-            return new TextChange(value.isNull() ? null : text(value));
-        }
-
-        static String resolve(TextChange change, String stored) {
-            return change == null ? stored : change.value();
         }
     }
 
@@ -142,31 +125,8 @@ public record ClubInfoPatchRequest(long version, @Valid Changes changes) {
     }
 
     // 전역 Jackson 설정과 무관하게 이 API에서 허용한 키와 자료형만 받는다.
-    private static void requireObject(JsonNode node, String... keys) {
-        if (!node.isObject() || node.isEmpty()) {
-            throw new IllegalArgumentException("비어 있지 않은 객체가 필요합니다.");
-        }
-        var allowed = Set.of(keys);
-        node.fieldNames().forEachRemaining(key -> {
-            if (!allowed.contains(key)) {
-                throw new IllegalArgumentException("허용되지 않은 수정 항목입니다.");
-            }
-        });
-    }
-
-    private static <T> T optional(JsonNode node, String key, Function<JsonNode, T> parse) {
-        return node.has(key) ? parse.apply(node.get(key)) : null;
-    }
-
-    private static String text(JsonNode node) {
-        if (!node.isTextual()) {
-            throw new IllegalArgumentException("문자열이 필요합니다.");
-        }
-        return node.textValue();
-    }
-
     private static List<String> strings(JsonNode node) {
-        return list(node, ClubInfoPatchRequest::text);
+        return list(node, ClubPatchFields::text);
     }
 
     private static <T> List<T> list(JsonNode node, Function<JsonNode, T> parse) {
