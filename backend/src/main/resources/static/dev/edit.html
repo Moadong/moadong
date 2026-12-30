@@ -122,6 +122,7 @@
     const recruitmentLabels = { period: '모집 기간', recruitmentTarget: '모집 대상', externalApplicationUrl: '외부 지원 URL' };
     let recruitmentBaseline;
     let recruitmentFormBaseline;
+    const retainedRecruitmentFields = new Set();
 
     // 상세 조회는 한국 시각, PATCH 응답은 UTC다. 브라우저 시간대와 무관하게 한국 시각으로 편집한다.
     function toKoreanMinute(value) {
@@ -152,6 +153,7 @@
     }
 
     function setRecruitmentBaseline(club) {
+      retainedRecruitmentFields.clear();
       recruitmentBaseline = recruitmentValues(club);
       versions.description = recruitmentBaseline ? club.version : null;
       if (!recruitmentBaseline) {
@@ -171,7 +173,7 @@
 
     function changedRecruitment() {
       return Object.fromEntries(Object.entries(readRecruitment()).filter(([key, value]) =>
-        !sameValue(value, recruitmentFormBaseline[key])));
+        retainedRecruitmentFields.has(key) || !sameValue(value, recruitmentFormBaseline[key])));
     }
 
     function recruitmentPayload(changes) {
@@ -224,6 +226,12 @@
         draft[key] = value;
       }
       setRecruitmentBaseline(club);
+      // 줄바꿈이 사라져 표시값이 같아져도 서버 원문과 다른 내 선택은 재저장한다.
+      for (const [key, value] of Object.entries(draft)) {
+        if (!sameValue(value, latest[key]) && sameValue(value, recruitmentFormBaseline[key])) {
+          retainedRecruitmentFields.add(key);
+        }
+      }
       showRecruitment(draft);
       if (Object.keys(changedRecruitment()).length) {
         showResult('descResult', false, '아직 저장되지 않았습니다. 변경 내용을 확인하고 모집정보 저장을 다시 눌러 주세요.');

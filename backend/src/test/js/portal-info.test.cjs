@@ -204,6 +204,58 @@ test('모집 기간만 바꿀 때 단일 행 입력창이 제거한 줄바꿈을
   assert.equal(recruitmentWrites.length, 1);
 });
 
+for (const [field, selector, mine, latest] of [
+  ['recruitmentTarget', '#editRecruitmentTarget', '전 학년지원 가능', '전 학년\n지원 가능'],
+  ['externalApplicationUrl', '#editExternalUrl', 'https://example.org/new', 'https://example.org/new\r\n']
+]) {
+  for (const choice of ['내 입력 유지', '최신 값 사용']) {
+    test('줄바꿈만 다른 충돌에서 ' + choice + ' — ' + field, async t => {
+      const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+      await page.fill(selector, mine);
+      Object.assign(club, { version: 1, [field]: latest });
+      await page.click('#btnUpdateDescription');
+      await page.getByRole('dialog').getByRole('button', { name: choice }).click();
+      await page.waitForSelector('#btnUpdateDescription:enabled');
+      assert.equal(recruitmentWrites.length, 1);
+      assert.equal(club[field], latest);
+      assert.equal(await page.inputValue(selector), mine);
+
+      if (choice === '내 입력 유지') {
+        assert.match(await page.textContent('#descResult'), /다시/);
+        await saveRecruitment();
+        assert.deepEqual(recruitmentWrites[1].body, { version: 1, changes: { [field]: mine } });
+        assert.equal(club[field], mine);
+      } else {
+        await saveRecruitment();
+        assert.equal(recruitmentWrites.length, 1);
+      }
+
+      // 다음 편집에서 선택을 재전송하거나 최신 원문의 줄바꿈을 지우지 않는다.
+      await page.fill('#editRecruitmentEnd', '2030-03-17T09:00');
+      await saveRecruitment();
+      assert.deepEqual(Object.keys(recruitmentWrites.at(-1).body.changes), ['recruitmentStart', 'recruitmentEnd']);
+      assert.equal(club[field], choice === '내 입력 유지' ? mine : latest);
+    });
+  }
+}
+
+test('줄바꿈 충돌에서 유지한 입력은 다른 항목의 재충돌 후에도 남고 최신 URL은 보존된다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.fill('#editRecruitmentTarget', '전 학년');
+  Object.assign(club, { version: 1, recruitmentTarget: '전\n 학년' });
+  await page.click('#btnUpdateDescription');
+  await page.getByRole('dialog').getByRole('button', { name: '내 입력 유지' }).click();
+  await page.waitForSelector('#btnUpdateDescription:enabled');
+  const url = 'https://example.org/other\r\n';
+  Object.assign(club, { version: 2, externalApplicationUrl: url });
+  await saveRecruitment();
+  assert.equal(recruitmentWrites.length, 2);
+  assert.equal(club.recruitmentTarget, '전\n 학년');
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites[2].body, { version: 2, changes: { recruitmentTarget: '전 학년' } });
+  assert.equal(club.externalApplicationUrl, url);
+});
+
 test('모집 재저장 전 다른 변경이 추가되면 다시 충돌을 확인하고 최신 URL을 보존한다', async t => {
   const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
   await page.fill('#editRecruitmentTarget', '재학생');
