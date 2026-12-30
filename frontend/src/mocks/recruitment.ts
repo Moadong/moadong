@@ -1,6 +1,7 @@
+// 테스트 전용. jest-fetch-mock으로 모집정보 조회와 저장 요청을 모의한다.
 import fetchMock from 'jest-fetch-mock';
 
-export const original = {
+export const recruitmentClubMock = {
   id: 'club',
   version: 12,
   recruitmentStart: '2030-10-01T00:00:00.000Z',
@@ -9,9 +10,9 @@ export const original = {
   recruitmentStatus: 'OPEN',
   externalApplicationUrl: 'https://example.invalid/apply',
 };
-export const extended = '2030-10-13T09:00:00.000Z';
+export const extendedRecruitmentEnd = '2030-10-13T09:00:00.000Z';
 const saveUrl = 'https://test.invalid/api/club/description';
-export const detailUrl = 'https://test.invalid/api/club/club';
+export const recruitmentDetailUrl = 'https://test.invalid/api/club/club';
 
 // 상세 조회는 한국 시각의 분 단위, PATCH 응답은 UTC 시각이다.
 const koreanMinute = (iso: string) =>
@@ -21,14 +22,14 @@ const koreanMinute = (iso: string) =>
     .replace(/-/g, '.')
     .replace('T', ' ');
 
-export const detail = (club: typeof original) => ({
+export const toRecruitmentDetailMock = (club: typeof recruitmentClubMock) => ({
   ...club,
   recruitmentStart: koreanMinute(club.recruitmentStart),
   recruitmentEnd: koreanMinute(club.recruitmentEnd),
   recruitmentTarget: club.recruitmentTarget ?? '',
 });
 
-export const json = (data: unknown, status = 200) => ({
+export const recruitmentJsonResponse = (data: unknown, status = 200) => ({
   body: JSON.stringify(data),
   headers: { 'Content-Type': 'application/json' },
   status,
@@ -36,21 +37,27 @@ export const json = (data: unknown, status = 200) => ({
 
 // #2700 이후 PUT은 URL 생략 시 기존 URL을 보존하지만 기간과 대상은 그대로 대입한다.
 // UI와 저장 훅은 실제로 실행하고, 네트워크 경계에서만 상대방의 선저장을 재현한다.
-export function server(other?: Partial<typeof original>) {
-  let stored = other ? { ...original, version: 13, ...other } : original;
+export function mockRecruitmentServer(
+  other?: Partial<typeof recruitmentClubMock>,
+) {
+  let stored = other
+    ? { ...recruitmentClubMock, version: 13, ...other }
+    : recruitmentClubMock;
   const writes: { method: string; body: unknown; status: number }[] = [];
   fetchMock.mockResponse(async (request) => {
-    if (request.method === 'GET' && request.url === detailUrl)
-      return json({ data: { club: detail(stored) } });
+    if (request.method === 'GET' && request.url === recruitmentDetailUrl)
+      return recruitmentJsonResponse({
+        data: { club: toRecruitmentDetailMock(stored) },
+      });
 
     const { method } = request;
     if (request.url !== saveUrl || !['PUT', 'PATCH'].includes(method))
-      return json({}, 404);
+      return recruitmentJsonResponse({}, 404);
 
     const body = await request.json();
     if (method === 'PATCH' && body.version !== stored.version) {
       writes.push({ method, body, status: 409 });
-      return json({ statuscode: '100-1' }, 409);
+      return recruitmentJsonResponse({ statuscode: '100-1' }, 409);
     }
 
     const changes =
@@ -64,14 +71,17 @@ export function server(other?: Partial<typeof original>) {
           };
     stored = { ...stored, ...changes, version: stored.version + 1 };
     writes.push({ method, body, status: 200 });
-    return json({
+    return recruitmentJsonResponse({
       data: method === 'PATCH' ? { club: stored } : 'success update club',
     });
   });
   return { writes, read: () => stored };
 }
 
-export const patch = (changes: object, version = original.version) => ({
+export const recruitmentPatchWrite = (
+  changes: object,
+  version = recruitmentClubMock.version,
+) => ({
   method: 'PATCH',
   body: { version, changes },
   status: 200,

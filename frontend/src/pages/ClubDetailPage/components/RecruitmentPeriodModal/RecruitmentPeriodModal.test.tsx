@@ -4,12 +4,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import fetchMock from 'jest-fetch-mock';
 import { ThemeProvider } from 'styled-components';
 import {
-  detail,
-  extended,
-  json,
-  original,
-  patch,
-  server,
+  extendedRecruitmentEnd,
+  mockRecruitmentServer,
+  recruitmentClubMock,
+  recruitmentJsonResponse,
+  recruitmentPatchWrite,
+  toRecruitmentDetailMock,
 } from '@/mocks/recruitment';
 import { theme } from '@/styles/theme';
 import type { ClubDetail } from '@/types/club';
@@ -38,7 +38,12 @@ function openModal(initial: Partial<ClubDetail> = {}) {
           isOpen
           onClose={onClose}
           onSuccess={onSuccess}
-          clubDetail={{ ...detail(original), ...initial } as ClubDetail}
+          clubDetail={
+            {
+              ...toRecruitmentDetailMock(recruitmentClubMock),
+              ...initial,
+            } as ClubDetail
+          }
         />
       </ThemeProvider>
     </QueryClientProvider>,
@@ -87,7 +92,7 @@ describe('RecruitmentPeriodModal', () => {
 
   it('지금 마감일보다 이른 조기 마감은 오늘부터 N일 뒤로 저장한다', async () => {
     const save = openModal();
-    const api = server();
+    const api = mockRecruitmentServer();
 
     fireEvent.change(screen.getByLabelText('조기 마감 일수'), {
       target: { value: '3' },
@@ -97,7 +102,7 @@ describe('RecruitmentPeriodModal', () => {
   });
 
   it('일수 없이 상시 모집을 해제하면 지난 시작일이 아니라 지금으로 마감한다', async () => {
-    const api = server();
+    const api = mockRecruitmentServer();
     const save = openModal({
       recruitmentStatus: 'ALWAYS',
       recruitmentStart: '2026.03.01 00:00',
@@ -119,7 +124,7 @@ describe('RecruitmentPeriodModal', () => {
   });
 
   it('저장에 실패하면 알린다', async () => {
-    fetchMock.mockResponseOnce(async () => json({}, 500));
+    fetchMock.mockResponseOnce(async () => recruitmentJsonResponse({}, 500));
     const save = openModal();
 
     fireEvent.change(screen.getByLabelText('기간 연장 일수'), {
@@ -136,23 +141,23 @@ describe('RecruitmentPeriodModal', () => {
 describe('#2694 모집 기간 단독 저장과 충돌', () => {
   it('모달에서 종료일만 바꿔도 기간 한 쌍만 전송한다', async () => {
     const save = openModal();
-    const api = server();
+    const api = mockRecruitmentServer();
     extendPeriod();
     await save();
     expect(api.writes).toEqual([
-      patch({
-        recruitmentStart: original.recruitmentStart,
-        recruitmentEnd: extended,
+      recruitmentPatchWrite({
+        recruitmentStart: recruitmentClubMock.recruitmentStart,
+        recruitmentEnd: extendedRecruitmentEnd,
       }),
     ]);
   });
   it('모달에서 기간을 바꿔도 먼저 저장된 모집 대상을 덮어쓰지 않는다', async () => {
     const save = openModal();
-    const api = server({ recruitmentTarget: '신입생' });
+    const api = mockRecruitmentServer({ recruitmentTarget: '신입생' });
     extendPeriod();
     await save();
     expect(api.read()).toEqual({
-      ...original,
+      ...recruitmentClubMock,
       version: 13,
       recruitmentTarget: '신입생',
     });
@@ -161,25 +166,31 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
   it('다른 관리자가 시작일을 바꾼 뒤 모달에서 종료일을 연장해도 기존 기간을 덮어쓰지 않는다', async () => {
     const save = openModal();
     const recruitmentStart = '2030-10-02T00:00:00.000Z';
-    const api = server({ recruitmentStart });
+    const api = mockRecruitmentServer({ recruitmentStart });
     extendPeriod();
     await save();
-    expect(api.read()).toEqual({ ...original, version: 13, recruitmentStart });
+    expect(api.read()).toEqual({
+      ...recruitmentClubMock,
+      version: 13,
+      recruitmentStart,
+    });
     expect(api.writes.map((w) => w.status)).toEqual([409]);
   });
   it('기간 충돌에서 내 초안을 유지하면 최신 마감일에 일수를 다시 더하지 않는다', async () => {
     const save = openModal();
-    const api = server({ recruitmentEnd: '2030-10-11T09:00:00.000Z' });
+    const api = mockRecruitmentServer({
+      recruitmentEnd: '2030-10-11T09:00:00.000Z',
+    });
     extendPeriod();
     await save();
     expect(api.writes.map((w) => w.status)).toEqual([409]);
     fireEvent.click(screen.getByRole('button', { name: '내 초안 유지' }));
     await save();
     expect(api.writes[1]).toEqual(
-      patch(
+      recruitmentPatchWrite(
         {
-          recruitmentStart: original.recruitmentStart,
-          recruitmentEnd: extended,
+          recruitmentStart: recruitmentClubMock.recruitmentStart,
+          recruitmentEnd: extendedRecruitmentEnd,
         },
         13,
       ),
@@ -187,7 +198,9 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
   });
   it('모달에서 충돌 선택을 닫은 뒤 확인해도 선택 없이 덮어쓰지 않는다', async () => {
     const save = openModal();
-    const api = server({ recruitmentEnd: '2030-10-11T09:00:00.000Z' });
+    const api = mockRecruitmentServer({
+      recruitmentEnd: '2030-10-11T09:00:00.000Z',
+    });
     extendPeriod();
     await save();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -198,7 +211,7 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
   });
   it('모달에서 통신 오류 후에도 연장 일수와 조회 버전을 유지한다', async () => {
     const save = openModal();
-    const api = server();
+    const api = mockRecruitmentServer();
     fetchMock.mockRejectOnce(new TypeError('network unavailable'));
     extendPeriod();
     await save();
@@ -206,9 +219,9 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
     expect(api.writes).toHaveLength(0);
     await save();
     expect(api.writes).toEqual([
-      patch({
-        recruitmentStart: original.recruitmentStart,
-        recruitmentEnd: extended,
+      recruitmentPatchWrite({
+        recruitmentStart: recruitmentClubMock.recruitmentStart,
+        recruitmentEnd: extendedRecruitmentEnd,
       }),
     ]);
   });
@@ -225,7 +238,7 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
       const latestEnd = early
         ? '2030-10-08T03:00:16.101Z'
         : '2030-10-05T03:00:05.123Z';
-      const api = server({ recruitmentEnd: latestEnd });
+      const api = mockRecruitmentServer({ recruitmentEnd: latestEnd });
       if (early)
         fireEvent.change(screen.getByLabelText('조기 마감 일수'), {
           target: { value: '3' },
@@ -245,7 +258,9 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
 
   it('다른 분으로 충돌하면 내 초안을 선택해도 원래 계산한 초와 밀리초를 보존한다', async () => {
     const save = openModal();
-    const api = server({ recruitmentEnd: '2030-10-08T03:01:00.000Z' });
+    const api = mockRecruitmentServer({
+      recruitmentEnd: '2030-10-08T03:01:00.000Z',
+    });
     fireEvent.change(screen.getByLabelText('조기 마감 일수'), {
       target: { value: '3' },
     });
@@ -254,9 +269,9 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
     expect(api.writes).toHaveLength(1);
     await save();
     expect(api.writes[1]).toEqual(
-      patch(
+      recruitmentPatchWrite(
         {
-          recruitmentStart: original.recruitmentStart,
+          recruitmentStart: recruitmentClubMock.recruitmentStart,
           recruitmentEnd: '2030-10-08T03:00:42.590Z',
         },
         13,
