@@ -43,32 +43,22 @@ const DateTimeRangePicker = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    if (!disabledEnd) return;
-
-    setActivePicker((currentPicker) => {
-      const isEndPickerActive = currentPicker === 'end';
-      return isEndPickerActive ? null : currentPicker;
-    });
-  }, [disabledEnd]);
-
-  // 잠길 때 activePicker를 안 지우면, disabled가 풀리는 순간 열려 있던 패널이 혼자 다시 열린다
-  useEffect(() => {
-    if (disabled) setActivePicker(null);
-  }, [disabled]);
-
-  // effect가 반영되기 전의 한 프레임에도 패널이 보이지 않도록 파생값으로 한 번 더 막는다
-  const visiblePicker = disabled ? null : activePicker;
+  // 잠금 해제 후 이전에 열었던 패널이 다시 나타나지 않도록 선택을 해제한다.
+  if (activePicker && (disabled || (disabledEnd && activePicker === 'end'))) {
+    setActivePicker(null);
+  }
 
   return (
     <Styled.Container ref={containerRef}>
       {/* 모집 시작 기간 */}
       <Styled.Input
         disabled={disabled}
-        $isActive={visiblePicker === 'start'}
+        $isActive={activePicker === 'start'}
         onClick={() => !disabled && togglePicker('start')}
       >
-        {formatRecruitmentDateTime(recruitmentStart) || '모집 시작'}
+        {recruitmentStart
+          ? formatRecruitmentDateTime(recruitmentStart)
+          : '모집 시작'}
       </Styled.Input>
 
       <Styled.Tilde>~</Styled.Tilde>
@@ -76,18 +66,23 @@ const DateTimeRangePicker = ({
       {/* 모집 마감 기간 */}
       <Styled.Input
         disabled={disabled || disabledEnd}
-        $isActive={visiblePicker === 'end'}
+        $isActive={activePicker === 'end'}
         onClick={() => !disabled && !disabledEnd && togglePicker('end')}
       >
-        {formatRecruitmentDateTime(recruitmentEnd) || '모집 종료'}
+        {recruitmentEnd
+          ? formatRecruitmentDateTime(recruitmentEnd)
+          : '모집 종료'}
       </Styled.Input>
 
-      {visiblePicker && (
+      {activePicker && (
         <DateTimePanel
-          $alignRight={visiblePicker === 'end'}
-          date={visiblePicker === 'start' ? recruitmentStart : recruitmentEnd}
+          $alignRight={activePicker === 'end'}
+          date={
+            (activePicker === 'start' ? recruitmentStart : recruitmentEnd) ??
+            new Date()
+          }
           onChangeDate={
-            visiblePicker === 'start'
+            activePicker === 'start'
               ? onChangeRecruitmentStart
               : onChangeRecruitmentEnd
           }

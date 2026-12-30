@@ -18,7 +18,7 @@ function display(value: Fields[Field]) {
 }
 
 interface Props {
-  field: Field;
+  field: Field | '모집 기간' | '모집 대상';
   latest: Fields[Field];
   mine: Fields[Field];
   choose: (choice: 'latest' | 'mine') => void;
@@ -40,7 +40,10 @@ export default function ClubConflictDialog({
         aria-labelledby='club-conflict-title'
       >
         <Styled.Title id='club-conflict-title'>
-          {labels[field]} 항목이 변경됐어요
+          {field === '모집 기간' || field === '모집 대상'
+            ? field
+            : labels[field]}{' '}
+          항목이 변경됐어요
         </Styled.Title>
         <Styled.Guide>
           남길 내용을 선택해주세요. 내 초안은 저장하기를 눌러야 반영돼요.
