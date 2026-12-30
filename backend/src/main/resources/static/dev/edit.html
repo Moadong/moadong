@@ -337,7 +337,11 @@
       }
       // 충돌이 없는 항목도 새 버전을 기준으로 다시 비교한다. 재전송은 사용자가 결정한다.
       setBaseline(latest);
-      showInfo({ ...formBaseline, ...changes });
+      // 쉼표·공백 정규화로 표시가 같아진 경우에도 유지한 태그는 서버 배열과 비교한다.
+      if (changes.tags && sameValue(changes.tags, formBaseline.tags)) {
+        formBaseline.tags = serverBaseline.tags;
+      }
+      showInfo({ ...serverBaseline, ...changes });
       if (!Object.keys(changedInfo()).length) {
         showResult('infoResult', true, '입력한 내용이 이미 최신 정보에 반영되어 있습니다.');
         return;

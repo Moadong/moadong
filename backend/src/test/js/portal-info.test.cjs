@@ -622,3 +622,52 @@ test('충돌 재조회와 저장 성공 후 각각 새 서버 태그를 비교 �
   await save();
   assert.equal(dialogs.length, 0);
 });
+
+for (const tags of [['가,나'], [' 가', '나 '], ['가', '', '나']]) {
+  test('충돌 후 화면 표시가 같은 태그도 내 입력을 유지하면 최신 버전으로 저장한다 — ' + JSON.stringify(tags), async t => {
+    const { page, club, save, writes } = await openEditor(t);
+    page.removeAllListeners('dialog');
+    page.on('dialog', dialog => dialog.accept());
+    await page.fill('#editTags', '가,나');
+    club.tags = tags;
+    club.version++;
+    await save();
+    assert.equal(writes.length, 1);
+    assert.match(await page.textContent('#infoResult'), /다시 눌러/);
+    await save();
+    assert.deepEqual(writes[1].body, { version: 1, changes: { tags: ['가', '나'] } });
+    assert.deepEqual(club.tags, ['가', '나']);
+    await save();
+    assert.equal(writes.length, 2);
+  });
+}
+
+test('태그를 편집하지 않은 충돌에서는 최신 태그 원문을 보존하고 이름만 재저장한다', async t => {
+  const { page, club, save, writes, dialogs } = await openEditor(t);
+  await page.fill('#editName', '새 이름');
+  club.tags = [' 가,나 ', ''];
+  club.version++;
+  await save();
+  assert.equal(dialogs.length, 0);
+  assert.equal(await page.inputValue('#editTags'), ' 가,나 ,');
+  await save();
+  assert.deepEqual(writes[1].body, { version: 1, changes: { name: '새 이름' } });
+  assert.deepEqual(club.tags, [' 가,나 ', '']);
+});
+
+test('태그가 서버 원본과 이미 같아지면 반복 충돌 후 재전송하지 않는다', async t => {
+  const { page, club, save, writes } = await openEditor(t);
+  page.removeAllListeners('dialog');
+  page.on('dialog', dialog => dialog.accept());
+  await page.fill('#editTags', '가,나');
+  club.tags = ['가,나'];
+  club.version++;
+  await save();
+  club.tags = ['가', '나'];
+  club.version++;
+  await save();
+  assert.equal(writes.length, 2);
+  assert.match(await page.textContent('#infoResult'), /이미 최신/);
+  await save();
+  assert.equal(writes.length, 2);
+});
