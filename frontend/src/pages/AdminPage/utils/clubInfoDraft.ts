@@ -1,4 +1,5 @@
 import type { ClubInfoPatch, SavedClubInfo } from '@/types/club';
+import { semesterName } from './semesterName';
 
 export function readFields(club: Omit<SavedClubInfo, 'version'> | null) {
   const description = club?.description;
@@ -40,6 +41,19 @@ export const labels: Record<Field, string> = {
   awards: '수상 내역',
   faqs: 'FAQ',
 };
+
+// 충돌창에만 쓰는 문자열이다. 선택과 저장에는 원래 필드 값을 사용한다.
+export function formatConflictValue(value: Fields[Field]): string {
+  if (typeof value === 'string') return value;
+  return value
+    .map((item) => {
+      if (typeof item === 'string') return item;
+      if ('question' in item)
+        return '질문  ' + item.question + '\n답변  ' + item.answer;
+      return semesterName(item) + '  ' + item.achievements.join(', ');
+    })
+    .join('\n');
+}
 
 const keys = Object.keys(labels) as Field[];
 // 빈 입력 칸은 편집 중 위치를 유지하되 비교와 전송에서는 제외한다.

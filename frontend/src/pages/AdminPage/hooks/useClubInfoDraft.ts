@@ -6,6 +6,7 @@ import {
   diff,
   Field,
   Fields,
+  formatConflictValue,
   labels,
   readFields,
   reconcile,
@@ -75,9 +76,9 @@ export default function useClubInfoDraft() {
   const conflict =
     field && !dismissed
       ? {
-          field,
-          mine: draft[field],
-          latest: saved[field],
+          label: labels[field],
+          mine: formatConflictValue(draft[field]),
+          latest: formatConflictValue(saved[field]),
           close: () => setDismissed(true),
           choose: (choice: 'mine' | 'latest') => {
             setState((prev) => ({

@@ -1,64 +1,83 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { ClubDetail } from '@/types/club';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import fetchMock from 'jest-fetch-mock';
+import { ThemeProvider } from 'styled-components';
+import {
+  extendedRecruitmentEnd,
+  mockRecruitmentServer,
+  recruitmentClubMock,
+  recruitmentJsonResponse,
+  recruitmentPatchWrite,
+  toRecruitmentDetailMock,
+} from '@/mocks/recruitment';
+import { theme } from '@/styles/theme';
+import type { ClubDetail } from '@/types/club';
 import RecruitmentPeriodModal from './RecruitmentPeriodModal';
 
-const mockMutate = jest.fn();
-
-jest.mock('@/hooks/Queries/useClub', () => ({
-  useUpdateClubDescription: () => ({ mutate: mockMutate, isPending: false }),
-}));
-
-jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => ({
+jest.mock('@/constants/api', () => ({
   __esModule: true,
-  default: () => jest.fn(),
+  default: 'https://test.invalid',
 }));
+jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => jest.fn());
 
-// 2026-10-05 12:00 KST
-const NOW = new Date('2026-10-05T03:00:00Z');
-
-const renderModal = (detail: Partial<ClubDetail>) =>
-  render(
-    <RecruitmentPeriodModal
-      isOpen
-      onClose={jest.fn()}
-      onSuccess={jest.fn()}
-      clubDetail={
-        {
-          id: 'club-1',
-          recruitmentTarget: '',
-          recruitmentStatus: 'OPEN',
-          recruitmentStart: '2026.10.01 00:00',
-          recruitmentEnd: '2026.10.06 23:59',
-          ...detail,
-        } as ClubDetail
-      }
-    />,
-  );
-
+// 2030-10-05 12:00:42.590 KST
+const NOW = new Date('2030-10-05T03:00:42.590Z');
 const confirmButton = () => screen.getByRole('button', { name: '확인' });
 
-const sentRecruitmentEnd = () =>
-  new Date(mockMutate.mock.calls[0][0].recruitmentEnd);
+function openModal(initial: Partial<ClubDetail> = {}) {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  });
+  const onClose = jest.fn();
+  const onSuccess = jest.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider theme={theme}>
+        <RecruitmentPeriodModal
+          isOpen
+          onClose={onClose}
+          onSuccess={onSuccess}
+          clubDetail={
+            {
+              ...toRecruitmentDetailMock(recruitmentClubMock),
+              ...initial,
+            } as ClubDetail
+          }
+        />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  const save = async () => {
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+  };
+  return Object.assign(save, { onClose, onSuccess });
+}
+
+function extendPeriod() {
+  fireEvent.change(screen.getByLabelText('기간 연장 일수'), {
+    target: { value: '3' },
+  });
+}
 
 beforeEach(() => {
   jest.useFakeTimers();
   jest.setSystemTime(NOW);
-  mockMutate.mockReset();
-  // Modal의 스크롤 잠금이 닫힐 때 부르는데 jsdom에 구현이 없다
-  window.scrollTo = jest.fn();
+  fetchMock.resetMocks();
+  jest.spyOn(window, 'alert').mockImplementation(() => {});
+  jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
   const modalRoot = document.createElement('div');
   modalRoot.id = 'modal-root';
   document.body.replaceChildren(modalRoot);
 });
-
 afterEach(() => {
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
-
 describe('RecruitmentPeriodModal', () => {
   it('조기 마감일이 지금 마감일보다 늦으면 저장할 수 없다', () => {
-    renderModal({});
+    openModal({ recruitmentEnd: '2030.10.06 23:59' });
 
     fireEvent.change(screen.getByLabelText('조기 마감 일수'), {
       target: { value: '30' },
@@ -71,32 +90,32 @@ describe('RecruitmentPeriodModal', () => {
     );
   });
 
-  it('지금 마감일보다 이른 조기 마감은 오늘부터 N일 뒤로 저장한다', () => {
-    renderModal({ recruitmentEnd: '2026.10.20 23:59' });
+  it('지금 마감일보다 이른 조기 마감은 오늘부터 N일 뒤로 저장한다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer();
 
     fireEvent.change(screen.getByLabelText('조기 마감 일수'), {
       target: { value: '3' },
     });
-    fireEvent.click(confirmButton());
-
-    expect(sentRecruitmentEnd().toISOString()).toBe('2026-10-08T03:00:00.000Z');
+    await save();
+    expect(api.read().recruitmentEnd).toBe('2030-10-08T03:00:42.590Z');
   });
 
-  it('일수 없이 상시 모집을 해제하면 지난 시작일이 아니라 지금으로 마감한다', () => {
-    renderModal({
+  it('일수 없이 상시 모집을 해제하면 지난 시작일이 아니라 지금으로 마감한다', async () => {
+    const api = mockRecruitmentServer();
+    const save = openModal({
       recruitmentStatus: 'ALWAYS',
       recruitmentStart: '2026.03.01 00:00',
       recruitmentEnd: '2999.03.01 00:00',
     });
 
     fireEvent.click(screen.getByRole('button', { name: '상시 모집 해제' }));
-    fireEvent.click(confirmButton());
-
-    expect(sentRecruitmentEnd().getTime()).toBe(NOW.getTime());
+    await save();
+    expect(api.read().recruitmentEnd).toBe(NOW.toISOString());
   });
 
   it('상시 모집 토글의 선택 상태를 보조 기술에 알린다', () => {
-    renderModal({});
+    openModal();
     const toggle = screen.getByRole('button', { name: '상시 모집으로 전환' });
 
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -104,19 +123,159 @@ describe('RecruitmentPeriodModal', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('저장에 실패하면 알린다', () => {
-    const alert = jest.spyOn(window, 'alert').mockImplementation(() => {});
-    mockMutate.mockImplementation((_data, { onError }) => onError());
-    renderModal({});
+  it('저장에 실패하면 알린다', async () => {
+    fetchMock.mockResponseOnce(async () => recruitmentJsonResponse({}, 500));
+    const save = openModal();
 
     fireEvent.change(screen.getByLabelText('기간 연장 일수'), {
       target: { value: '3' },
     });
-    fireEvent.click(confirmButton());
+    await save();
 
-    expect(alert).toHaveBeenCalledWith(
+    expect(window.alert).toHaveBeenCalledWith(
       '모집 기간 변경에 실패했어요. 다시 시도해주세요.',
     );
-    alert.mockRestore();
+  });
+});
+
+describe('#2694 모집 기간 단독 저장과 충돌', () => {
+  it('모달에서 종료일만 바꿔도 기간 한 쌍만 전송한다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer();
+    extendPeriod();
+    await save();
+    expect(api.writes).toEqual([
+      recruitmentPatchWrite({
+        recruitmentStart: recruitmentClubMock.recruitmentStart,
+        recruitmentEnd: extendedRecruitmentEnd,
+      }),
+    ]);
+  });
+  it('모달에서 기간을 바꿔도 먼저 저장된 모집 대상을 덮어쓰지 않는다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer({ recruitmentTarget: '신입생' });
+    extendPeriod();
+    await save();
+    expect(api.read()).toEqual({
+      ...recruitmentClubMock,
+      version: 13,
+      recruitmentTarget: '신입생',
+    });
+    expect(api.writes.map((w) => w.status)).toEqual([409]);
+  });
+  it('다른 관리자가 시작일을 바꾼 뒤 모달에서 종료일을 연장해도 기존 기간을 덮어쓰지 않는다', async () => {
+    const save = openModal();
+    const recruitmentStart = '2030-10-02T00:00:00.000Z';
+    const api = mockRecruitmentServer({ recruitmentStart });
+    extendPeriod();
+    await save();
+    expect(api.read()).toEqual({
+      ...recruitmentClubMock,
+      version: 13,
+      recruitmentStart,
+    });
+    expect(api.writes.map((w) => w.status)).toEqual([409]);
+  });
+  it('기간 충돌에서 내 초안을 유지하면 최신 마감일에 일수를 다시 더하지 않는다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer({
+      recruitmentEnd: '2030-10-11T09:00:00.000Z',
+    });
+    extendPeriod();
+    await save();
+    expect(api.writes.map((w) => w.status)).toEqual([409]);
+    fireEvent.click(screen.getByRole('button', { name: '내 초안 유지' }));
+    await save();
+    expect(api.writes[1]).toEqual(
+      recruitmentPatchWrite(
+        {
+          recruitmentStart: recruitmentClubMock.recruitmentStart,
+          recruitmentEnd: extendedRecruitmentEnd,
+        },
+        13,
+      ),
+    );
+  });
+  it('모달에서 충돌 선택을 닫은 뒤 확인해도 선택 없이 덮어쓰지 않는다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer({
+      recruitmentEnd: '2030-10-11T09:00:00.000Z',
+    });
+    extendPeriod();
+    await save();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await save();
+    expect(api.writes.map((w) => w.status)).toEqual([409]);
+    fireEvent.click(screen.getByRole('button', { name: '최신 내용 사용' }));
+    expect(api.writes).toHaveLength(1);
+  });
+  it('모달에서 통신 오류 후에도 연장 일수와 조회 버전을 유지한다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer();
+    fetchMock.mockRejectOnce(new TypeError('network unavailable'));
+    extendPeriod();
+    await save();
+    expect(screen.getByLabelText('기간 연장 일수')).toHaveValue('3');
+    expect(api.writes).toHaveLength(0);
+    await save();
+    expect(api.writes).toEqual([
+      recruitmentPatchWrite({
+        recruitmentStart: recruitmentClubMock.recruitmentStart,
+        recruitmentEnd: extendedRecruitmentEnd,
+      }),
+    ]);
+  });
+
+  it.each(['조기 마감', '상시 모집 해제'])(
+    '%s 결과가 최신 값과 같은 분이면 선택이나 재저장 없이 닫는다',
+    async (action) => {
+      const early = action === '조기 마감';
+      const save = openModal(
+        early
+          ? {}
+          : { recruitmentStatus: 'ALWAYS', recruitmentEnd: '2999.10.01 09:00' },
+      );
+      const latestEnd = early
+        ? '2030-10-08T03:00:16.101Z'
+        : '2030-10-05T03:00:05.123Z';
+      const api = mockRecruitmentServer({ recruitmentEnd: latestEnd });
+      if (early)
+        fireEvent.change(screen.getByLabelText('조기 마감 일수'), {
+          target: { value: '3' },
+        });
+      else
+        fireEvent.click(screen.getByRole('button', { name: '상시 모집 해제' }));
+      await save();
+      expect(api.writes.map((w) => w.status)).toEqual([409]);
+      expect(
+        screen.queryByRole('button', { name: '내 초안 유지' }),
+      ).not.toBeInTheDocument();
+      expect(save.onClose).toHaveBeenCalledTimes(1);
+      expect(save.onSuccess).not.toHaveBeenCalled();
+      expect(api.read().recruitmentEnd).toBe(latestEnd);
+    },
+  );
+
+  it('다른 분으로 충돌하면 내 초안을 선택해도 원래 계산한 초와 밀리초를 보존한다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer({
+      recruitmentEnd: '2030-10-08T03:01:00.000Z',
+    });
+    fireEvent.change(screen.getByLabelText('조기 마감 일수'), {
+      target: { value: '3' },
+    });
+    await save();
+    fireEvent.click(screen.getByRole('button', { name: '내 초안 유지' }));
+    expect(api.writes).toHaveLength(1);
+    await save();
+    expect(api.writes[1]).toEqual(
+      recruitmentPatchWrite(
+        {
+          recruitmentStart: recruitmentClubMock.recruitmentStart,
+          recruitmentEnd: '2030-10-08T03:00:42.590Z',
+        },
+        13,
+      ),
+    );
   });
 });

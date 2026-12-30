@@ -135,11 +135,26 @@ export interface HiddenCalendarEvent {
   eventId: string;
 }
 
+export interface RecruitmentChanges {
+  recruitmentStart?: string | null;
+  recruitmentEnd?: string | null;
+  recruitmentTarget?: string | null;
+}
+
 export interface ClubDescription {
   id: ClubId;
+  version: number;
+  changes: RecruitmentChanges;
+}
+
+export interface SavedRecruitment {
+  id: ClubId;
+  version: number;
   recruitmentStart: string | null;
   recruitmentEnd: string | null;
-  recruitmentTarget: string;
+  recruitmentTarget: string | null;
+  externalApplicationUrl: string | null;
+  recruitmentStatus: RecruitmentStatus;
 }
 
 export const SemesterTerm = {

@@ -421,7 +421,7 @@ describe('#2675 저장 기준과 충돌 해결', () => {
     const server = concurrentSave({ introDescription: '상'.repeat(520) });
     act(() => editor.current.setIntroDescription('내'.repeat(560)));
     await save(client, editor.current.handleUpdateClub);
-    expect(editor.current.conflict?.field).toBe('introDescription');
+    expect(editor.current.conflict?.label).toBe('동아리 소개');
     act(() => editor.current.conflict?.choose('mine'));
     expect(editor.current.fieldLimits.introDescription.helperText).toContain(
       '560 / 520',
@@ -443,7 +443,7 @@ describe('#2675 저장 기준과 충돌 해결', () => {
     });
     const server = concurrentSave({ introDescription: '새 소개' });
     await save(client, editor.current.handleUpdateClub);
-    expect(editor.current.conflict?.field).toBe('introDescription');
+    expect(editor.current.conflict?.label).toBe('동아리 소개');
     act(() => editor.current.conflict?.choose('latest'));
     expect(editor.current.introDescription).toBe('새 소개');
     expect(editor.current.benefits).toBe('내 혜택');
@@ -455,7 +455,7 @@ describe('#2675 저장 기준과 충돌 해결', () => {
       version: 13,
       changes: { description: { benefits: '내 혜택' } },
     });
-    expect(editor.current.conflict?.field).toBe('benefits');
+    expect(editor.current.conflict?.label).toBe('혜택');
     act(() => editor.current.conflict?.choose('mine'));
     expect(server.writes).toHaveLength(2);
     await save(client, editor.current.handleUpdateClub);
@@ -689,4 +689,43 @@ it('링크 외 여러 항목을 부분 저장하면 재시도할 항목의 이�
   await save(client, () => editor.current.submit('저장 실패'));
   expect(server.writes[1].body).toEqual({ version: 13, changes: fields });
   expect(editor.current.draft.introduction).toBe('미저장 소개');
+});
+
+it('충돌창에서 수상과 FAQ를 표시용으로 변환해도 재저장은 선택한 원문 배열만 보낸다', async () => {
+  const { editor, client } = openEditor(useClubInfoDraft);
+  const awards = [
+    {
+      year: 2026,
+      semesterTerm: 'SECOND' as const,
+      achievements: [' 대상 ', '금상'],
+    },
+  ];
+  const faqs = [{ question: '질문', answer: '  답변\n🙂' }];
+  const latestFaqs = [{ question: '서버 질문', answer: '서버 답변' }];
+  const server = concurrentSave({
+    awards: [{ year: 2025, semesterTerm: 'FIRST', achievements: ['장려상'] }],
+    faqs: latestFaqs,
+  });
+  act(() => editor.current.edit({ awards, faqs }));
+  const submit = () => editor.current.submit('저장 실패');
+  await save(client, submit);
+  expect(editor.current.conflict).toMatchObject({
+    label: '수상 내역',
+    latest: '2025년 1학기  장려상',
+    mine: '2026년 2학기   대상 , 금상',
+  });
+  act(() => editor.current.conflict?.choose('mine'));
+  expect(editor.current.conflict).toMatchObject({
+    label: 'FAQ',
+    latest: '질문  서버 질문\n답변  서버 답변',
+    mine: '질문  질문\n답변    답변\n🙂',
+  });
+  act(() => editor.current.conflict?.choose('latest'));
+  expect(server.writes).toHaveLength(1);
+  await save(client, submit);
+  expect(server.writes[1].body).toEqual({
+    version: 13,
+    changes: { description: { awards } },
+  });
+  expect(server.read().description.faqs).toEqual(latestFaqs);
 });

@@ -1,32 +1,16 @@
 import Modal from '@/components/common/Modal/Modal';
-import { Field, Fields, labels } from '@/pages/AdminPage/utils/clubInfoDraft';
-import { semesterName } from '@/pages/AdminPage/utils/semesterName';
 import * as Styled from './ClubConflictDialog.styles';
 
-function display(value: Fields[Field]) {
-  if (typeof value === 'string') return value || '(비어 있음)';
-  return (
-    value
-      .map((item) => {
-        if (typeof item === 'string') return item;
-        if ('question' in item)
-          return '질문  ' + item.question + '\n답변  ' + item.answer;
-        return semesterName(item) + '  ' + item.achievements.join(', ');
-      })
-      .join('\n') || '(비어 있음)'
-  );
-}
-
 interface Props {
-  field: Field;
-  latest: Fields[Field];
-  mine: Fields[Field];
+  label: string;
+  latest: string;
+  mine: string;
   choose: (choice: 'latest' | 'mine') => void;
   close: () => void;
 }
 
 export default function ClubConflictDialog({
-  field,
+  label,
   latest,
   mine,
   choose,
@@ -40,15 +24,15 @@ export default function ClubConflictDialog({
         aria-labelledby='club-conflict-title'
       >
         <Styled.Title id='club-conflict-title'>
-          {labels[field]} 항목이 변경됐어요
+          {label} 항목이 변경됐어요
         </Styled.Title>
         <Styled.Guide>
           남길 내용을 선택해주세요. 내 초안은 저장하기를 눌러야 반영돼요.
         </Styled.Guide>
         <Styled.Label>최신 내용</Styled.Label>
-        <Styled.Value tabIndex={0}>{display(latest)}</Styled.Value>
+        <Styled.Value tabIndex={0}>{latest || '(비어 있음)'}</Styled.Value>
         <Styled.Label>내 초안</Styled.Label>
-        <Styled.Value tabIndex={0}>{display(mine)}</Styled.Value>
+        <Styled.Value tabIndex={0}>{mine || '(비어 있음)'}</Styled.Value>
         <Styled.Actions>
           <Styled.Choice $choice='latest' onClick={() => choose('latest')}>
             최신 내용 사용

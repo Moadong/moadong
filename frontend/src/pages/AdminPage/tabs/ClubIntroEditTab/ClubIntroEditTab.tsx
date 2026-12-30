@@ -1,4 +1,5 @@
 import Button from '@/components/common/Button/Button';
+import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
 import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import {
   ACTIVITY_DESCRIPTION_PLACEHOLDER,
@@ -9,7 +10,6 @@ import {
 import { PAGE_VIEW } from '@/constants/eventName';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useDevice from '@/hooks/useDevice';
-import ClubConflictDialog from '@/pages/AdminPage/components/ClubConflictDialog/ClubConflictDialog';
 import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';
 import * as Styled from './ClubIntroEditTab.styles';
 import ClubIntroEditTabMobile from './ClubIntroEditTabMobile';
