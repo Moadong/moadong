@@ -53,8 +53,14 @@ public class RunnerController {
     }
 
     @GetMapping("/leaderboard")
-    @Operation(summary = "이번 주 랭킹 목록", description = "이번 주(월~일) 닉네임별 최고 점수 기준 상위 10명을 반환합니다.")
+    @Operation(summary = "오늘의 랭킹 목록", description = "한국 시간 오늘의 상위 10명을 반환합니다.")
     public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getLeaderboard() {
+        return Response.ok(runnerService.getDailyLeaderboard(LocalDate.now(KST), 10));
+    }
+
+    @GetMapping("/leaderboard/this-week")
+    @Operation(summary = "이번 주 랭킹 목록", description = "이번 주(월~일) 닉네임별 최고 점수 기준 상위 10명을 반환합니다.")
+    public ResponseEntity<Response<List<RunnerLeaderboardEntry>>> getThisWeekLeaderboard() {
         return Response.ok(runnerService.getThisWeekLeaderboard(10));
     }
 

@@ -134,29 +134,20 @@ public class RunnerService {
         return getWeeklyLeaderboard(weekStartMonday(LocalDate.now(KST)).minusWeeks(1), limit);
     }
 
-    @Deprecated
     public List<RunnerLeaderboardEntry> getDailyLeaderboard(LocalDate date, int limit) {
-        Aggregation aggregation = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("date").is(date)),
-                Aggregation.group("nickname").max("score").as("score"),
-                Aggregation.sort(Sort.Direction.DESC, "score"),
-                Aggregation.limit(limit),
-                Aggregation.project("score").and("_id").as("nickname")
-        );
-        AggregationResults<NicknameScore> results =
-                mongoTemplate.aggregate(aggregation, RunnerScore.class, NicknameScore.class);
-        List<NicknameScore> scores = results.getMappedResults();
-        return IntStream.range(0, scores.size())
-                .mapToObj(i -> new RunnerLeaderboardEntry(i + 1, scores.get(i).nickname(), scores.get(i).score()))
-                .toList();
+        return aggregateLeaderboard(Criteria.where("date").is(date), limit);
     }
 
     List<RunnerLeaderboardEntry> getWeeklyLeaderboard(LocalDate weekStart, int limit) {
-        LocalDate weekEnd = weekStart.plusDays(6);
+        return aggregateLeaderboard(Criteria.where("date").gte(weekStart).lte(weekStart.plusDays(6)), limit);
+    }
+
+    private List<RunnerLeaderboardEntry> aggregateLeaderboard(Criteria dateCriteria, int limit) {
         Aggregation aggregation = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("date").gte(weekStart).lte(weekEnd)),
+                Aggregation.match(dateCriteria),
                 Aggregation.group("nickname").max("score").as("score"),
-                Aggregation.sort(Sort.Direction.DESC, "score"),
+                // 그룹 키 _id는 닉네임이다. 인원 제한 전에 동점 순서를 확정한다.
+                Aggregation.sort(Sort.by(Sort.Order.desc("score"), Sort.Order.asc("_id"))),
                 Aggregation.limit(limit),
                 Aggregation.project("score").and("_id").as("nickname")
         );
