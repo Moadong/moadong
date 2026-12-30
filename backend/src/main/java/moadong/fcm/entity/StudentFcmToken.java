@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,18 @@ public class StudentFcmToken {
     @Builder.Default
     private List<String> clubIds = new ArrayList<>();
 
+    /**
+     * 선택은 바뀌었지만 FCM 토픽에 반영됐는지 확인되지 않은 동아리.
+     */
+    @Builder.Default
+    private List<String> pendingClubIds = new ArrayList<>();
+
+    /**
+     * 이 시각까지 반영을 자동 재시도한다. 구독을 바꿀 때마다 새 값이 되어 변경 여부를 구분하는 데도 쓴다.
+     */
+    @Indexed(sparse = true)
+    private Instant subscriptionRetryUntil;
+
     @Builder.Default
     private LocalDateTime timestamp = LocalDateTime.now();
 
@@ -41,6 +54,9 @@ public class StudentFcmToken {
     public void replaceToken(String token) {
         this.token = token;
         this.timestamp = LocalDateTime.now();
+        // 새 토큰은 현재 구독 목록 전체를 다시 구독하므로 이전 토큰의 반영 대기는 필요 없다.
+        this.pendingClubIds.clear();
+        this.subscriptionRetryUntil = null;
     }
 
     public void updateClubIds(List<String> clubIds) {
