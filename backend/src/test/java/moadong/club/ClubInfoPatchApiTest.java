@@ -49,6 +49,7 @@ class ClubInfoPatchApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "{'initialPublishPending':true}",
             "{'id':'other'}", "{'version':2}", "{'state':'AVAILABLE'}", "{'name':'  '}",
             "{'name':null}", "{'name':123}", "{'category':'없음'}", "{'division':null}",
             "{'tags':[null]}", "{'tags':null}", "{'presidentPhoneNumber':'123'}",

@@ -9,6 +9,7 @@ import moadong.club.controller.ClubProfileController;
 import moadong.club.service.ClubProfileService;
 import moadong.fixture.UserFixture;
 import moadong.global.exception.GlobalExceptionHandler;
+import moadong.user.payload.CustomUserDetails;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,8 +26,19 @@ final class ClubDescriptionMvc {
     static final ObjectMapper JSON = new ObjectMapper();
 
     private final MockMvc mvc;
+    private final CustomUserDetails user;
+
+    private ClubDescriptionMvc(MockMvc mvc, CustomUserDetails user) {
+        this.mvc = mvc;
+        this.user = user;
+    }
+
+    ClubDescriptionMvc as(CustomUserDetails user) {
+        return new ClubDescriptionMvc(mvc, user);
+    }
 
     ClubDescriptionMvc(ClubProfileService service) {
+        user = UserFixture.createUserDetails(USER_ID);
         mvc = MockMvcBuilders.standaloneSetup(new ClubProfileController(service), new ClubAdminController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -49,7 +61,6 @@ final class ClubDescriptionMvc {
     private MvcResult perform(MockHttpServletRequestBuilder request, Object body) throws Exception {
         var previous = SecurityContextHolder.getContext();
         var context = SecurityContextHolder.createEmptyContext();
-        var user = UserFixture.createUserDetails(USER_ID);
         context.setAuthentication(new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
         SecurityContextHolder.setContext(context);
         try {
