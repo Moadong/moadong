@@ -97,7 +97,8 @@
       el.textContent = message;
       el.className = 'message-box ' + (ok ? 'success' : 'error');
       el.classList.remove('hidden');
-      if (ok) setTimeout(() => el.classList.add('hidden'), 3000);
+      clearTimeout(el.hideTimer);
+      if (ok) el.hideTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
     function toDatetimeLocal(s) {
@@ -109,6 +110,98 @@
     }
 
     document.getElementById('btnClose').onclick = function() { window.close(); };
+
+    // 약력 화면에서 직접 편집할 수 있는 항목만 비교한다.
+    const infoFields = {
+      name: 'editName', category: 'editCategory', division: 'editDivision',
+      tags: 'editTags', introduction: 'editIntroduction',
+      presidentName: 'editPresidentName', presidentPhoneNumber: 'editPresidentPhone'
+    };
+    let baseline;
+    let version;
+
+    function readInfo() {
+      const values = {};
+      for (const [key, id] of Object.entries(infoFields)) {
+        const value = document.getElementById(id).value;
+        values[key] = key === 'tags' ? value.split(',').map(tag => tag.trim()).filter(Boolean) : value;
+      }
+      return values;
+    }
+
+    function showInfo(values) {
+      for (const [key, id] of Object.entries(infoFields)) {
+        const value = values[key];
+        document.getElementById(id).value = key === 'tags' ? (value || []).join(',') : value ?? '';
+      }
+    }
+
+    function setBaseline(club) {
+      showInfo(club);
+      baseline = readInfo();
+      version = club.version;
+    }
+
+    function sameValue(a, b) {
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+
+    function changedInfo() {
+      const changes = {};
+      for (const [key, value] of Object.entries(readInfo())) {
+        if (!sameValue(value, baseline[key])) changes[key] = value;
+      }
+      return changes;
+    }
+
+    // 응답 일부만으로 화면을 다시 그리면 누락된 항목의 초안이 사라진다.
+    function isUpdatedInfo(club) {
+      if (club?.id !== clubId || !Number.isSafeInteger(club.version) || club.version <= version) return false;
+      return Object.keys(infoFields).every(key => {
+        const value = club[key];
+        if (value === null) return true;
+        if (key === 'tags') return Array.isArray(value) && value.every(tag => typeof tag === 'string');
+        return typeof value === 'string';
+      });
+    }
+
+    async function loadClub() {
+      const res = await fetch(API_BASE + '/api/club/' + clubId, { headers: headers(), cache: 'no-store' });
+      const data = await res.json();
+      const club = data.data?.club;
+      if (!res.ok || club?.id !== clubId) throw new Error(data.message || '동아리 정보를 확인할 수 없습니다.');
+      return club;
+    }
+
+    async function reviewConflict(changes) {
+      const latest = await loadClub();
+      if (!isUpdatedInfo(latest)) {
+        showResult('infoResult', false, '최신 정보를 확인할 수 없습니다. 입력 내용을 유지했습니다. 다시 시도해 주세요.');
+        return;
+      }
+      const conflicts = [];
+      for (const [key, value] of Object.entries(changes)) {
+        const current = latest[key] ?? (key === 'tags' ? [] : '');
+        if (!sameValue(current, baseline[key]) && !sameValue(current, value)) {
+          const label = document.getElementById(infoFields[key]).labels[0].textContent;
+          conflicts.push(label + ' — 최신 값 [' + current + '] / 내 입력 [' + value + ']');
+        }
+      }
+      if (conflicts.length && !window.confirm(
+        conflicts.join('\n') + '\n내 입력을 유지해 다음 저장에 반영할까요? 취소하면 기존 초안과 조회 버전을 유지합니다.'
+      )) {
+        showResult('infoResult', false, '저장하지 않았습니다. 입력 내용을 확인해 주세요.');
+        return;
+      }
+      // 충돌이 없는 항목도 새 버전을 기준으로 다시 비교한다. 재전송은 사용자가 결정한다.
+      setBaseline(latest);
+      showInfo({ ...baseline, ...changes });
+      if (!Object.keys(changedInfo()).length) {
+        showResult('infoResult', true, '입력한 내용이 이미 최신 정보에 반영되어 있습니다.');
+        return;
+      }
+      showResult('infoResult', false, '최신 정보에 입력 내용을 반영했습니다. 확인 후 약력 저장을 다시 눌러 주세요.');
+    }
 
     if (!clubId) {
       document.getElementById('loadState').textContent = 'clubId가 없습니다.';
@@ -122,24 +215,9 @@
       document.getElementById('pageTitle').textContent = '동아리 수정 (' + clubId + ')';
       (async function() {
         try {
-          const res = await fetch(API_BASE + '/api/club/' + clubId, { headers: headers() });
-          const data = await res.json();
-          if (!res.ok) {
-            document.getElementById('loadState').classList.add('hidden');
-            document.getElementById('loadError').textContent = data.message || 'HTTP ' + res.status;
-            document.getElementById('loadError').classList.remove('hidden');
-            return;
-          }
-          const club = data.data?.club || data?.club || {};
-          window._clubDetailDescription = club.description || { introDescription: '', activityDescription: '', awards: [], idealCandidate: null, benefits: '', faqs: [] };
-          const ri = club.recruitmentInformation || club.club?.recruitmentInformation || {};
-          document.getElementById('editName').value = club.name || club.club?.name || '';
-          document.getElementById('editCategory').value = club.category || club.club?.category || '기타';
-          document.getElementById('editDivision').value = club.division || club.club?.division || '중동';
-          document.getElementById('editTags').value = (club.tags || club.club?.tags || []).join(',');
-          document.getElementById('editIntroduction').value = club.introduction || ri?.introduction || '';
-          document.getElementById('editPresidentName').value = club.presidentName || ri?.presidentName || '';
-          document.getElementById('editPresidentPhone').value = club.presidentPhoneNumber || ri?.presidentPhoneNumber || '';
+          const club = await loadClub();
+          setBaseline(club);
+          const ri = club.recruitmentInformation || {};
           document.getElementById('editRecruitmentTarget').value = club.recruitmentTarget || ri?.recruitmentTarget || '';
           document.getElementById('editExternalUrl').value = club.externalApplicationUrl || ri?.externalApplicationUrl || '';
           document.getElementById('editRecruitmentStart').value = toDatetimeLocal(club.recruitmentStart);
@@ -158,32 +236,41 @@
     document.getElementById('btnUpdateInfo').onclick = async function() {
       if (!clubId) return;
       const btn = this;
-      const resultEl = document.getElementById('infoResult');
-      resultEl.classList.add('hidden');
+      if (btn.disabled) return;
+      if (!Number.isSafeInteger(version) || version < 0) {
+        showResult('infoResult', false, '조회 버전을 확인할 수 없습니다. 화면을 다시 열어 주세요.');
+        return;
+      }
+      const changes = changedInfo();
+      if (!Object.keys(changes).length) {
+        showResult('infoResult', true, '변경된 항목이 없습니다.');
+        return;
+      }
+      document.getElementById('infoResult').classList.add('hidden');
       btn.disabled = true;
       btn.textContent = '저장 중...';
-      const description = (window._clubDetailDescription) || { introDescription: '', activityDescription: '', awards: [], idealCandidate: null, benefits: '', faqs: [] };
-      const tagsStr = document.getElementById('editTags').value.trim();
-      const tags = tagsStr ? tagsStr.split(',').map(s => s.trim()).filter(Boolean) : [];
-      const body = {
-        name: document.getElementById('editName').value,
-        category: document.getElementById('editCategory').value,
-        division: document.getElementById('editDivision').value,
-        tags,
-        introduction: document.getElementById('editIntroduction').value || '',
-        presidentName: document.getElementById('editPresidentName').value || '',
-        presidentPhoneNumber: document.getElementById('editPresidentPhone').value || '',
-        description,
-        socialLinks: {}
-      };
+      for (const id of Object.values(infoFields)) document.getElementById(id).disabled = true;
       try {
-        const res = await fetch(API_BASE + '/api/admin/club/' + clubId + '/info', { method: 'PUT', headers: headers(), body: JSON.stringify(body) });
-        const data = await res.json();
-        const msg = res.ok ? '저장됨' : (data.message || '요청 실패 (HTTP ' + res.status + ')');
-        showResult('infoResult', res.ok, msg);
+        const res = await fetch(API_BASE + '/api/admin/club/' + clubId + '/info', {
+          method: 'PATCH', headers: headers(), body: JSON.stringify({ version, changes })
+        });
+        const data = await res.json().catch(() => null);
+        if (res.status === 409 && data?.statuscode === '100-1') {
+          await reviewConflict(changes);
+          return;
+        }
+        if (!res.ok) throw new Error(data?.message || '요청 실패 (HTTP ' + res.status + ')');
+        const saved = data?.data?.club;
+        if (!isUpdatedInfo(saved)) {
+          version = null;
+          throw new Error('저장 결과를 확인할 수 없습니다. 화면을 다시 열어 주세요.');
+        }
+        setBaseline(saved);
+        showResult('infoResult', true, '저장됨');
       } catch (e) {
         showResult('infoResult', false, e.message || '요청 실패');
       } finally {
+        for (const id of Object.values(infoFields)) document.getElementById(id).disabled = false;
         btn.disabled = false;
         btn.textContent = '약력 저장';
       }
