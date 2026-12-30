@@ -55,4 +55,4 @@ jobs:
           # 실패해도 요약을 남기고, 파이프라인의 실패 상태를 판정에 포함한다.
           status=0
           node --test --test-reporter=tap "$suite" | tee "$report" || status=$?
-          node src/test/js/portal-report.cjs "$report" "$status"
+          node src/test/js/portal-report.cjs "$report" "$status" "$suite"

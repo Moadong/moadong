@@ -1,4 +1,5 @@
 const { readFileSync, appendFileSync } = require('node:fs');
+const { normalize } = require('node:path');
 
 const fields = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
@@ -17,16 +18,19 @@ function readTotals(lines) {
   return fields.every(key => Object.hasOwn(totals, key)) ? totals : null;
 }
 
-function evaluateReport(tap, exitCode) {
+function evaluateReport(tap, exitCode, suite) {
+  const suitePath = typeof suite === 'string' && suite.trim() ? normalize(suite) : null;
   const lines = tap.trimEnd().split(/\r?\n/);
   const totals = readTotals(lines);
   // Node는 등록된 테스트가 없어도 파일 자체를 성공 한 건으로 보고한다.
-  if (totals?.tests === 1 && lines.includes('ok 1 - src/test/js/portal-info.test.cjs')) {
+  if (suitePath && totals?.tests === 1 && lines.includes('ok 1 - ' + suitePath)) {
     totals.tests = 0;
     totals.pass = 0;
   }
   let error = null;
-  if (!totals) {
+  if (!suitePath) {
+    error = '포털 Chrome 검사 파일 경로가 누락됐습니다.';
+  } else if (!totals) {
     error = '최종 TAP 집계가 없거나 올바르지 않습니다. 테스트 파일과 실행 로그를 확인하세요.';
   } else if (!totals.tests) {
     error = '포털 Chrome 테스트가 등록되지 않았습니다.';
@@ -50,7 +54,7 @@ function evaluateReport(tap, exitCode) {
 }
 
 if (require.main === module) {
-  const { error, summary } = evaluateReport(readFileSync(process.argv[2], 'utf8'), Number(process.argv[3]));
+  const { error, summary } = evaluateReport(readFileSync(process.argv[2], 'utf8'), Number(process.argv[3]), process.argv[4]);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   if (error) {
     console.error('::error::' + error);
