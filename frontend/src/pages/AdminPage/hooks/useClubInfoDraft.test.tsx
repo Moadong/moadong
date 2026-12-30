@@ -7,6 +7,7 @@ import { queryKeys } from '@/constants/queryKeys';
 import { clubQueries, useGetClubDetail } from '@/hooks/Queries/useClub';
 import useClubInfoEdit from '@/pages/AdminPage/tabs/ClubInfoEditTab/hooks/useClubInfoEdit';
 import useClubIntroEdit from '@/pages/AdminPage/tabs/ClubIntroEditTab/hooks/useClubIntroEdit';
+import useClubInfoDraft from './useClubInfoDraft';
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,
@@ -511,6 +512,7 @@ it('모바일 태그 단독 저장 충돌 후 수동 재시도에도 미저장 �
   act(() => editor.current.setClubName('미저장 이름'));
   const server = concurrentSave({ introDescription: '타인의 소개' });
   await save(client, () => editor.current.handleUpdateClubWithTags(['태그']));
+  expect(editor.current.saveLabel).toBe('자유태그만 저장');
   await save(client, editor.current.handleUpdateClub);
   expect(server.writes[1].body).toEqual({
     version: 13,
@@ -531,6 +533,7 @@ it('수상 단독 저장이 충돌해도 미저장 소개는 분리하고 최신
   act(() => editor.current.setIntroDescription('미저장 소개'));
   const server = concurrentSave({ activityDescription: '최신 활동' });
   await save(client, () => editor.current.handleUpdateClubWithAwards([]));
+  expect(editor.current.saveLabel).toBe('수상 내역만 저장');
   await save(client, editor.current.handleUpdateClub);
   expect(server.writes[1].body).toEqual({
     version: 13,
@@ -649,4 +652,41 @@ describe('자유태그 입력 칸과 저장값', () => {
     expect(editor.current.conflict).toBeNull();
     expect(editor.current.isDirty).toBe(false);
   });
+});
+
+it('두 링크의 재시도 중 하나를 원복하면 남은 플랫폼만 표시하고 전송한다', async () => {
+  const { editor, client } = openEditor(useClubInfoEdit);
+  const server = concurrentSave({});
+  const youtube = 'https://www.youtube.com/@photo';
+  act(() => editor.current.setClubName('미저장 이름'));
+  await save(client, () =>
+    editor.current.handleUpdateClubWithLinks({ instagram: '', youtube }),
+  );
+  expect(editor.current.saveLabel).toBe('링크만 저장');
+  act(() =>
+    editor.current.handleSocialLinkChange(
+      'instagram',
+      original.socialLinks.instagram,
+    ),
+  );
+  expect(editor.current.saveLabel).toBe('유튜브만 저장');
+  await save(client, editor.current.handleUpdateClub);
+  expect(server.writes[1].body).toEqual({
+    version: 13,
+    changes: { socialLinks: { youtube } },
+  });
+  expect(editor.current.saveLabel).toBe('저장하기');
+  expect(editor.current.clubName).toBe('미저장 이름');
+});
+
+it('링크 외 여러 항목을 부분 저장하면 재시도할 항목의 이름을 표시한다', async () => {
+  const { editor, client } = openEditor(useClubInfoDraft);
+  const server = concurrentSave({});
+  const fields = { name: '새 이름', category: '학술' };
+  act(() => editor.current.edit({ introduction: '미저장 소개' }));
+  await save(client, () => editor.current.submit('저장 실패', fields));
+  expect(editor.current.saveLabel).toBe('동아리명·분과만 저장');
+  await save(client, () => editor.current.submit('저장 실패'));
+  expect(server.writes[1].body).toEqual({ version: 13, changes: fields });
+  expect(editor.current.draft.introduction).toBe('미저장 소개');
 });

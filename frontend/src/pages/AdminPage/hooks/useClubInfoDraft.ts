@@ -13,6 +13,14 @@ import {
 } from '@/pages/AdminPage/utils/clubInfoDraft';
 import type { ClubDetail } from '@/types/club';
 
+function retryTargetName(fields: Field[]) {
+  const linksOnly =
+    fields.length === 2 &&
+    fields.includes('instagram') &&
+    fields.includes('youtube');
+  return linksOnly ? '링크' : fields.map((field) => labels[field]).join('·');
+}
+
 function initialState(club: ClubDetail | null) {
   const saved = readFields(club);
   return {
@@ -35,15 +43,16 @@ export default function useClubInfoDraft() {
   const [dismissed, setDismissed] = useState(false);
   const { draft, saved, version, overlaps } = state;
   const changesSinceRead = diff(saved, draft);
-  const isDirty = Object.keys(changesSinceRead).length > 0;
+  const changedCount = Object.keys(changesSinceRead).length;
+  const isDirty = changedCount > 0;
   // 단독 저장이 충돌하면 하위 화면이 닫힌 후에도 해당 요청의 범위만 재시도한다.
   const retryFields = state.retryFields.filter(
     (key) => key in changesSinceRead,
   );
+  const hasOtherUnsavedChanges = changedCount > retryFields.length;
   const retryLabel =
-    retryFields.length &&
-    retryFields.length < Object.keys(changesSinceRead).length
-      ? (retryFields.length > 1 ? '링크' : labels[retryFields[0]]) + '만 저장'
+    retryFields.length > 0 && hasOtherUnsavedChanges
+      ? retryTargetName(retryFields) + '만 저장'
       : undefined;
 
   // 모바일 하위 화면은 자체 초안을 갖는다. 편집 중이면 조회값과 버전을 한 쌍으로 고정한다.
