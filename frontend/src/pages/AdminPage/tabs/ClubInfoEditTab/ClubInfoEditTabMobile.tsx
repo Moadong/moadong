@@ -16,6 +16,7 @@ import { TAG_COLORS } from '@/styles/clubTags';
 import { colors } from '@/styles/theme/colors';
 import { ClubDetail, SNSPlatform } from '@/types/club';
 import * as Styled from './ClubInfoEditTabMobile.styles';
+import DivisionField from './components/DivisionField/DivisionField';
 import EditField from './components/mobile/EditField/EditField';
 import FreeTagEditPage from './components/mobile/FreeTagEditPage/FreeTagEditPage';
 import LinkEditPage from './components/mobile/LinkEditPage/LinkEditPage';
@@ -30,6 +31,9 @@ interface ClubInfoEditTabMobileProps {
   setClubName: (v: string) => void;
   introduction: string;
   setIntroduction: (v: string) => void;
+  savedDivision: string;
+  selectedDivision: string;
+  setSelectedDivision: (v: string) => void;
   selectedCategory: string;
   setSelectedCategory: (v: string) => void;
   clubTags: string[];
@@ -56,6 +60,9 @@ const ClubInfoEditTabMobile = ({
   setClubName,
   introduction,
   setIntroduction,
+  savedDivision,
+  selectedDivision,
+  setSelectedDivision,
   selectedCategory,
   setSelectedCategory,
   clubTags,
@@ -149,6 +156,14 @@ const ClubInfoEditTabMobile = ({
                 field: INPUT_FIELD.CLUB_INTRODUCTION,
               })
             }
+          />
+
+          <DivisionField
+            mobile
+            value={selectedDivision}
+            savedDivision={savedDivision}
+            isPending={isPending}
+            onChange={setSelectedDivision}
           />
 
           <EditField label='분과'>
