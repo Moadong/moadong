@@ -11,14 +11,17 @@ RunnerGamePage/
 ├── RunnerGamePage.tsx           # 페이지 컴포넌트. JSX + React 상태 연결만 담당
 ├── RunnerGamePage.styles.ts     # 페이지 레이아웃 styled-components
 ├── runnerCanvas.ts              # 게임 상수·타입·draw* 순수 함수·충돌 감지
-├── runnerAssets.ts             # 캔버스 이미지 로딩
+├── utils/
+│   ├── runnerAssets.ts          # Vite 이미지 로딩을 분리해 Jest에서 로더만 대체
+│   └── subscribeRunnerResume.ts # 화면 복귀 이벤트 구독과 해제
 ├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
 ├── runnerSession.ts             # 로컬스토리지 세션 키·KST 자정 만료 (runnerSession.test.ts)
 ├── components/
 │   ├── RunnerLeaderboard/       # 이번 주 랭킹 목록 (주간 리셋 카운트다운 포함)
 │   └── RunnerChampions/         # 지난 주 챔피언 포디엄
 └── hooks/
-    ├── useRunnerRankings.ts     # KST 날짜 전환과 화면 복귀 시 랭킹 갱신
+    ├── useRunnerDayRollover.ts  # 게임 세션의 KST 자정 타이머와 복귀 시 날짜 확인
+    ├── useRunnerRankings.ts     # 주차별 랭킹 조회와 복귀 시 중복 조회 방지
     └── useRunnerGame.ts         # 게임 루프, 점프/저장 핸들러, 로컬스토리지 상태
 ```
 
@@ -144,8 +147,8 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 
 ## 세션 관리 (`runnerSession.ts`)
 
-- `readRunnerSession()`은 닉네임을 읽으며 만료된 세션을 정리한 뒤 세션 ID와 최고점, 토큰, 저장 점수를 읽는다. 다음 KST 자정을 만료 시각으로 기록한다. 만료된 상태로 새로 진입하면 닉네임도 초기화된다.
-- 열린 화면에서 `syncDay()`는 자정 타이머, 화면 복귀, 게임 종료, 닉네임 확인 시 날짜를 검사한다. 날짜가 바뀌면 `readRunnerSession(true)`로 닉네임을 이어 쓰고 새 세션을 읽는다. 다른 탭이 이미 만든 오늘의 세션과 기록은 유지한다.
+- `loadAndRenewRunnerSession()`은 닉네임을 읽으며 만료된 세션을 정리한 뒤 세션 ID와 최고점, 토큰, 저장 점수를 읽는다. 다음 KST 자정을 만료 시각으로 기록한다. 만료된 상태로 새로 진입하면 닉네임도 초기화된다.
+- 열린 화면에서 `syncDay()`는 자정 타이머, 화면 복귀, 게임 종료, 닉네임 확인 시 날짜를 검사한다. 날짜가 바뀌면 `loadAndRenewRunnerSession(true)`로 닉네임을 이어 쓰고 새 세션을 읽는다. 다른 탭이 이미 만든 오늘의 세션과 기록은 유지한다.
 - 진행 중이거나 일시정지한 판의 상태와 토큰은 유지한다. 종료 시점의 일간 최고점과 비교하고 `submittedScoreRef`도 세션 ID가 바뀌면 해당 세션의 저장 점수로 교체한다.
 - 닉네임 없이 신기록을 내면 토큰 만료 시각과 다음 KST 자정 중 먼저 오는 시각을 안내한다. 토큰 시각을 읽을 수 없으면 자정을 표시한다. 화면을 계속 열어 둔 동안 토큰 만료만으로 기록을 지우지는 않는다.
 - 로드 시 `expireUnsavedBestScore()`는 토큰이 만료된 미저장 최고점을 저장된 점수로 되돌린다. 저장 점수가 없으면 기록을 지우고, 토큰 없는 기록은 유지한다.
@@ -154,7 +157,7 @@ drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" 
 ## 랭킹 갱신과 지연 요청
 
 - `runnerWeekStart`로 구한 이번 주 월요일 KST 00시를 두 목록의 캐시 키에 넣는다. 주가 바뀌면 새 키로 조회하므로 이전 키의 늦은 응답이 현재 화면을 바꾸지 않는다.
-- `useRunnerRankings`는 보이는 화면에서 visibilitychange, focus, 뒤로 가기 캐시 복원(pageshow의 persisted)을 처리한다. 날짜 확인은 매번 실행한다. 같은 주의 복귀 조회는 500ms 안에 병합하며 주 변경 직후의 후속 이벤트도 병합한다.
+- `useRunnerRankings`는 보이는 화면에서 visibilitychange, focus, 뒤로 가기 캐시 복원(pageshow의 persisted)을 처리한다. 게임 훅에서 호출하는 `useRunnerDayRollover`는 랭킹 표시와 독립적으로 복귀할 때마다 날짜를 확인한다. 같은 주의 복귀 조회는 500ms 안에 병합하며 주 변경 직후의 후속 이벤트도 병합한다.
 - 시작 토큰은 오프라인에서 대기시키지 않는다. 점수와 닉네임은 요청 당시의 일자와 세션 ID를 보관하고 실제 전송 직전에 다시 비교한다. 같은 세션이면 재연결 시 전송하며 다른 세션이면 중단한다. 일자는 API 본문에 넣지 않는다.
 - 이미 전송된 요청은 이전 세션의 성공·거절이 새 개인 기록과 닉네임을 변경하지 않도록 검사한다. 같은 주의 성공은 이번 주 목록을 갱신한다. 주가 바뀐 뒤 성공하면 진행 중인 랭킹 조회를 취소하고 지난주 챔피언까지 다시 조회한다.
 - `RunnerGamePage.test.tsx`는 가상 시계와 모의 API로 자정 전후, 오프라인 재연결, 연속 복귀, 응답 순서 역전을 재현한다.

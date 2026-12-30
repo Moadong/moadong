@@ -1,4 +1,5 @@
 import { createUuid } from '@/utils/createUuid';
+import { RUNNER_SESSION_ID_KEY } from '@/utils/runnerSessionGuard';
 import { DAY_MS, runnerDayStart } from '@/utils/runnerTime';
 
 export const BEST_SCORE_KEY = 'bestScore';
@@ -6,7 +7,6 @@ export const BEST_SCORE_RUN_TOKEN_KEY = 'bestScoreRunToken';
 export const SAVED_SCORE_KEY = 'runner_saved_score';
 export const NICKNAME_KEY = 'runner_nickname';
 const LEGACY_BEST_SCORE_KEY = 'runner_best_score';
-const SESSION_ID_KEY = 'sessionId';
 const SESSION_EXPIRES_KEY = 'sessionExpiresAt';
 const RUN_TOKEN_TTL_MS = 60 * 60 * 1000;
 
@@ -29,7 +29,7 @@ export function getInitialBestScore(): number {
 
 function clearSession() {
   localStorage.removeItem(NICKNAME_KEY);
-  localStorage.removeItem(SESSION_ID_KEY);
+  localStorage.removeItem(RUNNER_SESSION_ID_KEY);
   localStorage.removeItem(SESSION_EXPIRES_KEY);
   localStorage.removeItem(BEST_SCORE_KEY);
   localStorage.removeItem(BEST_SCORE_RUN_TOKEN_KEY);
@@ -78,19 +78,15 @@ export function getStoredNickname(): string {
   return localStorage.getItem(NICKNAME_KEY) ?? '';
 }
 
-export function isCurrentRunnerSession(day: number, sessionId: string) {
-  return (
-    runnerDayStart() === day &&
-    localStorage.getItem(SESSION_ID_KEY) === sessionId
-  );
-}
-
 export function refreshSessionExpiry() {
   localStorage.setItem(SESSION_EXPIRES_KEY, String(runnerDayStart() + DAY_MS));
 }
 
-// 자정을 넘겨 열린 화면에서만 닉네임을 이어 쓴다. 다른 탭에서 이미 연 오늘의 세션은 보존한다.
-export function readRunnerSession(continuing = false) {
+/**
+ * 만료된 세션과 미저장 기록을 정리하고 저장소에 세션 ID와 다음 만료 시각을 기록한다.
+ * 자정을 넘긴 화면에서는 닉네임을 이어 쓰되 다른 탭에서 이미 연 오늘의 세션을 우선한다.
+ */
+export function loadAndRenewRunnerSession(continuing = false) {
   const previousName = continuing ? localStorage.getItem(NICKNAME_KEY) : null;
   const nickname = getStoredNickname() || previousName || '';
   if (nickname) localStorage.setItem(NICKNAME_KEY, nickname);
@@ -114,7 +110,7 @@ export function readRunnerSession(continuing = false) {
  * 응답이 역순으로 오면 더 높은 저장 점수를 낮은 점수로 덮지 않는다.
  */
 export function markScoreSaved(score: number, sessionId: string) {
-  if (localStorage.getItem(SESSION_ID_KEY) !== sessionId) return;
+  if (localStorage.getItem(RUNNER_SESSION_ID_KEY) !== sessionId) return;
   const saved = parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0;
   if (score > saved) localStorage.setItem(SAVED_SCORE_KEY, String(score));
 }
@@ -141,9 +137,9 @@ export function getRunTokenExpiresAt(runToken: string | null): number | null {
 }
 
 export function getOrCreateSessionId(): string {
-  const stored = localStorage.getItem(SESSION_ID_KEY);
+  const stored = localStorage.getItem(RUNNER_SESSION_ID_KEY);
   if (stored) return stored;
   const id = createUuid();
-  localStorage.setItem(SESSION_ID_KEY, id);
+  localStorage.setItem(RUNNER_SESSION_ID_KEY, id);
   return id;
 }

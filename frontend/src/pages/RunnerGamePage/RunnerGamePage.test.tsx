@@ -3,7 +3,13 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import {
   getRunnerLastWeekChampions,
@@ -14,6 +20,7 @@ import {
 } from '@/apis/runner';
 import { ApiError } from '@/errors';
 import { theme } from '@/styles/theme';
+import { useRunnerGame } from './hooks/useRunnerGame';
 import RunnerGamePage from './RunnerGamePage';
 import { refreshSessionExpiry } from './runnerSession';
 
@@ -26,7 +33,7 @@ jest.mock('@/apis/runner', () => ({
   postRunnerRun: jest.fn(),
   patchRunnerNickname: jest.fn(),
 }));
-jest.mock('./runnerAssets', () => ({ loadAsset: () => null }));
+jest.mock('./utils/runnerAssets', () => ({ loadAsset: () => null }));
 jest.mock('./runnerAudio');
 jest.mock('@/assets/images/runner/char_run_0.webp', () => 'char.webp');
 jest.mock('@/assets/images/runner/obstacle_card_F.webp', () => 'card.webp');
@@ -386,3 +393,34 @@ it('월요일 첫 챔피언 조회가 저장 성공보다 늦게 끝나도 확�
   expect(screen.queryByText('저장전순위')).toBeNull();
   expect(screen.getByText('확정순위')).toBeTruthy();
 });
+
+it.each(['midnight', 'focus', 'visibilitychange', 'pageshow'])(
+  '랭킹을 표시하지 않아도 게임 세션은 날짜를 갱신한다 (%s)',
+  async (trigger) => {
+    const client = new QueryClient();
+    const { result, unmount } = renderHook(useRunnerGame, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    const initial = result.current.sessionId;
+    if (trigger === 'midnight') {
+      await advance(1000);
+    } else {
+      jest.setSystemTime(monday + 100);
+      fireEvent(
+        trigger === 'visibilitychange' ? document : window,
+        Object.assign(new Event(trigger), { persisted: true }),
+      );
+    }
+    expect(result.current.day).toBe(monday);
+    expect(result.current.sessionId).not.toBe(initial);
+    expect(current).not.toHaveBeenCalled();
+    expect(previous).not.toHaveBeenCalled();
+    const renewed = result.current.sessionId;
+    unmount();
+    await advance(86400000);
+    fireEvent.focus(window);
+    expect(localStorage.getItem('sessionId')).toBe(renewed);
+  },
+);

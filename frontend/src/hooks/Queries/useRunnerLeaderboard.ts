@@ -14,11 +14,11 @@ import {
 } from '@/apis/runner';
 import { queryKeys } from '@/constants/queryKeys';
 import { ApiError } from '@/errors';
-import { isCurrentRunnerSession } from '@/pages/RunnerGamePage/runnerSession';
 import type {
   RunnerNicknamePatchRequest,
   RunnerScoreRequest,
 } from '@/types/game';
+import { isCurrentRunnerSession } from '@/utils/runnerSessionGuard';
 import { runnerWeekStart } from '@/utils/runnerTime';
 
 export const useRunnerLeaderboard = (week: number) => {

@@ -7,8 +7,8 @@ import {
   usePatchRunnerNickname,
   usePostRunnerRun,
 } from '@/hooks/Queries/useRunnerLeaderboard';
+import { isCurrentRunnerSession } from '@/utils/runnerSessionGuard';
 import { runnerDayStart } from '@/utils/runnerTime';
-import { loadAsset } from '../runnerAssets';
 import {
   playDeathSound,
   playItemCollectSound,
@@ -62,12 +62,13 @@ import {
 import {
   BEST_SCORE_KEY,
   BEST_SCORE_RUN_TOKEN_KEY,
-  isCurrentRunnerSession,
+  loadAndRenewRunnerSession,
   NICKNAME_KEY,
-  readRunnerSession,
   refreshSessionExpiry,
   removeStoredBestScore,
 } from '../runnerSession';
+import { loadAsset } from '../utils/runnerAssets';
+import { useRunnerDayRollover } from './useRunnerDayRollover';
 
 const SCROLL_KEYS = new Set([
   'Space',
@@ -84,7 +85,6 @@ interface UseRunnerGameReturn {
   bestScore: number;
   bestScoreRunToken: string | null;
   day: number;
-  syncDay: () => void;
   discardBestScore: (score: number) => boolean;
   savedScore: number;
   sessionId: string;
@@ -110,7 +110,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
   const { mutate: requestRunToken } = usePostRunnerRun();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(makeInitialState());
-  const [session, setSession] = useState(() => readRunnerSession());
+  const [session, setSession] = useState(() => loadAndRenewRunnerSession());
   const { day, sessionId, savedScore } = session;
   const sessionRef = useRef(session);
   const [nickname, setNickname] = useState(session.nickname);
@@ -119,9 +119,11 @@ export function useRunnerGame(): UseRunnerGameReturn {
   const [bestScoreRunToken, setBestScoreRunToken] = useState(session.token);
 
   // 게임 루프는 마운트 시 한 번만 만들어진다. 진행 중인 판의 상태와 발급 토큰은 건드리지 않는다.
+  // 아래 게임 루프의 exhaustive-deps 예외로 React Compiler가 이 훅을 건너뛴다.
+  // 렌더마다 자정 타이머와 복귀 리스너를 다시 등록하지 않도록 참조를 유지한다.
   const syncDay = useCallback(() => {
     if (sessionRef.current.day === runnerDayStart()) return;
-    const next = readRunnerSession(true);
+    const next = loadAndRenewRunnerSession(true);
     sessionRef.current = next;
     bestScoreRef.current = next.bestScore;
     resetNicknamePatch();
@@ -130,6 +132,7 @@ export function useRunnerGame(): UseRunnerGameReturn {
     setBestScore(next.bestScore);
     setBestScoreRunToken(next.token);
   }, [resetNicknamePatch]);
+  useRunnerDayRollover(syncDay);
 
   const runSeqRef = useRef(0);
   const currentRunTokenRef = useRef<string | null>(null);
@@ -523,7 +526,6 @@ export function useRunnerGame(): UseRunnerGameReturn {
     bestScoreRunToken,
     discardBestScore,
     day,
-    syncDay,
     savedScore,
     sessionId,
     nickname,

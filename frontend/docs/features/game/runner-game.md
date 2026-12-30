@@ -9,13 +9,16 @@ src/pages/RunnerGamePage/
 ├── RunnerGamePage.tsx           # 페이지 컴포넌트 (JSX + React 상태 연결)
 ├── RunnerGamePage.styles.ts     # 페이지 레이아웃 styled-components
 ├── runnerCanvas.ts              # 게임 상수·타입·draw* 순수 함수·충돌 감지
-├── runnerAssets.ts             # 캔버스 이미지 로딩
+├── utils/
+│   ├── runnerAssets.ts          # Vite 이미지 로딩을 분리해 Jest에서 로더만 대체
+│   └── subscribeRunnerResume.ts # 화면 복귀 이벤트 구독과 해제
 ├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
 ├── components/
 │   ├── RunnerLeaderboard/       # 이번 주 랭킹 목록 (카운트다운 포함)
 │   └── RunnerChampions/         # 지난주 챔피언 포디엄
 └── hooks/
-    ├── useRunnerRankings.ts     # KST 날짜 전환과 화면 복귀 시 랭킹 갱신
+    ├── useRunnerDayRollover.ts  # 게임 세션의 KST 자정 타이머와 복귀 시 날짜 확인
+    ├── useRunnerRankings.ts     # 주차별 랭킹 조회와 복귀 시 중복 조회 방지
     └── useRunnerGame.ts         # 게임 루프, 점프/저장 핸들러, 로컬스토리지 상태
 ```
 
