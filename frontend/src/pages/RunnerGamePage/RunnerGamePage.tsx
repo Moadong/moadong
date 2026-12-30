@@ -6,17 +6,21 @@ import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import {
   getRunnerScoreRejectionCode,
   usePostRunnerScore,
-  useRunnerLastWeekChampions,
-  useRunnerLeaderboard,
   type RunnerScoreRejectionCode,
 } from '@/hooks/Queries/useRunnerLeaderboard';
+import { DAY_MS, runnerDayStart } from '@/utils/runnerTime';
 import RunnerChampions from './components/RunnerChampions/RunnerChampions';
 import RunnerLeaderboard from './components/RunnerLeaderboard/RunnerLeaderboard';
 import { useRunnerGame } from './hooks/useRunnerGame';
+import { useRunnerRankings } from './hooks/useRunnerRankings';
 import { setSoundEnabled } from './runnerAudio';
 import { H, pad, W } from './runnerCanvas';
 import * as S from './RunnerGamePage.styles';
-import { getRunTokenExpiresAt, markScoreSaved } from './runnerSession';
+import {
+  getRunTokenExpiresAt,
+  isCurrentRunnerSession,
+  markScoreSaved,
+} from './runnerSession';
 
 const SOUND_KEY = 'runner_sound_enabled';
 const SCORE_REJECTION_MESSAGE: Record<RunnerScoreRejectionCode, string> = {
@@ -26,6 +30,7 @@ const SCORE_REJECTION_MESSAGE: Record<RunnerScoreRejectionCode, string> = {
 
 const formatClockTime = (epochMs: number) =>
   new Date(epochMs).toLocaleTimeString('ko-KR', {
+    timeZone: 'Asia/Seoul',
     hour: 'numeric',
     minute: '2-digit',
   });
@@ -49,6 +54,8 @@ const RunnerGamePage = () => {
     bestScore,
     bestScoreRunToken,
     discardBestScore,
+    day,
+    syncDay,
     savedScore,
     sessionId,
     nickname,
@@ -62,12 +69,8 @@ const RunnerGamePage = () => {
     startEditingNickname,
   } = useRunnerGame();
 
-  const {
-    data: leaderboard = [],
-    isLoading: isLoadingLeaderboard,
-    isError: leaderboardError,
-  } = useRunnerLeaderboard();
-  const { data: lastWeekChampions = [] } = useRunnerLastWeekChampions();
+  const { leaderboard, champions } = useRunnerRankings(day, syncDay);
+  const lastWeekChampions = champions.data ?? [];
   // 저장 기록은 훅 옵션으로 남긴다. 호출별 onSuccess는 응답 전에 페이지를 떠나면 불리지 않아,
   // 저장된 점수를 다음 방문 때 다시 보내고 1시간 지난 토큰이 990-3으로 거절된다
   const { mutate: submitScoreMutate } = usePostRunnerScore({
@@ -76,18 +79,26 @@ const RunnerGamePage = () => {
   });
 
   // 이미 저장된 점수는 다시 보내지 않는다(토큰이 1시간 뒤 만료돼 거절된다)
-  const submittedScoreRef = useRef(savedScore);
+  const submittedScoreRef = useRef({ sessionId, score: savedScore });
   const [scoreRejectionCode, setScoreRejectionCode] =
     useState<RunnerScoreRejectionCode | null>(null);
   useEffect(() => {
-    if (bestScore > submittedScoreRef.current && nickname) {
-      submittedScoreRef.current = bestScore;
+    if (day !== runnerDayStart()) return;
+    if (submittedScoreRef.current.sessionId !== sessionId) {
+      submittedScoreRef.current = { sessionId, score: savedScore };
+      setScoreRejectionCode(null);
+    }
+    if (bestScore > submittedScoreRef.current.score && nickname) {
+      submittedScoreRef.current.score = bestScore;
       submitScoreMutate(
         {
-          nickname,
-          score: bestScore,
-          sessionId,
-          runToken: bestScoreRunToken ?? undefined,
+          day,
+          request: {
+            nickname,
+            score: bestScore,
+            sessionId,
+            runToken: bestScoreRunToken ?? undefined,
+          },
         },
         {
           onSuccess: () =>
@@ -99,10 +110,11 @@ const RunnerGamePage = () => {
             // 같은 토큰은 다시 보내도 거절되므로 재시도하지 않는다. 이유를 알리고 그 기록을 버려
             // 다음 판이 신기록으로 제출되게 한다
             const code = getRunnerScoreRejectionCode(error);
-            if (!code) return;
+            if (!code || !isCurrentRunnerSession(day, sessionId)) return;
             setScoreRejectionCode(code);
             // 더 높은 기록이 이미 제출됐으면 버리지 않았으니 제출 기준도 그대로 둔다
-            if (discardBestScore(bestScore)) submittedScoreRef.current = 0;
+            if (discardBestScore(bestScore))
+              submittedScoreRef.current.score = 0;
             trackEvent(USER_EVENT.RUNNER_SCORE_REJECTED, {
               error_code: code,
               score: bestScore,
@@ -112,7 +124,7 @@ const RunnerGamePage = () => {
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bestScore, nickname]);
+  }, [bestScore, nickname, sessionId, day, savedScore]);
 
   // 닉네임 없이 신기록으로 끝나면 닉네임 카드를 보이게 한다. 런 토큰은 발급 후 1시간만 유효해서
   // 늦게 정하면 그 기록이 거절된다. 입력창에 포커스는 주지 않는다(키 입력 재시작을 가로챈다)
@@ -135,8 +147,8 @@ const RunnerGamePage = () => {
   // 탭을 1시간 넘게 열어 두면 지난 시각이 그대로 보이고, 그때 닉네임을 정하면 990-3 토스트로 알린다
   const runTokenExpiresAt = getRunTokenExpiresAt(bestScoreRunToken);
   const newBestDeadlineText =
-    runTokenExpiresAt === null
-      ? '닉네임을 정하면 랭킹에 올라가요'
+    runTokenExpiresAt === null || runTokenExpiresAt >= day + DAY_MS
+      ? '오늘 자정 전까지 닉네임을 정해야 랭킹에 올라가요'
       : `${formatClockTime(runTokenExpiresAt)}까지 닉네임을 정해야 랭킹에 올라가요`;
 
   return (
@@ -233,9 +245,9 @@ const RunnerGamePage = () => {
           )}
 
           <RunnerLeaderboard
-            entries={leaderboard}
-            isLoading={isLoadingLeaderboard}
-            hasError={leaderboardError}
+            entries={leaderboard.data ?? []}
+            isLoading={leaderboard.isLoading}
+            hasError={leaderboard.isError}
             currentNickname={nickname}
           />
         </S.RankingRow>

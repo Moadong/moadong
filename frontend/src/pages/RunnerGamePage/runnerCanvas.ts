@@ -1,4 +1,5 @@
 import { colors } from '@/styles/theme/colors';
+import { DAY_MS, runnerWeekStart } from '@/utils/runnerTime';
 
 export const W = 800;
 export const H = 458;
@@ -383,17 +384,10 @@ export function pad(n: number): string {
 }
 
 export function getTimeUntilNextMondayKST(): string {
-  const KST_OFFSET = 9 * 60 * 60 * 1000;
-  const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  const nowKST = Date.now() + KST_OFFSET;
-  const kstDay = Math.floor(nowKST / MS_PER_DAY);
-  const EPOCH_DAY_OFFSET_TO_MONDAY = 3; // epoch 0일(목요일)에 3을 더하면 월요일이 0이 된다
-  const dayOfWeek = (kstDay + EPOCH_DAY_OFFSET_TO_MONDAY) % 7;
-  const daysUntilMonday = 7 - dayOfWeek;
-  const msSinceMidnight = nowKST % MS_PER_DAY;
-  const diff = daysUntilMonday * MS_PER_DAY - msSinceMidnight;
-  const d = Math.floor(diff / MS_PER_DAY);
-  const h = Math.floor((diff % MS_PER_DAY) / (1000 * 60 * 60));
+  const now = Date.now();
+  const diff = runnerWeekStart(now) + 7 * DAY_MS - now;
+  const d = Math.floor(diff / DAY_MS);
+  const h = Math.floor((diff % DAY_MS) / (1000 * 60 * 60));
   const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
   const s = Math.floor((diff % (1000 * 60)) / 1000);
   const hms = [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');

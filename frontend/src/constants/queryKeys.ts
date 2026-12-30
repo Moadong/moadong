@@ -80,8 +80,9 @@ export const queryKeys = {
   },
   runner: {
     all: ['runner'] as const,
-    leaderboard: () => ['runner', 'leaderboard'] as const,
-    lastWeek: () => ['runner', 'lastWeek'] as const,
+    leaderboards: ['runner', 'leaderboard'] as const,
+    leaderboard: (week: number) => ['runner', 'leaderboard', week] as const,
+    lastWeek: (week: number) => ['runner', 'lastWeek', week] as const,
   },
   statistics: {
     overview: (startDate: string, endDate: string) =>

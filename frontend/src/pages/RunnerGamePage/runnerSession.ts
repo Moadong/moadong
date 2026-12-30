@@ -1,4 +1,5 @@
 import { createUuid } from '@/utils/createUuid';
+import { DAY_MS, runnerDayStart } from '@/utils/runnerTime';
 
 export const BEST_SCORE_KEY = 'bestScore';
 export const BEST_SCORE_RUN_TOKEN_KEY = 'bestScoreRunToken';
@@ -38,12 +39,12 @@ function clearSession() {
 
 /**
  * 세션(닉네임·sessionId·최고점·런 토큰)은 KST 자정에 만료된다. 닉네임이 없어도 마찬가지다.
- * 랭킹이 하루 단위라, 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수가 신기록이 아니어서 제출되지 않는다.
+ * 점수 저장은 하루 단위라, 어제 최고점이 남아 있으면 그보다 낮은 오늘 점수가 신기록이 아니어서 제출되지 않는다.
  */
 export function expireSession() {
   const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_KEY);
   if (expiresAtStr) {
-    if (Date.now() > parseInt(expiresAtStr, 10)) clearSession();
+    if (Date.now() >= parseInt(expiresAtStr, 10)) clearSession();
     return;
   }
   // 만료 시각 없이 남은 기록은 언제 것인지 알 수 없어 지운다 (예전 버전에서 닉네임 없이 쌓인 최고점 등)
@@ -77,15 +78,34 @@ export function getStoredNickname(): string {
   return localStorage.getItem(NICKNAME_KEY) ?? '';
 }
 
-export function refreshSessionExpiry() {
-  const KST_OFFSET = 9 * 60 * 60 * 1000;
-  const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  const nowKST = Date.now() + KST_OFFSET;
-  const msUntilMidnight = MS_PER_DAY - (nowKST % MS_PER_DAY);
-  localStorage.setItem(
-    SESSION_EXPIRES_KEY,
-    String(Date.now() + msUntilMidnight),
+export function isCurrentRunnerSession(day: number, sessionId: string) {
+  return (
+    runnerDayStart() === day &&
+    localStorage.getItem(SESSION_ID_KEY) === sessionId
   );
+}
+
+export function refreshSessionExpiry() {
+  localStorage.setItem(SESSION_EXPIRES_KEY, String(runnerDayStart() + DAY_MS));
+}
+
+// 자정을 넘겨 열린 화면에서만 닉네임을 이어 쓴다. 다른 탭에서 이미 연 오늘의 세션은 보존한다.
+export function readRunnerSession(continuing = false) {
+  const previousName = continuing ? localStorage.getItem(NICKNAME_KEY) : null;
+  const nickname = getStoredNickname() || previousName || '';
+  if (nickname) localStorage.setItem(NICKNAME_KEY, nickname);
+  const sessionId = getOrCreateSessionId();
+  refreshSessionExpiry();
+  const bestScore = getInitialBestScore();
+  return {
+    day: runnerDayStart(),
+    sessionId,
+    nickname,
+    bestScore,
+    token:
+      bestScore > 0 ? localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY) : null,
+    savedScore: parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0,
+  };
 }
 
 /**

@@ -9,11 +9,13 @@ src/pages/RunnerGamePage/
 ├── RunnerGamePage.tsx           # 페이지 컴포넌트 (JSX + React 상태 연결)
 ├── RunnerGamePage.styles.ts     # 페이지 레이아웃 styled-components
 ├── runnerCanvas.ts              # 게임 상수·타입·draw* 순수 함수·충돌 감지
+├── runnerAssets.ts             # 캔버스 이미지 로딩
 ├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
 ├── components/
-│   ├── RunnerLeaderboard/       # 오늘의 랭킹 목록 (카운트다운 포함)
-│   └── RunnerChampions/         # 어제의 챔피언 포디엄
+│   ├── RunnerLeaderboard/       # 이번 주 랭킹 목록 (카운트다운 포함)
+│   └── RunnerChampions/         # 지난주 챔피언 포디엄
 └── hooks/
+    ├── useRunnerRankings.ts     # KST 날짜 전환과 화면 복귀 시 랭킹 갱신
     └── useRunnerGame.ts         # 게임 루프, 점프/저장 핸들러, 로컬스토리지 상태
 ```
 
@@ -71,23 +73,22 @@ src/pages/RunnerGamePage/
 
 관련 상수: `src/constants/eventName.ts` — `PAGE_VIEW.RUNNER_GAME_PAGE`, `USER_EVENT.RUNNER_GAME_STARTED`, `USER_EVENT.RUNNER_GAME_OVER`, `USER_EVENT.RUNNER_SCORE_SAVED`
 
-## 랭킹 구조
+## 주간 랭킹과 일간 세션
 
-- **오늘의 랭킹**: 매일 자정 초기화. `RunnerLeaderboard`의 리셋까지 남은 시간(HH:MM:SS) 카운트다운 표시.
-- **어제의 챔피언**: 전날 1~3위 포디엄. 그림이 3명 미만이면 숨긴다.
+- 이번 주 랭킹은 한국 시간 월요일 00시에 바뀐다. 지난주 챔피언은 최대 3명을 표시하고 기록이 없으면 숨긴다.
+- 개인 최고점과 제출 이력은 매일 한국 자정에 초기화한다. 열린 화면에서는 닉네임을 이어 쓰며 진행 중이거나 일시정지한 판은 그대로 둔다. 일요일에 시작해 월요일에 끝난 판은 새 세션의 점수와 비교한다.
+- 닉네임을 정하지 않은 신기록의 등록 기한은 토큰 발급 후 1시간과 한국 자정 중 이른 시각이다. 토큰 시각을 알 수 없으면 자정을 안내한다.
+- 화면 복귀 시 날짜를 다시 확인한다. 같은 주에 500ms 안에 이어지는 복귀 이벤트는 두 목록을 각각 한 번만 갱신한다.
 
-## API (목업 → 실제 교체 방법)
+## API
 
-`src/apis/runner.ts`에 실제 API 호출 코드가 주석으로 남아 있다.
+`src/apis/runner.ts`에서 다음 경로를 사용한다. 주간 경로를 지원하는 백엔드를 먼저 배포한다. 기존 일간 조회 경로는 구버전 클라이언트용으로 유지한다.
 
-1. `getRunnerLeaderboard` — `return MOCK_LEADERBOARD;` 제거 후 주석 해제
-2. `getRunnerYesterdayChampions` — `return MOCK_YESTERDAY_CHAMPIONS;` 제거 후 주석 해제
-3. 목 데이터 상수(`MOCK_*`)와 `TODO` 주석 함께 제거
-
-예상 엔드포인트:
-- `GET /api/runner/leaderboard` — 오늘의 랭킹 목록
-- `GET /api/runner/leaderboard/yesterday` — 어제의 챔피언 목록
+- `GET /api/runner/leaderboard/this-week` — 이번 주 랭킹
+- `GET /api/runner/leaderboard/last-week` — 지난주 챔피언
+- `POST /api/runner/runs` — 게임 시작 토큰 발급
 - `POST /api/runner/scores` — 점수 저장 (`{ nickname, score, sessionId, runToken? }`)
+- `PATCH /api/runner/scores/nickname` — 닉네임 변경 (`{ oldNickname, newNickname, sessionId }`)
 
 ## 고정 타임스텝과 런 토큰
 
@@ -102,3 +103,6 @@ src/pages/RunnerGamePage/
 | `bestScore` | 최고 점수 (예전 키 `runner_best_score`는 읽은 뒤 옮기고 지운다) |
 | `runner_nickname` | 랭킹 등록 닉네임 |
 | `bestScoreRunToken` | 최고 점수를 낸 판의 런 토큰 (제출 시 함께 보낸다) |
+| `runner_saved_score` | 현재 세션에서 저장에 성공한 최고 점수 |
+| `sessionId` | 세션 식별자 |
+| `sessionExpiresAt` | 다음 한국 자정의 타임스탬프(ms) |

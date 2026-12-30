@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getServerErrorMessage } from '@/apis/utils/getServerErrorMessage';
 import { USER_EVENT } from '@/constants/eventName';
 import { ApiError } from '@/errors';
@@ -7,6 +7,8 @@ import {
   usePatchRunnerNickname,
   usePostRunnerRun,
 } from '@/hooks/Queries/useRunnerLeaderboard';
+import { runnerDayStart } from '@/utils/runnerTime';
+import { loadAsset } from '../runnerAssets';
 import {
   playDeathSound,
   playItemCollectSound,
@@ -60,13 +62,11 @@ import {
 import {
   BEST_SCORE_KEY,
   BEST_SCORE_RUN_TOKEN_KEY,
-  getInitialBestScore,
-  getOrCreateSessionId,
-  getStoredNickname,
+  isCurrentRunnerSession,
   NICKNAME_KEY,
+  readRunnerSession,
   refreshSessionExpiry,
   removeStoredBestScore,
-  SAVED_SCORE_KEY,
 } from '../runnerSession';
 
 const SCROLL_KEYS = new Set([
@@ -79,23 +79,12 @@ const SCROLL_KEYS = new Set([
   'PageDown',
 ]);
 
-const assetGlob = import.meta.glob<string>(
-  '../../../assets/images/runner/*.webp',
-  { eager: true, query: '?url', import: 'default' },
-);
-
-function loadAsset(filename: string): HTMLImageElement | null {
-  const url = assetGlob[`../../../assets/images/runner/${filename}`];
-  if (!url) return null;
-  const img = new Image();
-  img.src = url;
-  return img;
-}
-
 interface UseRunnerGameReturn {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   bestScore: number;
   bestScoreRunToken: string | null;
+  day: number;
+  syncDay: () => void;
   discardBestScore: (score: number) => boolean;
   savedScore: number;
   sessionId: string;
@@ -116,27 +105,32 @@ export function useRunnerGame(): UseRunnerGameReturn {
     mutate: patchNickname,
     isPending: isPatchingNickname,
     error: nicknamePatchRawError,
+    reset: resetNicknamePatch,
   } = usePatchRunnerNickname();
   const { mutate: requestRunToken } = usePostRunnerRun();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(makeInitialState());
-  const [nickname, setNickname] = useState<string>(() => getStoredNickname());
-  const [sessionId] = useState(() => getOrCreateSessionId());
-  // 마운트 때 한 번만 읽는다. getInitialBestScore는 만료 기록을 정리하며 저장소를 고치므로 렌더마다 돌면 안 된다
-  const [initialBestScore] = useState(getInitialBestScore);
-  const bestScoreRef = useRef<number>(initialBestScore);
-  const [bestScore, setBestScore] = useState<number>(initialBestScore);
-  const [bestScoreRunToken, setBestScoreRunToken] = useState<string | null>(
-    () =>
-      initialBestScore > 0
-        ? localStorage.getItem(BEST_SCORE_RUN_TOKEN_KEY)
-        : null,
-  );
-  // BE에 저장된 마지막 점수. 런 토큰은 발급 후 1시간만 유효해서, 이미 저장된 점수를 새로고침마다
-  // 다시 보내면 1시간 뒤엔 990-3으로 거절된다. 세션과 함께 자정에 지워진다
-  const [savedScore] = useState(
-    () => parseInt(localStorage.getItem(SAVED_SCORE_KEY) ?? '0', 10) || 0,
-  );
+  const [session, setSession] = useState(() => readRunnerSession());
+  const { day, sessionId, savedScore } = session;
+  const sessionRef = useRef(session);
+  const [nickname, setNickname] = useState(session.nickname);
+  const bestScoreRef = useRef(session.bestScore);
+  const [bestScore, setBestScore] = useState(session.bestScore);
+  const [bestScoreRunToken, setBestScoreRunToken] = useState(session.token);
+
+  // 게임 루프는 마운트 시 한 번만 만들어진다. 진행 중인 판의 상태와 발급 토큰은 건드리지 않는다.
+  const syncDay = useCallback(() => {
+    if (sessionRef.current.day === runnerDayStart()) return;
+    const next = readRunnerSession(true);
+    sessionRef.current = next;
+    bestScoreRef.current = next.bestScore;
+    resetNicknamePatch();
+    setSession(next);
+    setNickname(next.nickname);
+    setBestScore(next.bestScore);
+    setBestScoreRunToken(next.token);
+  }, [resetNicknamePatch]);
+
   const runSeqRef = useRef(0);
   const currentRunTokenRef = useRef<string | null>(null);
   // 화면 주사율 추정용 최근 rAF 프레임 간격(ms). 게임 루프가 채운다
@@ -312,6 +306,8 @@ export function useRunnerGame(): UseRunnerGameReturn {
             state.status = 'gameover';
             state.charY = GROUND_Y - CHAR_H;
             state.charVY = 0;
+            // 백그라운드 타이머가 지연되어도 종료한 날짜의 최고점과 비교한다.
+            syncDay();
             if (state.score > bestScoreRef.current) {
               bestScoreRef.current = state.score;
               localStorage.setItem(BEST_SCORE_KEY, String(state.score));
@@ -457,16 +453,25 @@ export function useRunnerGame(): UseRunnerGameReturn {
   }
 
   function confirmNickname() {
+    syncDay();
     const trimmed = nicknameInput.trim();
     if (!trimmed) return;
-    if (nickname) {
+    const activeSession = sessionRef.current.sessionId;
+    if (nickname && activeSession === sessionId) {
       patchNickname(
-        { oldNickname: nickname, newNickname: trimmed, sessionId },
+        {
+          day,
+          request: { oldNickname: nickname, newNickname: trimmed, sessionId },
+        },
         {
           onSuccess: () => {
-            applyNickname(trimmed);
+            syncDay();
+            if (isCurrentRunnerSession(day, activeSession))
+              applyNickname(trimmed);
           },
           onError: (error) => {
+            syncDay();
+            if (!isCurrentRunnerSession(day, activeSession)) return;
             // BE에 점수 레코드가 없으면(404) 로컬만 변경 — 다음 게임 제출 시 새 닉네임으로 등록됨
             if (error instanceof ApiError && error.isNotFound()) {
               applyNickname(trimmed);
@@ -485,6 +490,8 @@ export function useRunnerGame(): UseRunnerGameReturn {
    * 응답을 기다리는 사이 더 높은 기록이 났으면 그 기록은 지우지 않고 false를 돌려준다.
    */
   function discardBestScore(score: number): boolean {
+    if (sessionRef.current.sessionId !== sessionId || day !== runnerDayStart())
+      return false;
     if (bestScoreRef.current !== score) return false;
     bestScoreRef.current = 0;
     removeStoredBestScore(score);
@@ -515,6 +522,8 @@ export function useRunnerGame(): UseRunnerGameReturn {
     bestScore,
     bestScoreRunToken,
     discardBestScore,
+    day,
+    syncDay,
     savedScore,
     sessionId,
     nickname,
