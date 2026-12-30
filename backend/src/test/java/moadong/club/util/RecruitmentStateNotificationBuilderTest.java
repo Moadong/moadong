@@ -97,6 +97,7 @@ class RecruitmentStateNotificationBuilderTest {
                 null,
                 info,
                 null,
+                null,
                 null
         );
     }

@@ -55,7 +55,7 @@ public class UserCommandService {
 
         try {
             User user = userRepository.save(createUser(userRegisterRequest, userId, clubId));
-            createClub(clubId, userId);
+            clubRepository.save(Club.forRegistration(clubId, userId));
 
             return user;
         } catch (MongoWriteException e) {
@@ -79,7 +79,7 @@ public class UserCommandService {
         String clubId = new ObjectId().toHexString();
         try {
             User user = userRepository.save(createUserWithRole(baseRequest, userId, clubId, UserRole.DEVELOPER));
-            createClub(clubId, userId);
+            clubRepository.save(new Club(clubId, userId));
             return user;
         } catch (MongoWriteException e) {
             throw new RestApiException(ErrorCode.USER_ALREADY_EXIST);
@@ -233,9 +233,4 @@ public class UserCommandService {
         user.updateClubId(clubId);
         return user;
     }
-    private void createClub(String clubId, String userId) {
-        Club club = new Club(clubId, userId);
-        clubRepository.save(club);
-    }
-
 }
