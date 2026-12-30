@@ -3,11 +3,11 @@ import { ADMIN_EVENT, PAGE_VIEW } from '@/constants/eventName';
 import { requestFeedbackPrompt } from '@/feedbackPrompt/feedbackPromptController';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
+import useClubInfoDraft from '@/pages/AdminPage/hooks/useClubInfoDraft';
 import { TAG_COLORS } from '@/styles/clubTags';
 import { SNSPlatform } from '@/types/club';
 import { createUuid } from '@/utils/createUuid';
 import { validateSocialLink } from '@/utils/validateSocialLink';
-import useClubInfoDraft from '../../useClubInfoDraft';
 
 const DIVISION_LABELS: Record<string, string> = {
   중동: '중앙동아리',

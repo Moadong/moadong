@@ -5,8 +5,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import fetchMock from 'jest-fetch-mock';
 import { queryKeys } from '@/constants/queryKeys';
 import { clubQueries, useGetClubDetail } from '@/hooks/Queries/useClub';
-import useClubInfoEdit from './ClubInfoEditTab/hooks/useClubInfoEdit';
-import useClubIntroEdit from './ClubIntroEditTab/hooks/useClubIntroEdit';
+import useClubInfoEdit from '@/pages/AdminPage/tabs/ClubInfoEditTab/hooks/useClubInfoEdit';
+import useClubIntroEdit from '@/pages/AdminPage/tabs/ClubIntroEditTab/hooks/useClubIntroEdit';
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,

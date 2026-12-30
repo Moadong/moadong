@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { ApiError } from '@/errors';
 import { useUpdateClubDetail } from '@/hooks/Queries/useClub';
-import type { ClubDetail } from '@/types/club';
 import {
   diff,
   Field,
@@ -11,7 +10,8 @@ import {
   readFields,
   reconcile,
   toChanges,
-} from './clubInfoDraft';
+} from '@/pages/AdminPage/utils/clubInfoDraft';
+import type { ClubDetail } from '@/types/club';
 
 function initialState(club: ClubDetail | null) {
   const saved = readFields(club);

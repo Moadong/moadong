@@ -1,10 +1,10 @@
 import styled from 'styled-components';
 import Modal from '@/components/common/Modal/Modal';
+import type useClubInfoDraft from '@/pages/AdminPage/hooks/useClubInfoDraft';
+import { Field, Fields, labels } from '@/pages/AdminPage/utils/clubInfoDraft';
 import { semesterName } from '@/pages/AdminPage/utils/semesterName';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
-import { Field, Fields, labels } from './clubInfoDraft';
-import type useClubInfoDraft from './useClubInfoDraft';
 
 const Panel = styled.section`
   width: min(440px, 92vw);

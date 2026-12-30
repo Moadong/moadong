@@ -6,8 +6,8 @@ import {
 } from '@/constants/adminFieldLimits';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
+import useClubInfoDraft from '@/pages/AdminPage/hooks/useClubInfoDraft';
 import type { Award, FAQ, IdealCandidate } from '@/types/club';
-import useClubInfoDraft from '../../useClubInfoDraft';
 import { fieldLimit } from '../utils/fieldLimit';
 
 const useClubIntroEdit = () => {
