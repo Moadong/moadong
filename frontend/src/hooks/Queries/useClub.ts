@@ -24,6 +24,11 @@ import {
   ClubSearchResponse,
 } from '@/types/club';
 import convertGoogleDriveUrl from '@/utils/convertGoogleDriveUrl';
+import {
+  koreanMinute,
+  readPeriod,
+  validVersion,
+} from '@/utils/recruitmentEdit';
 
 interface UseGetCardListProps {
   keyword: string;
@@ -112,24 +117,78 @@ export const useUpdateClubDescription = () => {
   const trackEvent = useMixpanelTrack();
 
   return useMutation({
-    mutationFn: (updatedData: ClubDescription) =>
-      updateClubDescription(updatedData),
-    // 저장 성공 이벤트는 mutate(…, { onSuccess })가 아니라 여기서 보낸다.
-    // mutate에 넘긴 콜백은 응답 전에 다시 저장하거나 화면을 떠나면 불리지 않아 성공 수가 빠진다.
-    onSuccess: (_data, variables) => {
+    retry: false,
+    mutationFn: async (request: ClubDescription) => {
+      const { id, version } = request;
+      if (!id || !validVersion(version))
+        throw new Error('모집 정보를 다시 조회해주세요.');
+      try {
+        const saved = await updateClubDescription(request);
+        if (
+          saved.id !== id ||
+          !validVersion(saved.version) ||
+          saved.version <= version
+        )
+          throw new Error('모집 정보 저장 결과를 확인할 수 없습니다.');
+        return {
+          kind: 'saved' as const,
+          club: {
+            ...saved,
+            recruitmentStart: koreanMinute(saved.recruitmentStart),
+            recruitmentEnd: koreanMinute(saved.recruitmentEnd),
+            recruitmentTarget: saved.recruitmentTarget ?? '',
+            externalApplicationUrl: saved.externalApplicationUrl ?? '',
+          },
+        };
+      } catch (error) {
+        if (
+          !(
+            error instanceof ApiError &&
+            error.status === 409 &&
+            error.errorCode === '100-1'
+          )
+        )
+          throw error;
+        const latest = await getClubDetail(id);
+        if (
+          latest.id !== id ||
+          !validVersion(latest.version) ||
+          latest.version <= version ||
+          typeof latest.recruitmentTarget !== 'string' ||
+          !latest.recruitmentStart ||
+          !latest.recruitmentEnd
+        )
+          throw new Error('최신 모집 정보를 조회하지 못했습니다.');
+        readPeriod(latest);
+        return {
+          kind: 'conflict' as const,
+          club: { ...latest, version: latest.version },
+        };
+      }
+    },
+    onSuccess: async ({ kind, club }) => {
+      // ID와 이름으로 각각 조회한 같은 동아리의 상세 캐시만 갱신한다.
+      const filter = {
+        queryKey: queryKeys.club.allDetails,
+        predicate: (query: { state: { data: unknown } }) =>
+          (query.state.data as ClubDetail | undefined)?.id === club.id,
+      };
+      await queryClient.cancelQueries(filter);
+      queryClient.setQueriesData<ClubDetail>(filter, (current) =>
+        current && (current.version ?? -1) <= club.version
+          ? { ...current, ...club }
+          : current,
+      );
+      if (kind === 'conflict') return;
+      // 화면을 떠나도 성공한 요청마다 한 번만 기록한다.
       trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_SAVED, {
-        club_id: variables.id,
+        club_id: club.id,
         saved_by: RECRUITMENT_SAVED_BY.ADMIN,
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.club.allDetails,
       });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.club.all,
-      });
-    },
-    onError: (error) => {
-      console.error('Error updating club description:', error);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.club.all });
     },
   });
 };

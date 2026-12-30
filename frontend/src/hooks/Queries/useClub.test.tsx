@@ -21,10 +21,21 @@ const mockedUpdateClubDescription = updateClubDescription as jest.Mock;
 
 const makeDescription = (id: string): ClubDescription => ({
   id: asClubId(id),
-  recruitmentStart: '2026-12-01T00:00:00.000Z',
-  recruitmentEnd: '2026-12-31T00:00:00.000Z',
-  recruitmentTarget: '',
+  version: 12,
+  changes: {
+    recruitmentStart: '2026-12-01T00:00:00.000Z',
+    recruitmentEnd: '2026-12-31T00:00:00.000Z',
+  },
 });
+
+const saved = {
+  id: asClubId('club-1'),
+  version: 13,
+  ...makeDescription('club-1').changes,
+  recruitmentStatus: 'OPEN',
+  externalApplicationUrl: null,
+  recruitmentTarget: '',
+};
 
 const savedEventCalls = () =>
   mockTrackEvent.mock.calls.filter(
@@ -49,7 +60,7 @@ const deferred = () => {
   const promise = new Promise<void>((r) => {
     resolve = r;
   });
-  return { promise, resolve };
+  return { promise: promise.then(() => saved), resolve };
 };
 
 describe('useUpdateClubDescription 저장 성공 이벤트', () => {
@@ -63,7 +74,7 @@ describe('useUpdateClubDescription 저장 성공 이벤트', () => {
   });
 
   it('저장에 성공하면 club_id와 saved_by: admin으로 한 번 보낸다', async () => {
-    mockedUpdateClubDescription.mockResolvedValue(undefined);
+    mockedUpdateClubDescription.mockResolvedValue(saved);
     const { result } = renderUpdateHook();
 
     result.current.mutate(makeDescription('club-1'));
