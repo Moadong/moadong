@@ -4,7 +4,6 @@ import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import moadong.fcm.entity.FcmToken;
-import moadong.fcm.entity.StudentFcmToken;
 import moadong.fcm.repository.FcmTokenRepository;
 import moadong.fcm.repository.StudentFcmTokenRepository;
 import moadong.global.exception.ErrorCode;
@@ -52,15 +51,6 @@ public class FcmTxService {
             studentFcmTokenRepository.delete(t);
             log.info("Deleted unregistered student FCM token {}", mask(token));
         });
-    }
-
-    @Transactional
-    public void updateStudentFcmToken(String token, Set<String> newClubIds) {
-        StudentFcmToken studentFcmToken = studentFcmTokenRepository.findByToken(token)
-                .orElseThrow(() -> new RestApiException(ErrorCode.FCMTOKEN_NOT_FOUND));
-        studentFcmToken.updateClubIds(newClubIds.stream().toList());
-
-        studentFcmTokenRepository.save(studentFcmToken);
     }
 
     private String mask(String token) {

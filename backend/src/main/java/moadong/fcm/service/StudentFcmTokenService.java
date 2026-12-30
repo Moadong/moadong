@@ -15,6 +15,7 @@ import moadong.user.repository.StudentUserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -71,7 +72,7 @@ public class StudentFcmTokenService {
         return token.map(studentFcmToken -> new ClubSubscribeListResponse(studentFcmToken.getClubIds())).orElseGet(() -> new ClubSubscribeListResponse(new ArrayList<>()));
     }
 
-    @Transactional
+    // 비동기 반영이 저장된 값을 읽어야 하므로 트랜잭션으로 묶지 않고 한 번의 업데이트로 저장한다.
     public void subscribeClubs(String studentId, ArrayList<String> newClubIds) {
         if (studentId == null || studentId.isBlank()) {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
@@ -97,13 +98,19 @@ public class StudentFcmTokenService {
             }
         }
 
-        fcmAsyncService.updateStudentSubscriptions(
-                        studentFcmToken.getToken(),
-                        newClubIdSet,
-                        clubsToSubscribe,
-                        clubsToUnsubscribe
-                )
-                .exceptionally(ex -> null);
+        Set<String> changedClubIds = new HashSet<>(clubsToSubscribe);
+        changedClubIds.addAll(clubsToUnsubscribe);
+        if (changedClubIds.isEmpty() && studentFcmToken.getPendingClubIds().isEmpty()) {
+            return;
+        }
+
+        studentFcmTokenRepository.requestSubscriptionSync(
+                studentFcmToken.getId(),
+                List.copyOf(newClubIdSet),
+                changedClubIds,
+                Instant.now().plus(FcmAsyncService.SUBSCRIPTION_RETRY_WINDOW)
+        );
+        fcmAsyncService.syncStudentSubscriptions(studentFcmToken.getId());
     }
 
     private StudentUser upsertStudentUser(String studentId) {
