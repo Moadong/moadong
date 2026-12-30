@@ -359,7 +359,7 @@ npm test -- --runInBand --coverage=false --runTestsByPath src/styles/theme/seman
 | [리뉴얼 이전 소개 정보 수정](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=3692-18650) | 모집 기간·대상, 소개글, 활동 사진을 함께 편집한다. | 이전 화면의 기능 범위 확인 |
 | [최종 페이지의 모바일 입력 묶음](https://www.figma.com/design/LB4VudDhuIGjFayrm1kge1/moadong?node-id=10495-13502) | 소개·활동·인재상·혜택 네 칸과 수상 내역·FAQ가 있다. | 현행 폼의 항목 구성과 공통 입력 규격 참고 |
 
-**PC 배치**　Admin_Designer 두 시안과 1280px에서 확인한 [현재 PC 구현](../frontend/src/pages/AdminPage/tabs/ClubIntroEditTab/ClubIntroEditTab.tsx)의 카드 폭 960px, 좌우 여백 54px, 본문 폭 852px가 일치한다. 시안의 저장 버튼은 135×42px, 구현은 150×42px로 반경은 모두 10px다. 현재 ‘상세 정보 수정’은 기본 정보 수정과 같은 버튼 폭을 유지한다. 두 시안에는 현행 네 칸과 수상 내역·FAQ를 함께 편집하는 구성이 없어 PC 최종 규격으로 채택하지 않았다.
+**PC 배치**　Admin_Designer 두 시안과 1280px에서 확인한 [현재 PC 구현](../frontend/src/pages/AdminPage/tabs/ClubIntroEditTab/ClubIntroEditTab.tsx)의 카드 폭 960px, 좌우 여백 54px, 본문 폭 852px가 일치한다. 시안의 저장 버튼은 135×42px, 구현은 150×42px로 반경은 모두 10px다. 기본 정보 수정과 모집 정보 수정의 저장 버튼 폭은 135px다. 상세 정보 수정은 현행 150px를 유지하고, 135px로 통일할지는 후속 디자인 검토에서 결정한다. 두 시안에는 현행 네 칸과 수상 내역·FAQ를 함께 편집하는 구성이 없어 PC 최종 규격으로 채택하지 않았다.
 
 **본문 입력**　기존 1280px 실측에서 빈칸은 852×76px였다. 16px 글자와 24px 줄 높이로 두 줄을 확보하고, 한 줄 입력란과 반경 8px를 공유한다. 테두리 포함 세로 14px·가로 16px 여백과 흰 배경, 테두리 `#898989`, 자리표시자 `#6B6B6B`를 유지한다. 아래 ③의 대비 기준과 장문 편집 검증이 근거다. 위 표의 54px 높이와 반경 14px는 모바일 원본에서 측정했다.
 
