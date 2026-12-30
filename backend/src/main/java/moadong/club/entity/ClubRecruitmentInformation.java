@@ -10,6 +10,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import moadong.club.enums.ClubRecruitmentStatus;
+import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.global.RegexConstants;
@@ -121,6 +122,13 @@ public class ClubRecruitmentInformation {
         this.presidentName = request.presidentName();
         this.presidentTelephoneNumber = request.presidentPhoneNumber();
         this.tags = request.tags();
+    }
+
+    public void patchInfo(ClubInfoPatchRequest.Changes changes) {
+        if (changes.introduction() != null) introduction = changes.introduction();
+        if (changes.presidentName() != null) presidentName = changes.presidentName();
+        if (changes.presidentPhoneNumber() != null) presidentTelephoneNumber = changes.presidentPhoneNumber();
+        if (changes.tags() != null) tags = changes.tags();
     }
 
     public void updateCover(String cover) {

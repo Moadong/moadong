@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 import moadong.club.enums.ClubRecruitmentStatus;
 import moadong.club.enums.ClubState;
+import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.global.exception.ErrorCode;
@@ -17,6 +18,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -106,6 +108,33 @@ public class Club implements Persistable<String> {
         this.socialLinks = request.socialLinks();
         this.clubRecruitmentInformation.update(request);
         this.clubDescription = nextDescription;
+    }
+
+    public void patchInfo(ClubInfoPatchRequest.Changes changes) {
+        if (changes.tags() != null) {
+            validateTags(changes.tags());
+        }
+        if (changes.introduction() != null) {
+            validateIntroduction(changes.introduction());
+        }
+        if (changes.description() != null) {
+            ClubDescription next = changes.description().applyTo(clubDescription);
+            next.validateLengthsAgainst(clubDescription);
+            clubDescription = next;
+        }
+
+        if (changes.name() != null) name = changes.name();
+        if (changes.category() != null) category = changes.category().name();
+        if (changes.division() != null) division = changes.division().name();
+        if (changes.socialLinks() != null) {
+            var links = socialLinks == null ? new HashMap<String, String>() : new HashMap<>(socialLinks);
+            changes.socialLinks().forEach((key, value) -> {
+                if (value == null) links.remove(key);
+                else links.put(key, value);
+            });
+            socialLinks = links;
+        }
+        clubRecruitmentInformation.patchInfo(changes);
     }
 
     private void validateTags(List<String> tags) {
