@@ -58,12 +58,6 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
       platform: detectPlatform(),
     });
 
-  const handleStoreClick = () => {
-    // 스토어를 연 뒤에 보내면 탭 전환으로 유실될 수 있어 먼저 발송한다
-    trackAppDownload('open');
-    window.open(getAppStoreLink('header'), '_blank', 'noopener,noreferrer');
-  };
-
   const navLinks = [
     { label: '서비스 소개', handler: handleIntroduceClick, path: '/introduce' },
     {
@@ -147,7 +141,13 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
             />
           )}
           {showStoreButton && (
-            <Styled.AppDownloadButton type='button' onClick={handleStoreClick}>
+            <Styled.AppDownloadButton
+              as='a'
+              href={getAppStoreLink('header')}
+              target='_blank'
+              rel='noopener noreferrer'
+              onClick={() => trackAppDownload('open')}
+            >
               앱 다운로드
             </Styled.AppDownloadButton>
           )}

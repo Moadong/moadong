@@ -68,23 +68,18 @@ describe('Header 앱 다운로드 버튼', () => {
     );
   });
 
-  it('폰에서는 QR 대신 스토어를 새 탭으로 연다', () => {
-    const open = jest.spyOn(window, 'open').mockImplementation(() => null);
+  it('폰에서는 QR 대신 스토어로 가는 링크를 보여 준다', () => {
     renderHeader({ width: 375, canShowQr: false, onStoreDevice: true });
 
-    fireEvent.click(screen.getByRole('button', { name: '앱 다운로드' }));
+    const link = screen.getByRole('link', { name: '앱 다운로드' });
+    expect(link).toHaveAttribute('href', getAppStoreLink('header'));
+    expect(queryDownloadButton()).not.toBeInTheDocument();
 
-    expect(open).toHaveBeenCalledWith(
-      getAppStoreLink('header'),
-      '_blank',
-      'noopener,noreferrer',
-    );
+    fireEvent.click(link);
     expect(trackEvent).toHaveBeenCalledWith(
       'App Download Header Clicked',
       expect.objectContaining({ action: 'open' }),
     );
-    expect(screen.queryByText(/QR코드를 스캔하면/)).not.toBeInTheDocument();
-    open.mockRestore();
   });
 
   it.each([
@@ -94,6 +89,6 @@ describe('Header 앱 다운로드 버튼', () => {
   ])('%s에서는 숨긴다', (_, options) => {
     renderHeader(options);
 
-    expect(queryDownloadButton()).not.toBeInTheDocument();
+    expect(screen.queryByText('앱 다운로드')).not.toBeInTheDocument();
   });
 });

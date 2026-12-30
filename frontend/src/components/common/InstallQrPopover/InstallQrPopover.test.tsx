@@ -58,4 +58,31 @@ describe('InstallQrPopover', () => {
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
     expectOpen(trigger, false);
   });
+
+  it.each([
+    ['닫기 버튼', (button: HTMLElement) => fireEvent.click(button)],
+    ['ESC', () => fireEvent.keyDown(document, { key: 'Escape' })],
+  ])(
+    '카드 안에 포커스가 있을 때 %s(으)로 닫으면 여는 버튼으로 돌려준다',
+    async (_, close) => {
+      const trigger = renderPopover();
+      fireEvent.click(trigger);
+      const closeButton = await screen.findByRole('button', { name: '닫기' });
+      closeButton.focus();
+
+      close(closeButton);
+
+      expect(trigger).toHaveFocus();
+    },
+  );
+
+  it('바깥을 눌러 닫을 때는 포커스를 옮기지 않는다', async () => {
+    const trigger = renderPopover();
+    fireEvent.click(trigger);
+    await screen.findByRole('button', { name: '닫기' });
+
+    fireEvent.mouseDown(document.body);
+
+    expect(trigger).not.toHaveFocus();
+  });
 });

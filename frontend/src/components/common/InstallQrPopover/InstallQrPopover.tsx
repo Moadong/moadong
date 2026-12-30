@@ -42,13 +42,22 @@ const InstallQrPopover = ({
   const rootRef = useRef<HTMLDivElement>(null);
   const cardId = useId();
 
+  /** 카드 안에 포커스가 있으면 카드와 함께 사라지므로 여는 버튼으로 돌려준다 */
+  const closeAndRestoreFocus = () => {
+    const root = rootRef.current;
+    if (root?.contains(document.activeElement)) {
+      root.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+    }
+    setOpen(false);
+  };
+
   useEffect(() => {
     if (!open) return;
     const closeOnOutside = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') closeAndRestoreFocus();
     };
     // 스크롤하면 흐려지는 영역(소개 첫 화면) 안에서는 카드도 같이 비쳐 보인다.
     // 쓰는 곳마다 동작이 갈리지 않게 헤더를 포함해 모두 스크롤하면 닫는다
@@ -79,7 +88,7 @@ const InstallQrPopover = ({
           <InstallQrCard
             id={cardId}
             open={open}
-            onClose={() => setOpen(false)}
+            onClose={closeAndRestoreFocus}
             openUpward={openUpward}
             align={align}
           />

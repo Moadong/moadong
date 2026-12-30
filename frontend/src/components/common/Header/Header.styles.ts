@@ -1,6 +1,8 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
+import { transitions } from '@/styles/theme/transitions';
+import { setTypography, typography } from '@/styles/theme/typography';
 import { Z_INDEX } from '@/styles/zIndex';
 
 export const HEADER_HEIGHT = {
@@ -130,6 +132,8 @@ export const AuthButton = styled(NavLink)`
 `;
 
 export const AppDownloadButton = styled.button`
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
   height: 40px;
   padding: 0 14px;
@@ -137,11 +141,12 @@ export const AppDownloadButton = styled.button`
   border-radius: 12px;
   background: ${colors.gray[100]};
   color: ${colors.gray[900]};
-  font-size: 14px;
-  font-weight: 500;
+  ${setTypography(typography.paragraph.p5)};
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.2s ease-in-out;
+  transition: background-color ${transitions.duration.fast}
+    ${transitions.easing.easeInOut};
 
   &:hover {
     background: ${colors.gray[300]};
@@ -150,7 +155,7 @@ export const AppDownloadButton = styled.button`
   ${media.mobile} {
     height: 36px;
     padding: 0 12px;
-    font-size: 13px;
+    ${setTypography(typography.etc.medium12)};
   }
 `;
 
