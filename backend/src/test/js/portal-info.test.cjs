@@ -23,16 +23,19 @@ before(async () => {
 after(async () => { await browser?.close(); });
 
 async function openEditor(t, initial = {}) {
-  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const page = await browser.newPage({ serviceWorkers: 'block', timezoneId: 'America/New_York' });
   t.after(() => page.close());
   page.setDefaultTimeout(3000);
   const club = {
     id: 'demo', version: 0, name: '기존', category: '학술', division: '중동', tags: ['가'],
     introduction: '한 줄', presidentName: '기존 회장', presidentPhoneNumber: '',
+    recruitmentStart: '2030.03.01 09:00', recruitmentEnd: '2030.03.10 09:00',
+    recruitmentTarget: '신입생', externalApplicationUrl: 'https://example.org/apply',
     socialLinks: { instagram: 'existing' },
     description: { introDescription: '가'.repeat(600), faqs: [], awards: [] }, ...initial
   };
   const writes = [];
+  const recruitmentWrites = [];
   const dialogs = [];
   page.on('dialog', async dialog => {
     dialogs.push(dialog.message());
@@ -48,10 +51,11 @@ async function openEditor(t, initial = {}) {
     }
     if (url.pathname === '/api/club/demo') return route.fulfill({ json: { data: { club } } });
     if (url.pathname === '/api/admin/club/demo/application') return route.fulfill({ json: { data: [] } });
-    if (url.pathname !== '/api/admin/club/demo/info') return route.abort();
+    const recruitment = url.pathname === '/api/admin/club/demo/description';
+    if (!recruitment && url.pathname !== '/api/admin/club/demo/info') return route.abort();
     const body = req.postDataJSON();
     const method = req.method();
-    writes.push({ method, body });
+    (recruitment ? recruitmentWrites : writes).push({ method, body });
     if (method === 'PATCH' && body.version !== club.version) {
       return route.fulfill({ status: 409, json: { statuscode: '100-1' } });
     }
@@ -60,12 +64,20 @@ async function openEditor(t, initial = {}) {
     }
     Object.assign(club, method === 'PATCH' ? body.changes : body);
     club.version++;
-    return route.fulfill({ json: { data: { club } } });
+    const { recruitmentStart, recruitmentEnd, recruitmentTarget, externalApplicationUrl, ...info } = club;
+    const iso = value => value && value.includes('.') && !value.includes('T')
+      ? new Date(value.replaceAll('.', '-').replace(' ', 'T') + ':00+09:00').toISOString() : value;
+    const saved = recruitment ? {
+      id: club.id, version: club.version, recruitmentStart: iso(recruitmentStart),
+      recruitmentEnd: iso(recruitmentEnd), recruitmentTarget, externalApplicationUrl, recruitmentStatus: 'CLOSED'
+    } : info;
+    return route.fulfill({ json: { data: { club: saved } } });
   });
   await page.goto('https://portal.invalid/dev/edit.html?clubId=demo');
   await page.waitForSelector('#editForm');
   const save = () => page.evaluate(() => document.getElementById('btnUpdateInfo').onclick());
-  return { page, club, writes, save, dialogs };
+  const saveRecruitment = () => page.evaluate(() => document.getElementById('btnUpdateDescription').onclick());
+  return { page, club, writes, save, dialogs, recruitmentWrites, saveRecruitment };
 }
 
 test('이름만 바꿔도 SNS가 지워지지 않는다', async t => {
@@ -147,22 +159,248 @@ test('충돌 확인 후에도 직접 저장해야 하며 다른 항목은 최신
   assert.equal(club.name, '내 이름');
 });
 
-test('모집정보 PUT 이후에도 약력 초안을 보존하고 최신 버전으로 재시도한다', async t => {
-  const { page, club, writes, save } = await openEditor(t);
-  let method;
-  await page.route('**/api/admin/club/demo/description', route => {
-    method = route.request().method();
-    club.version++;
-    return route.fulfill({ json: { data: 'ok' } });
-  });
+test('모집정보 PATCH와 약력 저장은 서로의 초안을 보존하고 성공 버전을 공유한다', async t => {
+  const { page, writes, save, recruitmentWrites, saveRecruitment } = await openEditor(t);
   await page.fill('#editPresidentName', '새 회장');
-  await page.evaluate(() => document.getElementById('btnUpdateDescription').onclick());
-  assert.equal(method, 'PUT');
+  await page.fill('#editRecruitmentTarget', '전 학년');
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites, [
+    { method: 'PATCH', body: { version: 0, changes: { recruitmentTarget: '전 학년' } } }
+  ]);
+  await page.fill('#editRecruitmentTarget', '재학생');
   await save();
-  assert.equal(writes.length, 1);
-  assert.equal(await page.inputValue('#editPresidentName'), '새 회장');
-  await save();
-  assert.deepEqual(writes[1].body, { version: 1, changes: { presidentName: '새 회장' } });
+  assert.deepEqual(writes[0].body, { version: 1, changes: { presidentName: '새 회장' } });
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites[1].body, { version: 2, changes: { recruitmentTarget: '재학생' } });
+});
+
+test('모집 기간만 수정하면 한국 시간으로 시작과 종료만 보내고 외부 URL을 보존한다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await saveRecruitment();
+  await page.fill('#editExternalUrl', '임시 입력');
+  await page.fill('#editExternalUrl', club.externalApplicationUrl);
+  await saveRecruitment();
+  assert.equal(recruitmentWrites.length, 0);
+  await page.fill('#editRecruitmentEnd', '2030-03-17T10:30');
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites, [{ method: 'PATCH', body: { version: 0, changes: {
+    recruitmentStart: '2030-03-01T00:00:00.000Z', recruitmentEnd: '2030-03-17T01:30:00.000Z'
+  } } }]);
+  assert.equal(club.externalApplicationUrl, 'https://example.org/apply');
+  assert.equal(await page.inputValue('#editRecruitmentEnd'), '2030-03-17T10:30');
+  await saveRecruitment();
+  assert.equal(recruitmentWrites.length, 1);
+});
+
+test('모집 기간만 바꿀 때 단일 행 입력창이 제거한 줄바꿈을 서버 원문에 덮어쓰지 않는다', async t => {
+  const initial = { recruitmentTarget: '전 학년\n지원 가능', externalApplicationUrl: 'https://example.org/apply\r\n' };
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t, initial);
+  await page.fill('#editRecruitmentEnd', '2030-03-17T09:00');
+  await saveRecruitment();
+  assert.deepEqual(Object.keys(recruitmentWrites[0].body.changes), ['recruitmentStart', 'recruitmentEnd']);
+  assert.equal(club.externalApplicationUrl, initial.externalApplicationUrl);
+  assert.equal(club.recruitmentTarget, initial.recruitmentTarget);
+  await saveRecruitment();
+  assert.equal(recruitmentWrites.length, 1);
+});
+
+test('모집 재저장 전 다른 변경이 추가되면 다시 충돌을 확인하고 최신 URL을 보존한다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.fill('#editRecruitmentTarget', '재학생');
+  for (const version of [1, 2]) {
+    Object.assign(club, { version, externalApplicationUrl: 'https://example.org/' + version });
+    await saveRecruitment();
+    assert.equal(club.recruitmentTarget, '신입생');
+    assert.equal(await page.inputValue('#editExternalUrl'), club.externalApplicationUrl);
+  }
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites.map(w => w.body.version), [0, 1, 2]);
+  assert.equal(club.externalApplicationUrl, 'https://example.org/2');
+  assert.equal(club.recruitmentTarget, '재학생');
+});
+
+test('모집 URL만 변경하고 명시적으로 비울 때만 null을 보낸다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.fill('#editExternalUrl', 'https://example.org/new');
+  await saveRecruitment();
+  await page.fill('#editExternalUrl', '');
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites.map(w => w.body), [
+    { version: 0, changes: { externalApplicationUrl: 'https://example.org/new' } },
+    { version: 1, changes: { externalApplicationUrl: null } }
+  ]);
+  assert.equal(club.externalApplicationUrl, null);
+  assert.equal(await page.inputValue('#editRecruitmentTarget'), '신입생');
+});
+
+test('모집 기간 한쪽 삭제와 역순은 거절하고 양쪽 삭제만 전송한다', async t => {
+  const { page, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.fill('#editRecruitmentEnd', '');
+  await saveRecruitment();
+  await page.fill('#editRecruitmentEnd', '2030-02-20T09:00');
+  await saveRecruitment();
+  assert.equal(recruitmentWrites.length, 0);
+  await page.fill('#editRecruitmentStart', '');
+  await page.fill('#editRecruitmentEnd', '');
+  await page.fill('#editRecruitmentTarget', '');
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites[0].body.changes,
+    { recruitmentStart: null, recruitmentEnd: null, recruitmentTarget: null });
+});
+
+test('모집 충돌 후 다른 사람이 바꾼 URL을 표시하고 내 대상만 수동 재저장한다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.fill('#editRecruitmentTarget', '전 학년');
+  Object.assign(club, { externalApplicationUrl: 'https://example.org/latest', version: 1 });
+  await saveRecruitment();
+  assert.equal(recruitmentWrites.length, 1);
+  assert.equal(club.recruitmentTarget, '신입생');
+  assert.equal(await page.inputValue('#editExternalUrl'), 'https://example.org/latest');
+  assert.equal(await page.inputValue('#editRecruitmentTarget'), '전 학년');
+  assert.match(await page.textContent('#descResult'), /다시/);
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites[1].body, { version: 1, changes: { recruitmentTarget: '전 학년' } });
+  assert.equal(club.externalApplicationUrl, 'https://example.org/latest');
+});
+
+test('모집 변경분 중 이미 반영된 값은 다시 전송하지 않는다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.fill('#editExternalUrl', '');
+  await page.fill('#editRecruitmentTarget', '전 학년');
+  Object.assign(club, { externalApplicationUrl: '', version: 1 });
+  await saveRecruitment();
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites[1].body, { version: 1, changes: { recruitmentTarget: '전 학년' } });
+  await page.fill('#editRecruitmentTarget', '재학생');
+  Object.assign(club, { recruitmentTarget: '재학생', version: 3 });
+  await saveRecruitment();
+  assert.match(await page.textContent('#descResult'), /이미/);
+  await saveRecruitment();
+  assert.equal(recruitmentWrites.length, 3);
+});
+
+test('모집 URL과 대상이 모두 충돌하면 항목별로 최신 값과 내 입력을 선택한다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.fill('#editExternalUrl', 'https://example.org/mine');
+  await page.fill('#editRecruitmentTarget', '전 학년');
+  Object.assign(club, { version: 1, recruitmentTarget: '재학생', externalApplicationUrl: 'https://example.org/new' });
+  await page.click('#btnUpdateDescription');
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  assert.match(await dialog.textContent(), /재학생/);
+  await dialog.getByRole('button', { name: '내 입력 유지' }).click();
+  await dialog.waitFor();
+  assert.match(await dialog.textContent(), /https:\/\/example.org\/new/);
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await dialog.getByRole('button', { name: '최신 값 사용' }).click();
+  await page.waitForSelector('#btnUpdateDescription:enabled');
+  assert.equal(recruitmentWrites.length, 1);
+  assert.equal(await page.inputValue('#editExternalUrl'), club.externalApplicationUrl);
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites[1].body, { version: 1, changes: { recruitmentTarget: '전 학년' } });
+});
+
+test('모집 시작일과 종료일을 따로 바꿔도 기간 전체를 비교하고 취소하면 원래 초안을 유지한다', async t => {
+  const { page, club, recruitmentWrites } = await openEditor(t);
+  await page.fill('#editRecruitmentEnd', '2030-03-17T09:00');
+  Object.assign(club, { version: 1, recruitmentStart: '2030.03.02 09:00' });
+  for (let i = 0; i < 2; i++) {
+    await page.click('#btnUpdateDescription');
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    assert.match(await dialog.textContent(), /모집 기간/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#btnUpdateDescription:enabled');
+  }
+  assert.deepEqual(recruitmentWrites.map(w => w.body.version), [0, 0]);
+  assert.equal(await page.inputValue('#editRecruitmentEnd'), '2030-03-17T09:00');
+});
+
+for (const area of ['info', 'description']) {
+  test('다른 영역의 충돌 재조회가 모집정보나 약력의 기존 버전을 앞당기지 않는다 — ' + area, async t => {
+    const { page, club, writes, save, recruitmentWrites, saveRecruitment } = await openEditor(t);
+    await page.fill('#editName', '약력 초안');
+    await page.fill('#editRecruitmentTarget', '모집 초안');
+    Object.assign(club, { version: 1, presidentName: '다른 회장', externalApplicationUrl: 'https://example.org/other' });
+    const [first, second] = area === 'info' ? [save, saveRecruitment] : [saveRecruitment, save];
+    await first();
+    await first();
+    await second();
+    assert.equal(writes[0].body.version, 0);
+    assert.equal(recruitmentWrites[0].body.version, 0);
+    assert.equal(club.version, 2);
+    assert.equal(await page.inputValue('#editName'), '약력 초안');
+    assert.equal(await page.inputValue('#editRecruitmentTarget'), '모집 초안');
+    await second();
+    assert.equal(club.version, 3);
+    assert.equal(club.presidentName, '다른 회장');
+    assert.equal(club.externalApplicationUrl, 'https://example.org/other');
+  });
+}
+
+for (const invalid of [{ version: null }, { version: -1 }, { version: '0' },
+  { externalApplicationUrl: undefined }, { recruitmentStart: '잘못된 날짜' }]) {
+  test('모집 조회 기준이 불완전하면 저장 차단 — ' + Object.keys(invalid)[0] + ' ' + JSON.stringify(invalid), async t => {
+    const { page, recruitmentWrites, saveRecruitment } = await openEditor(t, invalid);
+    await page.fill('#editRecruitmentTarget', '내 초안');
+    await saveRecruitment();
+    assert.equal(recruitmentWrites.length, 0);
+    assert.match(await page.textContent('#descResult'), /다시/);
+  });
+}
+
+test('모집 충돌 재조회가 불완전하면 기존 초안과 버전을 유지한다', async t => {
+  const { page, club, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  await page.fill('#editRecruitmentTarget', '내 초안');
+  club.version++;
+  await page.route('**/api/club/demo', route => route.fulfill({
+    json: { data: { club: { ...club, externalApplicationUrl: undefined } } }
+  }), { times: 1 });
+  await saveRecruitment();
+  assert.equal(await page.inputValue('#editRecruitmentTarget'), '내 초안');
+  assert.match(await page.textContent('#descResult'), /최신/);
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites.map(w => w.body.version), [0, 0]);
+});
+
+test('모집 저장 성공 응답에 URL이 누락되면 초안을 지우거나 재전송하지 않는다', async t => {
+  const { page, club, saveRecruitment } = await openEditor(t);
+  let count = 0;
+  await page.route('**/api/admin/club/demo/description', route => {
+    count++;
+    return route.fulfill({ json: { data: { club: { ...club, version: 1, externalApplicationUrl: undefined } } } });
+  });
+  await page.fill('#editExternalUrl', 'https://example.org/draft');
+  await saveRecruitment();
+  assert.match(await page.textContent('#descResult'), /저장 결과/);
+  assert.equal(await page.inputValue('#editExternalUrl'), 'https://example.org/draft');
+  await saveRecruitment();
+  assert.equal(count, 1);
+});
+
+test('모집 저장 중 중복 전송을 막고 실패 후 초안을 그대로 재시도한다', async t => {
+  const { page, recruitmentWrites, saveRecruitment } = await openEditor(t);
+  let release;
+  const paused = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/admin/club/demo/description', async route => {
+    await paused;
+    await route.fulfill({ status: 503, json: { message: '일시 실패' } });
+  }, { times: 1 });
+  await page.fill('#editRecruitmentTarget', '내 초안');
+  await page.click('#btnUpdateDescription');
+  try {
+    assert.ok(await page.isDisabled('#editExternalUrl'));
+    assert.ok(await page.isDisabled('#btnUpdateInfo'));
+    await saveRecruitment();
+    assert.equal(recruitmentWrites.length, 0);
+  } finally {
+    release();
+  }
+  await page.waitForSelector('#btnUpdateDescription:enabled');
+  assert.match(await page.textContent('#descResult'), /일시 실패/);
+  await saveRecruitment();
+  assert.deepEqual(recruitmentWrites[0].body, { version: 0, changes: { recruitmentTarget: '내 초안' } });
 });
 
 test('충돌 후 재조회가 실패하면 기존 초안을 유지한다', async t => {
