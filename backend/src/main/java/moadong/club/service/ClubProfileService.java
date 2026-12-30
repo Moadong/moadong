@@ -119,7 +119,8 @@ public class ClubProfileService {
                         c.getId() != null ? c.getId() : "",
                         c.getName() != null ? c.getName() : "",
                         c.getUserId() != null ? c.getUserId() : "",
-                        c.getState()
+                        c.getState(),
+                        c.isInitialPublishPending()
                 ))
                 .toList();
         return new ClubListResponse(items);

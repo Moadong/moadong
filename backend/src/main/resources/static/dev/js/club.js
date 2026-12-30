@@ -66,34 +66,51 @@ function renderClubTableRows(clubs, page) {
     tr.appendChild(document.createElement('td')).textContent = c.name || '';
     tr.appendChild(document.createElement('td')).textContent = c.userId || '';
     const available = c.state === 'AVAILABLE';
+    const pending = !available && c.initialPublishPending === true;
     const stateTag = tr.appendChild(document.createElement('td')).appendChild(document.createElement('span'));
     stateTag.className = 'tag ' + (available ? 'tag-mint' : 'tag-gray');
-    stateTag.textContent = available ? '활성화' : '비활성화';
+    stateTag.textContent = available ? '활성화' : pending ? '최초 공개 대기' : '비활성화';
     const btnCell = tr.appendChild(document.createElement('td'));
     btnCell.className = 'btn-cell';
-    const toggleBtn = btnCell.appendChild(document.createElement('button'));
-    toggleBtn.type = 'button';
-    toggleBtn.className = available ? 'btn-danger' : '';
-    toggleBtn.textContent = available ? '비활성화' : '활성화';
-    toggleBtn.dataset.clubId = c.id || '';
-    toggleBtn.onclick = (e) => { e.stopPropagation(); toggleClubState(c, toggleBtn); };
+    function addStateButton(next, label) {
+      const button = btnCell.appendChild(document.createElement('button'));
+      button.type = 'button';
+      if (next === 'UNAVAILABLE') button.className = 'btn-danger';
+      button.textContent = label;
+      button.dataset.clubId = c.id || '';
+      button.onclick = (event) => {
+        event.stopPropagation();
+        setClubState(c, next, btnCell);
+      };
+    }
+    if (available) {
+      addStateButton('UNAVAILABLE', '비활성화');
+    } else {
+      addStateButton('AVAILABLE', '활성화');
+      if (pending) addStateButton('UNAVAILABLE', '자동 공개 해제');
+    }
     tr.onclick = () => openEditWindow(c.id);
     tbody.appendChild(tr);
   });
 }
 
-// 동아리 쪽에서 약력을 저장하면 서버가 다시 AVAILABLE로 바꾼다. 비활성화는 그 전까지만 유지된다.
-async function toggleClubState(club, button) {
-  const next = club.state === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
+async function setClubState(club, next, btnCell) {
   const turningOff = next === 'UNAVAILABLE';
+  const cancelPending = turningOff && club.initialPublishPending === true;
+  const action = cancelPending ? '자동 공개 해제' : turningOff ? '비활성화' : '활성화';
   const confirmed = await confirmDialog({
-    title: (club.name || club.id) + (turningOff ? ' 동아리를 비활성화할까요?' : ' 동아리를 활성화할까요?'),
-    message: turningOff ? '검색 결과에서 사라져요. 동아리가 약력을 저장하면 다시 활성화돼요.' : '검색 결과에 다시 보여요.',
-    confirmLabel: turningOff ? '비활성화' : '활성화',
+    title: cancelPending
+      ? (club.name || club.id) + ' 동아리의 자동 공개를 해제할까요?'
+      : (club.name || club.id) + ' 동아리를 ' + action + '할까요?',
+    message: turningOff
+      ? '운영자가 다시 활성화할 때까지 동아리 정보를 저장해도 검색 결과에 표시되지 않아요.'
+      : '이 동아리가 검색 결과에 표시돼요.',
+    confirmLabel: action,
     danger: turningOff
   });
   if (!confirmed) return;
-  button.disabled = true;
+  const buttons = btnCell.querySelectorAll('button');
+  buttons.forEach((button) => { button.disabled = true; });
   try {
     const res = await fetch(API_BASE + '/api/admin/club/' + encodeURIComponent(club.id) + '/state', {
       method: 'PUT',
@@ -106,7 +123,8 @@ async function toggleClubState(club, button) {
       return;
     }
     club.state = next;
-    showToast(turningOff ? '비활성화했어요' : '활성화했어요', 'success');
+    club.initialPublishPending = false;
+    showToast(cancelPending ? '자동 공개를 해제했어요' : action + '했어요', 'success');
     renderClubs();
     // 다시 그리면 누른 버튼이 사라지므로 같은 동아리의 새 버튼으로 초점을 옮긴다.
     const nextButton = [...document.querySelectorAll('#clubList button[data-club-id]')]
@@ -115,7 +133,7 @@ async function toggleClubState(club, button) {
   } catch (e) {
     showToast(e.message || '요청 실패', 'error');
   } finally {
-    button.disabled = false;
+    buttons.forEach((button) => { button.disabled = false; });
   }
 }
 
