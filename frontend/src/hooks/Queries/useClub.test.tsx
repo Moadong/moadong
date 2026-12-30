@@ -1,13 +1,21 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
-import { updateClubDescription } from '@/apis/club';
+import {
+  getClubDetail,
+  updateClubDescription,
+  updateClubDetail,
+} from '@/apis/club';
+import { queryKeys } from '@/constants/queryKeys';
+import { ApiError } from '@/errors';
 import { asClubId } from '@/types/branded';
 import { ClubDescription } from '@/types/club';
-import { useUpdateClubDescription } from './useClub';
+import { useUpdateClubDescription, useUpdateClubDetail } from './useClub';
 
 jest.mock('@/apis/club', () => ({
   updateClubDescription: jest.fn(),
+  updateClubDetail: jest.fn(),
+  getClubDetail: jest.fn(),
 }));
 
 const mockTrackEvent = jest.fn();
@@ -42,13 +50,18 @@ const savedEventCalls = () =>
     ([eventName]) => eventName === 'Recruitment Period Saved',
   );
 
-const renderUpdateHook = () => {
+const createWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+  return { queryClient, wrapper };
+};
+
+const renderUpdateHook = () => {
+  const { queryClient, wrapper } = createWrapper();
   return {
     queryClient,
     ...renderHook(() => useUpdateClubDescription(), { wrapper }),
@@ -128,5 +141,81 @@ describe('useUpdateClubDescription 저장 성공 이벤트', () => {
     expect(savedEventCalls()).toEqual([
       ['Recruitment Period Saved', { club_id: 'club-1', saved_by: 'admin' }],
     ]);
+  });
+});
+
+describe('동아리 상세 캐시 버전', () => {
+  const idKey = queryKeys.club.detail('club-1');
+  const nameKey = queryKeys.club.detail('@club');
+  const original = {
+    id: saved.id,
+    introduction: '기존 소개',
+    recruitmentTarget: '기존 대상',
+  };
+
+  it.each([11, undefined, 14])(
+    '모집 PATCH는 버전이 일치하는 이름 캐시만 갱신하고 ID 캐시(%s)는 재조회한다',
+    async (version) => {
+      const { queryClient, result } = renderUpdateHook();
+      const other = { ...original, version };
+      queryClient.setQueryData(idKey, other);
+      queryClient.setQueryData(nameKey, {
+        ...original,
+        version: 12,
+        introduction: '최신 소개',
+      });
+      mockedUpdateClubDescription.mockResolvedValueOnce(saved);
+      await result.current.mutateAsync(makeDescription('club-1'));
+      expect(queryClient.getQueryData(idKey)).toEqual(other);
+      expect(queryClient.getQueryState(idKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryData(nameKey)).toMatchObject({
+        version: 13,
+        introduction: '최신 소개',
+        recruitmentTarget: '',
+      });
+    },
+  );
+
+  it.each([11, 12, 14])(
+    '소개 PATCH는 같은 기준 버전에서만 모집 원문을 이어받는다 (캐시 %i)',
+    async (version) => {
+      const { queryClient, wrapper } = createWrapper();
+      const { result } = renderHook(() => useUpdateClubDetail(saved.id), {
+        wrapper,
+      });
+      const other = { ...original, version };
+      queryClient.setQueryData(idKey, other);
+      const updated = { id: saved.id, version: 13, introduction: '수정' };
+      (updateClubDetail as jest.Mock).mockResolvedValueOnce(updated);
+      await result.current.mutateAsync({
+        version: 12,
+        changes: { introduction: '수정' },
+      });
+      expect(queryClient.getQueryData(idKey)).toEqual(
+        version === 12 ? { ...other, ...updated } : other,
+      );
+      expect(queryClient.getQueryState(idKey)?.isInvalidated).toBe(true);
+    },
+  );
+
+  it('충돌 후 상세 재조회는 오래된 캐시를 교체하고 더 새 버전은 유지한다', async () => {
+    const { queryClient, result } = renderUpdateHook();
+    const latest = {
+      ...saved,
+      recruitmentStart: '2026.12.01 09:00',
+      recruitmentEnd: '2026.12.31 09:00',
+      introduction: '최신 소개',
+      recruitmentTarget: '새 대상',
+    };
+    const newer = { ...original, version: 14 };
+    queryClient.setQueryData(idKey, { ...original, version: 11 });
+    queryClient.setQueryData(nameKey, newer);
+    mockedUpdateClubDescription.mockRejectedValueOnce(
+      new ApiError(409, 'Conflict', '100-1'),
+    );
+    (getClubDetail as jest.Mock).mockResolvedValueOnce(latest);
+    await result.current.mutateAsync(makeDescription('club-1'));
+    expect(queryClient.getQueryData(idKey)).toEqual(latest);
+    expect(queryClient.getQueryData(nameKey)).toEqual(newer);
   });
 });
