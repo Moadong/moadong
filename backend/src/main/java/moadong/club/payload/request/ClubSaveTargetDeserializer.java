@@ -8,7 +8,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import org.bson.types.ObjectId;
 
-// 기존 PUT은 id를 생략할 수 있지만 명시적인 null이나 숫자를 문자열로 변환해 허용하지 않는다.
+// PUT의 id와 PATCH의 expectedClubId는 구버전 호환을 위해 생략할 수 있다.
+// 명시적인 null, 문자열이 아닌 값, ObjectId 형식에 맞지 않는 문자열은 거절한다.
 public final class ClubSaveTargetDeserializer extends JsonDeserializer<String> {
     @Override
     public String getAbsentValue(DeserializationContext context) {
