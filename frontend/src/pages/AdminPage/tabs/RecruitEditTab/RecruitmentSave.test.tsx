@@ -606,29 +606,40 @@ describe('#2694 반복 충돌과 복구', () => {
     ]);
   });
 
-  it('버전이 갱신되지 않은 409 재조회 결과로는 재저장하지 않는다', async () => {
-    const save = openEditor();
-    const api = server({ recruitmentEnd: extended });
-    fetchMock
-      .mockResponseOnce(async () => json({ statuscode: '100-1' }, 409))
-      .mockResponseOnce(async () =>
-        json({
-          data: {
-            club: { ...detail(original), recruitmentTarget: '잘못된 응답' },
-          },
-        }),
-      );
-    target('재학생');
-    await save();
-    expect(
-      save.client.getQueryData(queryKeys.club.detail(original.id)),
-    ).toMatchObject(detail(original));
-    expect(screen.getByPlaceholderText('모집대상을 입력해주세요')).toHaveValue(
-      '재학생',
-    );
-    await save();
-    expect(api.writes).toEqual([
-      { ...patch({ recruitmentTarget: '재학생' }), status: 409 },
-    ]);
-  });
+  it.each([
+    ['이전 버전', { version: original.version }],
+    ['날짜 형식 오류', { version: 13, recruitmentStart: 'invalid' }],
+    ['다른 동아리', { version: 13, id: 'other' }],
+  ] as const)(
+    '409 재조회 결과가 유효하지 않으면 기준값과 초안을 유지한다 (%s)',
+    async (_, invalid) => {
+      const save = openEditor();
+      const api = server({ recruitmentEnd: extended });
+      fetchMock
+        .mockResponseOnce(async () => json({ statuscode: '100-1' }, 409))
+        .mockResponseOnce(async () =>
+          json({
+            data: {
+              club: {
+                ...detail(original),
+                ...invalid,
+                recruitmentTarget: '잘못된 응답',
+              },
+            },
+          }),
+        );
+      target('재학생');
+      await save();
+      expect(
+        save.client.getQueryData(queryKeys.club.detail(original.id)),
+      ).toMatchObject(detail(original));
+      expect(
+        screen.getByPlaceholderText('모집대상을 입력해주세요'),
+      ).toHaveValue('재학생');
+      await save();
+      expect(api.writes).toEqual([
+        { ...patch({ recruitmentTarget: '재학생' }), status: 409 },
+      ]);
+    },
+  );
 });

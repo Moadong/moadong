@@ -112,6 +112,24 @@ export const useGetCardList = ({
   });
 };
 
+function assertLatestRecruitment(
+  latest: ClubDetail,
+  { id, version }: ClubDescription,
+): asserts latest is ClubDetail & { version: number } {
+  if (
+    latest.id !== id ||
+    !validVersion(latest.version) ||
+    latest.version <= version ||
+    typeof latest.recruitmentTarget !== 'string' ||
+    !latest.recruitmentStart ||
+    !latest.recruitmentEnd
+  )
+    throw new Error('최신 모집 정보를 조회하지 못했습니다.');
+
+  // 날짜를 파싱할 수 없는 응답은 캐시와 편집 기준에 반영하지 않는다.
+  readPeriod(latest);
+}
+
 export const useUpdateClubDescription = () => {
   const queryClient = useQueryClient();
   const trackEvent = useMixpanelTrack();
@@ -150,20 +168,8 @@ export const useUpdateClubDescription = () => {
         )
           throw error;
         const latest = await getClubDetail(id);
-        if (
-          latest.id !== id ||
-          !validVersion(latest.version) ||
-          latest.version <= version ||
-          typeof latest.recruitmentTarget !== 'string' ||
-          !latest.recruitmentStart ||
-          !latest.recruitmentEnd
-        )
-          throw new Error('최신 모집 정보를 조회하지 못했습니다.');
-        readPeriod(latest);
-        return {
-          kind: 'conflict' as const,
-          club: { ...latest, version: latest.version },
-        };
+        assertLatestRecruitment(latest, request);
+        return { kind: 'conflict' as const, club: latest };
       }
     },
     onSuccess: async ({ kind, club }) => {
