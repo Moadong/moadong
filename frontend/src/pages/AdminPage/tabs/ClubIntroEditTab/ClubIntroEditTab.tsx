@@ -23,17 +23,19 @@ const ClubIntroEditTab = () => {
   useTrackPageView(PAGE_VIEW.CLUB_INTRO_EDIT_PAGE);
 
   const editor = useClubIntroEdit();
+  const { conflict } = editor;
+  const conflictDialog = conflict && <ClubConflictDialog {...conflict} />;
+
   if (isMobile || isTablet) {
     return (
       <>
-        <ClubConflictDialog conflict={editor.conflict} />
+        {conflictDialog}
         <ClubIntroEditTabMobile {...editor} />
       </>
     );
   }
 
   const {
-    conflict,
     fieldLimits,
     isPending,
     saveLabel,
@@ -54,7 +56,7 @@ const ClubIntroEditTab = () => {
 
   return (
     <Styled.Container>
-      <ClubConflictDialog conflict={conflict} />
+      {conflictDialog}
       <ContentSection>
         <ContentSection.Header
           title='상세 정보 수정'

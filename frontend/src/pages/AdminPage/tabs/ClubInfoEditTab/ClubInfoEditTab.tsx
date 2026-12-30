@@ -55,10 +55,12 @@ const ClubInfoEditTab = () => {
     isDirty,
   } = useClubInfoEdit();
 
+  const conflictDialog = conflict && <ClubConflictDialog {...conflict} />;
+
   if (isMobile || isTablet) {
     return (
       <>
-        <ClubConflictDialog conflict={conflict} />
+        {conflictDialog}
         <ClubInfoEditTabMobile
           saveLabel={saveLabel}
           isPending={isPending}
@@ -87,7 +89,7 @@ const ClubInfoEditTab = () => {
 
   return (
     <Styled.Container>
-      <ClubConflictDialog conflict={conflict} />
+      {conflictDialog}
       <ContentSection>
         <ContentSection.Header
           title='기본 정보 수정'
