@@ -14,6 +14,10 @@ interface Props {
 
 // ClubDivision에서 허용하는 값만 선택하고, 기존의 다른 분류는 그대로 보존한다.
 const CENTRAL = '중동';
+const DIVISION_LABELS = new Map([
+  [CENTRAL, '중앙동아리'],
+  ['과동', '과동아리'],
+]);
 
 export default function DivisionField({
   value,
@@ -28,7 +32,7 @@ export default function DivisionField({
   const content =
     value && value !== CENTRAL ? (
       <>
-        <Styled.Current>{value === '과동' ? '과동아리' : value}</Styled.Current>
+        <Styled.Current>{DIVISION_LABELS.get(value) ?? value}</Styled.Current>
         <Styled.Hint>
           기존 분류는 유지돼요. 변경하려면 운영자에게 문의해주세요.
         </Styled.Hint>
@@ -52,7 +56,7 @@ export default function DivisionField({
                 onChange(CENTRAL);
               }}
             />
-            중앙동아리
+            {DIVISION_LABELS.get(CENTRAL)}
           </Styled.Option>
           {!savedDivision && value === CENTRAL && (
             <Styled.Cancel
