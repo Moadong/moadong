@@ -77,14 +77,18 @@ public class FcmAsyncService {
     public void syncStudentSubscriptions(String studentFcmTokenId) {
         StudentFcmToken studentFcmToken = studentFcmTokenRepository.findById(studentFcmTokenId).orElse(null);
         // subscriptionRetryUntil이 없으면 이미 반영됐거나 거부되어 재시도를 멈춘 상태다.
-        if (studentFcmToken == null || studentFcmToken.getSubscriptionRetryUntil() == null
-                || studentFcmToken.getPendingClubIds().isEmpty()) {
+        if (studentFcmToken == null || studentFcmToken.getSubscriptionRetryUntil() == null) {
             return;
         }
 
         String token = studentFcmToken.getToken();
         List<String> pendingClubIds = studentFcmToken.getPendingClubIds();
         Instant retryUntil = studentFcmToken.getSubscriptionRetryUntil();
+        if (pendingClubIds.isEmpty()) {
+            // 겹친 요청이 이미 대기를 비워 기한만 남은 문서가 재시도 대상 수를 차지하지 않게 한다.
+            studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil);
+            return;
+        }
         if (firebaseMessaging == null) {
             log.warn("FCM feature disabled. Skipping subscription update.");
             studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil);

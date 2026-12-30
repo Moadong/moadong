@@ -4,11 +4,13 @@ import com.google.api.core.ApiFuture;
 import com.google.api.core.ApiFutures;
 import com.google.api.core.SettableApiFuture;
 import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.TopicManagementResponse;
 import moadong.club.entity.Club;
 import moadong.club.repository.ClubRepository;
 import moadong.fcm.entity.StudentFcmToken;
 import moadong.fcm.repository.StudentFcmTokenRepository;
+import moadong.global.exception.RestApiException;
 import moadong.util.annotations.IntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,8 +29,10 @@ import org.springframework.test.context.TestPropertySource;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -234,6 +238,48 @@ class StudentFcmSubscriptionSyncTest {
 
         verify(firebaseMessaging).subscribeToTopic(eq(List.of("sync-test-new-token")), anyString());
         assertSynced(club.getId());
+    }
+
+    @Test
+    void 토큰_교체_중_새_토큰_구독이_실패하면_반영_대기를_유지한다() throws Exception {
+        fcmSubscribeReturns(SettableApiFuture.create());
+        subscribe(club.getId());
+        when(firebaseMessaging.subscribeToTopic(anyList(), anyString())).thenThrow(mock(FirebaseMessagingException.class));
+
+        assertThatThrownBy(() -> studentFcmTokenService.rotateFcmToken(STUDENT_ID, "sync-test-new-token"))
+                .isInstanceOf(RestApiException.class);
+
+        assertThat(savedToken().getToken()).isEqualTo(TOKEN);
+        assertThat(savedToken().getPendingClubIds()).containsExactly(club.getId());
+        assertThat(savedToken().getSubscriptionRetryUntil()).isNotNull();
+    }
+
+    @Test
+    void 토큰_교체_중_들어온_구독_변경은_덮어써지지_않는다() throws Exception {
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of("club-a"), List.of(), Instant.now());
+        when(firebaseMessaging.subscribeToTopic(anyList(), anyString())).thenAnswer(invocation -> {
+            // 교체 트랜잭션이 문서를 읽은 뒤 저장하기 전에, 트랜잭션 밖의 다른 요청이 구독을 바꾼 상황
+            CompletableFuture.runAsync(() -> studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(),
+                    List.of("club-a", "club-b"), List.of("club-b"), Instant.now().plusSeconds(3600))).join();
+            return mock(TopicManagementResponse.class);
+        });
+        TopicManagementResponse ok = mock(TopicManagementResponse.class);
+        when(firebaseMessaging.unsubscribeFromTopic(anyList(), anyString())).thenReturn(ok);
+
+        assertThatThrownBy(() -> studentFcmTokenService.rotateFcmToken(STUDENT_ID, "sync-test-new-token"));
+
+        assertThat(savedToken().getClubIds()).containsExactly("club-a", "club-b");
+        assertThat(savedToken().getPendingClubIds()).containsExactly("club-b");
+    }
+
+    @Test
+    void 반영_대기가_없는데_재시도_기한만_남은_문서는_정리한다() {
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of(), List.of(),
+                Instant.now().plusSeconds(3600));
+
+        retryScheduler.retryPendingSubscriptions();
+
+        assertSynced();
     }
 
     private void subscribe(String... clubIds) {
