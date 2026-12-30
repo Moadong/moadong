@@ -20,9 +20,9 @@ import { ClubDetail } from '@/types/club';
 import { createUuid } from '@/utils/createUuid';
 import { Period } from '@/utils/recruitmentEdit';
 import DateTimeRangePicker from './components/DateTimeRangePicker/DateTimeRangePicker';
+import { useRecruitmentDraft } from './hooks/useRecruitmentDraft';
 import * as Styled from './RecruitEditTab.styles';
 import RecruitEditTabMobile from './RecruitEditTabMobile';
-import { useRecruitmentDraft } from './useRecruitmentDraft';
 
 const RecruitEditTab = () => {
   const club = useOutletContext<ClubDetail>();
