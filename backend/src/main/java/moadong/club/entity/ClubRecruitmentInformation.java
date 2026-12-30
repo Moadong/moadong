@@ -86,7 +86,9 @@ public class ClubRecruitmentInformation {
         this.recruitmentStart = request.recruitmentStart();
         this.recruitmentEnd = request.recruitmentEnd();
         this.recruitmentTarget = request.recruitmentTarget();
-        this.externalApplicationUrl = request.externalApplicationUrl();
+        if (request.hasExternalApplicationUrl()) {
+            this.externalApplicationUrl = request.externalApplicationUrl();
+        }
     }
 
     public boolean hasRecruitmentPeriod() {
