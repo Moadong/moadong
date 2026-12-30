@@ -26,6 +26,7 @@ const renderModal = (detail: Partial<ClubDetail>) =>
       clubDetail={
         {
           id: 'club-1',
+          version: 12,
           recruitmentTarget: '',
           recruitmentStatus: 'OPEN',
           recruitmentStart: '2026.10.01 00:00',
@@ -39,7 +40,7 @@ const renderModal = (detail: Partial<ClubDetail>) =>
 const confirmButton = () => screen.getByRole('button', { name: '확인' });
 
 const sentRecruitmentEnd = () =>
-  new Date(mockMutate.mock.calls[0][0].recruitmentEnd);
+  new Date(mockMutate.mock.calls[0][0].changes.recruitmentEnd);
 
 beforeEach(() => {
   jest.useFakeTimers();

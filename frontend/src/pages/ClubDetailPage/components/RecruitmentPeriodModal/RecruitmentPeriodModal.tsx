@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { addDays, format, setYear } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import InputField from '@/components/common/InputField/InputField';
@@ -11,8 +11,17 @@ import {
 import { ADMIN_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useUpdateClubDescription } from '@/hooks/Queries/useClub';
+import ClubConflictDialog from '@/pages/AdminPage/components/ClubConflictDialog/ClubConflictDialog';
 import { ClubDetail } from '@/types/club';
-import { recruitmentDateParser } from '@/utils/recruitmentDateParser';
+import {
+  Period,
+  periodChanges,
+  periodLabel,
+  readPeriod,
+  RecruitmentDetail,
+  samePeriod,
+  validVersion,
+} from '@/utils/recruitmentEdit';
 import * as Styled from './RecruitmentPeriodModal.styles';
 
 const formatPreview = (date: Date) => format(date, 'M월 d일', { locale: ko });
@@ -27,12 +36,25 @@ interface RecruitmentPeriodModalProps {
   onSuccess: () => void;
 }
 
-const RecruitmentPeriodModal = ({
-  isOpen,
+const RecruitmentPeriodModal = (props: RecruitmentPeriodModalProps) =>
+  props.isOpen ? <PeriodEditor key={props.clubDetail.id} {...props} /> : null;
+
+type Proposal = {
+  period: Period;
+  actionType: 'earlyClose' | 'extend' | 'switchToAlways' | 'exitAlways';
+  days: number | null;
+};
+
+function PeriodEditor({
   onClose,
   clubDetail,
   onSuccess,
-}: RecruitmentPeriodModalProps) => {
+}: RecruitmentPeriodModalProps) {
+  // 기간 연장의 기준은 모달을 연 시점에 고정한다.
+  const [base, setBase] = useState<RecruitmentDetail>(clubDetail);
+  const [retry, setRetry] = useState<Proposal | null>(null);
+  const [conflict, setConflict] = useState<'open' | 'dismissed' | null>(null);
+  const pending = useRef(false);
   const [earlyCloseDays, setEarlyCloseDays] = useState('');
   const [extendDays, setExtendDays] = useState('');
   const [switchToAlways, setSwitchToAlways] = useState(false);
@@ -41,9 +63,9 @@ const RecruitmentPeriodModal = ({
   const { mutate: updateClubDescription, isPending } =
     useUpdateClubDescription();
 
-  const isAlways = clubDetail.recruitmentStatus === 'ALWAYS';
-  const currentEnd = recruitmentDateParser(clubDetail.recruitmentEnd);
-  const currentStart = recruitmentDateParser(clubDetail.recruitmentStart);
+  const isAlways = base.recruitmentStatus === 'ALWAYS';
+  const current = readPeriod(base);
+  const { start: currentStart, end: currentEnd } = current;
 
   const today = new Date();
   const earlyCloseNum = parseInt(earlyCloseDays, 10);
@@ -62,7 +84,8 @@ const RecruitmentPeriodModal = ({
 
   const isExitingAlways = isAlways && switchToAlways;
   const canSubmit =
-    (validEarlyClose ||
+    (retry ||
+      validEarlyClose ||
       validExtend ||
       (!isAlways && switchToAlways) ||
       isExitingAlways) &&
@@ -118,15 +141,60 @@ const RecruitmentPeriodModal = ({
   };
 
   const handleClose = () => {
-    setEarlyCloseDays('');
-    setExtendDays('');
-    setSwitchToAlways(false);
-    onClose();
+    if (!pending.current) onClose();
   };
 
+  function save(proposal: Proposal) {
+    if (pending.current || isPending) return;
+    if (!validVersion(base.version)) {
+      alert('모집 정보를 다시 조회해주세요.');
+      return;
+    }
+    const { period, actionType, days } = proposal;
+    if (!period.start || !period.end || period.start > period.end) {
+      alert('모집 시작일과 종료일을 확인해주세요.');
+      return;
+    }
+    pending.current = true;
+    updateClubDescription(
+      { id: base.id, version: base.version, changes: periodChanges(period) },
+      {
+        onSuccess: ({ kind, club }) => {
+          pending.current = false;
+          if (kind === 'conflict') {
+            const latest = readPeriod(club);
+            if (samePeriod(latest, period)) {
+              alert('이미 같은 모집 기간으로 저장됐어요.');
+              onClose();
+              return;
+            }
+            setBase(club);
+            setRetry(proposal);
+            setConflict(samePeriod(current, latest) ? null : 'open');
+            return;
+          }
+          trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_CHANGED, {
+            club_id: base.id,
+            action_type: actionType,
+            days,
+            previous_status: base.recruitmentStatus,
+          });
+          onClose();
+          onSuccess();
+        },
+        onError: () => {
+          pending.current = false;
+          alert('모집 기간 변경에 실패했어요. 다시 시도해주세요.');
+        },
+      },
+    );
+  }
+
   const handleConfirm = () => {
+    if (conflict) return setConflict('open');
+    if (retry) return save(retry);
     let newEnd: Date;
-    let actionType: 'earlyClose' | 'extend' | 'switchToAlways' | 'exitAlways';
+    let actionType: Proposal['actionType'];
     let days: number | null = null;
 
     if (isExitingAlways) {
@@ -152,31 +220,23 @@ const RecruitmentPeriodModal = ({
       return;
     }
 
-    updateClubDescription(
-      {
-        id: clubDetail.id,
-        recruitmentStart: currentStart?.toISOString() ?? null,
-        recruitmentEnd: newEnd.toISOString(),
-        recruitmentTarget: clubDetail.recruitmentTarget,
-      },
-      {
-        onSuccess: () => {
-          trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_CHANGED, {
-            club_id: clubDetail.id,
-            action_type: actionType,
-            days,
-            previous_status: clubDetail.recruitmentStatus,
-          });
-          handleClose();
-          onSuccess();
-        },
-        // 공통 훅의 onError는 콘솔에만 남겨서, 여기서 안내하지 않으면 모달만 열린 채 아무 일도 없어 보인다.
-        onError: () => {
-          alert('모집 기간 변경에 실패했어요. 다시 시도해주세요.');
-        },
-      },
-    );
+    save({ period: { start: currentStart, end: newEnd }, actionType, days });
   };
+
+  if (conflict === 'open' && retry) {
+    return (
+      <ClubConflictDialog
+        field='모집 기간'
+        latest={periodLabel(current)}
+        mine={periodLabel(retry.period)}
+        close={() => setConflict('dismissed')}
+        choose={(choice) => {
+          if (choice === 'latest') onClose();
+          else setConflict(null);
+        }}
+      />
+    );
+  }
 
   const currentPeriodText = isAlways
     ? '상시 모집 중'
@@ -192,7 +252,7 @@ const RecruitmentPeriodModal = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose}>
+    <Modal isOpen onClose={handleClose}>
       <Styled.Dialog
         role='dialog'
         aria-modal='true'
@@ -206,81 +266,97 @@ const RecruitmentPeriodModal = ({
 
           <Styled.Divider />
 
-          <Styled.FieldsContainer>
-            <Styled.FieldGroup>
-              <Styled.FieldLabel>조기 마감</Styled.FieldLabel>
-              <Styled.InputRow>
-                <Styled.InputFieldWrapper>
-                  <InputField
-                    width='100%'
-                    showClearButton={false}
-                    placeholder='0'
-                    ariaLabel='조기 마감 일수'
-                    value={earlyCloseDays}
-                    onChange={(e) => handleEarlyCloseDaysChange(e.target.value)}
-                    disabled={earlyCloseDisabled}
-                  />
-                </Styled.InputFieldWrapper>
-                <Styled.InputSuffix>일 뒤 마감</Styled.InputSuffix>
-                {/* 확인이 꺼진 이유(마감일 이후)가 이 문구로만 드러나서 스크린 리더에도 바뀔 때 읽힌다 */}
-                <Styled.Preview
-                  $empty={!earlyClosePreview}
-                  $error={isEarlyCloseTooLate}
-                  aria-live='polite'
-                >
-                  {getEarlyClosePreviewText()}
-                </Styled.Preview>
-              </Styled.InputRow>
-            </Styled.FieldGroup>
-
-            {!isAlways && (
+          {retry ? (
+            <Styled.PeriodDescription role='status'>
+              다른 관리자가 먼저 저장했어요. 아래 기간을 적용하려면 확인을
+              눌러주세요.
+              <br />
+              {periodLabel(retry.period)}
+            </Styled.PeriodDescription>
+          ) : (
+            <Styled.FieldsContainer>
               <Styled.FieldGroup>
-                <Styled.FieldLabel>기간 연장</Styled.FieldLabel>
+                <Styled.FieldLabel>조기 마감</Styled.FieldLabel>
                 <Styled.InputRow>
                   <Styled.InputFieldWrapper>
                     <InputField
                       width='100%'
                       showClearButton={false}
                       placeholder='0'
-                      ariaLabel='기간 연장 일수'
-                      value={extendDays}
-                      onChange={(e) => handleExtendDaysChange(e.target.value)}
-                      disabled={switchToAlways}
+                      ariaLabel='조기 마감 일수'
+                      value={earlyCloseDays}
+                      onChange={(e) =>
+                        handleEarlyCloseDaysChange(e.target.value)
+                      }
+                      disabled={isPending || earlyCloseDisabled}
                     />
                   </Styled.InputFieldWrapper>
-                  <Styled.InputSuffix>일 연장</Styled.InputSuffix>
-                  <Styled.Preview $empty={!extendPreview}>
-                    {extendPreview
-                      ? `→ ${formatPreview(extendPreview)}까지 연장`
-                      : '→ 날짜 미리보기'}
+                  <Styled.InputSuffix>일 뒤 마감</Styled.InputSuffix>
+                  {/* 확인이 꺼진 이유(마감일 이후)가 이 문구로만 드러나서 스크린 리더에도 바뀔 때 읽힌다 */}
+                  <Styled.Preview
+                    $empty={!earlyClosePreview}
+                    $error={isEarlyCloseTooLate}
+                    aria-live='polite'
+                  >
+                    {getEarlyClosePreviewText()}
                   </Styled.Preview>
                 </Styled.InputRow>
               </Styled.FieldGroup>
-            )}
 
-            <Styled.AlwaysToggleWrapper>
-              <ToggleButton
-                active={switchToAlways}
-                aria-pressed={switchToAlways}
-                onClick={handleToggleAlways}
-              >
-                {isAlways ? '상시 모집 해제' : '상시 모집으로 전환'}
-              </ToggleButton>
-              {isAlways &&
-                switchToAlways &&
-                !validEarlyClose &&
-                exitAlwaysDefaultDate && (
-                  <Styled.AlwaysToggleHint>
-                    일수 미입력 시 {formatPreview(exitAlwaysDefaultDate)}{' '}
-                    기준으로 마감 설정
-                  </Styled.AlwaysToggleHint>
-                )}
-            </Styled.AlwaysToggleWrapper>
-          </Styled.FieldsContainer>
+              {!isAlways && (
+                <Styled.FieldGroup>
+                  <Styled.FieldLabel>기간 연장</Styled.FieldLabel>
+                  <Styled.InputRow>
+                    <Styled.InputFieldWrapper>
+                      <InputField
+                        width='100%'
+                        showClearButton={false}
+                        placeholder='0'
+                        ariaLabel='기간 연장 일수'
+                        value={extendDays}
+                        onChange={(e) => handleExtendDaysChange(e.target.value)}
+                        disabled={isPending || switchToAlways}
+                      />
+                    </Styled.InputFieldWrapper>
+                    <Styled.InputSuffix>일 연장</Styled.InputSuffix>
+                    <Styled.Preview $empty={!extendPreview}>
+                      {extendPreview
+                        ? `→ ${formatPreview(extendPreview)}까지 연장`
+                        : '→ 날짜 미리보기'}
+                    </Styled.Preview>
+                  </Styled.InputRow>
+                </Styled.FieldGroup>
+              )}
+
+              <Styled.AlwaysToggleWrapper>
+                <ToggleButton
+                  disabled={isPending}
+                  active={switchToAlways}
+                  aria-pressed={switchToAlways}
+                  onClick={handleToggleAlways}
+                >
+                  {isAlways ? '상시 모집 해제' : '상시 모집으로 전환'}
+                </ToggleButton>
+                {isAlways &&
+                  switchToAlways &&
+                  !validEarlyClose &&
+                  exitAlwaysDefaultDate && (
+                    <Styled.AlwaysToggleHint>
+                      일수 미입력 시 {formatPreview(exitAlwaysDefaultDate)}{' '}
+                      기준으로 마감 설정
+                    </Styled.AlwaysToggleHint>
+                  )}
+              </Styled.AlwaysToggleWrapper>
+            </Styled.FieldsContainer>
+          )}
         </Styled.Body>
 
         <Styled.Footer>
-          <Styled.FooterButton type='button' onClick={handleClose}>
+          <Styled.FooterButton
+            type='button'
+            disabled={isPending}
+            onClick={handleClose}
+          >
             취소
           </Styled.FooterButton>
           <Styled.FooterButton
@@ -295,6 +371,6 @@ const RecruitmentPeriodModal = ({
       </Styled.Dialog>
     </Modal>
   );
-};
+}
 
 export default RecruitmentPeriodModal;
