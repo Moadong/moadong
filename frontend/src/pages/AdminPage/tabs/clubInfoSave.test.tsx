@@ -47,6 +47,7 @@ function setup<T>(
 ) {
   const club = {
     id: 'club',
+    version: 12,
     name: '사진',
     category: '취미교양',
     division: '중동',
@@ -58,6 +59,33 @@ function setup<T>(
     description,
   };
   client.setQueryData(queryKeys.club.detail(club.id), club);
+  fetchMock.mockResponse(async (request) => {
+    const { changes, version } = await request.json();
+    const saved = {
+      ...club,
+      ...changes,
+      version: version + 1,
+      description: changes.description
+        ? {
+            ...(description ?? {}),
+            ...changes.description,
+            ...(changes.description.idealCandidate
+              ? {
+                  idealCandidate: {
+                    ...(description as ClubDetail['description'] | null)
+                      ?.idealCandidate,
+                    ...changes.description.idealCandidate,
+                  },
+                }
+              : {}),
+          }
+        : description,
+    };
+    return {
+      body: JSON.stringify({ data: { club: saved } }),
+      headers: { 'Content-Type': 'application/json' },
+    };
+  });
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -82,34 +110,42 @@ async function requestBody() {
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   const [url, options] = fetchMock.mock.calls[0];
   expect(url).toBe('https://test.invalid/api/club/info');
-  expect(options?.method).toBe('PUT');
-  return JSON.parse(String(options?.body));
+  expect(options?.method).toBe('PATCH');
+  const patch = JSON.parse(String(options?.body));
+  expect(patch.version).toBe(12);
+  return patch.changes;
 }
 
-it('소개를 같은 길이로 교체해도 활동, 인재상 태그와 내용, 혜택을 그대로 보낸다', async () => {
+it('소개를 같은 길이로 교체하면 활동, 인재상 태그와 내용, 혜택은 전송하지 않는다', async () => {
   const editor = setup(useClubIntroEdit);
   const introDescription = '새'.repeat(600);
   act(() => editor.current.setIntroDescription(introDescription));
   act(() => editor.current.handleUpdateClub());
   expect((await requestBody()).description).toEqual({
-    ...original,
     introDescription,
   });
 });
 
-it('FAQ만 변경할 때 공백과 줄바꿈을 포함한 장문 네 개를 그대로 보낸다', async () => {
-  const editor = setup(useClubIntroEdit);
-  const faqs = [{ question: '질문', answer: '새 답변' }];
+it('FAQ만 변경할 때 공백과 줄바꿈을 포함한 장문 네 개를 보존한다', async () => {
+  const client = new QueryClient();
+  const editor = setup(useClubIntroEdit, original, client);
+  const faqs = [{ id: 'local-only', question: '질문', answer: '새 답변' }];
   act(() => editor.current.setFaqs(faqs));
   act(() => editor.current.handleUpdateClub());
-  expect((await requestBody()).description).toEqual({ ...original, faqs });
+  const savedFaqs = [{ question: '질문', answer: '새 답변' }];
+  expect((await requestBody()).description).toEqual({ faqs: savedFaqs });
+  await waitFor(() =>
+    expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
+      version: 13,
+      description: { ...original, faqs: savedFaqs },
+    }),
+  );
 });
 
-it('수상 내역만 저장하면 원문과 태그를 그대로 보낸다', async () => {
+it('수상 내역만 저장하면 원문과 태그를 전송하지 않는다', async () => {
   const editor = setup(useClubIntroEdit);
   act(() => editor.current.handleUpdateClubWithAwards([]));
   expect((await requestBody()).description).toEqual({
-    ...original,
     awards: [],
   });
 });
@@ -132,9 +168,10 @@ it.each(['기본 정보', '링크', '자유 태그'])(
       act(() => editor.current.handleUpdateClubWithTags(tags));
     }
     const body = await requestBody();
-    expect(body.description).toEqual(original);
+    expect(body).not.toHaveProperty('description');
     if (path === '기본 정보') expect(body.introduction).toBe('바꾼 한 줄 소개');
-    if (path === '링크') expect(body.socialLinks).toMatchObject(links);
+    if (path === '링크')
+      expect(body.socialLinks).toEqual({ instagram: links.instagram });
     if (path === '자유 태그') expect(body.tags).toEqual(tags);
   },
 );
@@ -146,12 +183,16 @@ it('수상 내역 저장 시 수정하지 않은 null 본문과 인재상을 빈
     idealCandidate: null,
     benefits: null,
   };
-  const editor = setup(useClubIntroEdit, description);
+  const client = new QueryClient();
+  const editor = setup(useClubIntroEdit, description, client);
   act(() => editor.current.handleUpdateClubWithAwards([]));
-  expect((await requestBody()).description).toEqual({
-    ...description,
-    awards: [],
-  });
+  expect((await requestBody()).description).toEqual({ awards: [] });
+  await waitFor(() =>
+    expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
+      version: 13,
+      description: { ...description, awards: [] },
+    }),
+  );
 });
 
 it.each([400, 409])(
@@ -190,16 +231,11 @@ it('소개 저장 직후 재조회가 끝나기 전에도 다른 탭은 축소�
   });
 });
 
-it('기본 정보 저장 시 기존 description이 null이어도 필수 객체를 보낸다', async () => {
+it('기본 정보 저장 시 기존 description이 null이어도 빈 객체로 덮어쓰지 않는다', async () => {
   const editor = setup(useClubInfoEdit, null);
   act(() => editor.current.setIntroduction('한 줄'));
   act(() => editor.current.handleUpdateClub());
-  expect((await requestBody()).description).toMatchObject({
-    introDescription: '',
-    activityDescription: '',
-    idealCandidate: { content: '' },
-    benefits: '',
-  });
+  expect(await requestBody()).toEqual({ introduction: '한 줄' });
 });
 
 it('저장 중 추가로 입력한 값은 남기고 전송한 길이만 다음 한도로 적용한다', async () => {
@@ -233,7 +269,7 @@ it('기본 정보 저장 직후 소개 탭이 읽는 캐시에도 새 태그와 
   );
 });
 
-it('인재상 본문만 교체할 때 null 태그를 그대로 보낸다', async () => {
+it('인재상 본문만 교체할 때 null 태그를 전송하지 않는다', async () => {
   const editor = setup(useClubIntroEdit, {
     ...original,
     idealCandidate: { tags: null, content: '기존' },
@@ -246,7 +282,6 @@ it('인재상 본문만 교체할 때 null 태그를 그대로 보낸다', async
   );
   act(() => editor.current.handleUpdateClub());
   expect((await requestBody()).description.idealCandidate).toEqual({
-    tags: null,
     content: '교체',
   });
 });
@@ -325,13 +360,31 @@ async function startPendingIntroSave() {
   const pending = new Promise<string>((resolve) => {
     complete = resolve;
   });
-  fetchMock.mockResponseOnce(() => pending);
+  fetchMock.mockResponseOnce(async () => ({
+    body: await pending,
+    headers: { 'Content-Type': 'application/json' },
+  }));
   const sent = '가'.repeat(550);
   act(() => editor.current.setIntroDescription(sent));
   act(() => editor.current.handleUpdateClub());
   expect((await requestBody()).description.introDescription).toBe(sent);
   await waitFor(() => expect(editor.current.isPending).toBe(true));
-  return { client, editor, complete };
+  return {
+    client,
+    editor,
+    complete: () =>
+      complete(
+        JSON.stringify({
+          data: {
+            club: {
+              ...client.getQueryData<ClubDetail>(queryKeys.club.detail('club')),
+              version: 13,
+              description: { ...original, introDescription: sent },
+            },
+          },
+        }),
+      ),
+  };
 }
 
 it('저장 중 초안을 원복하면 재조회가 도착해도 원문을 유지한다', async () => {
@@ -345,7 +398,7 @@ it('저장 중 초안을 원복하면 재조회가 도착해도 원문을 유지
   );
   expect(editor.current.isPending).toBe(true);
   expect(editor.current.introDescription).toBe(original.introDescription);
-  complete('');
+  complete();
   await waitFor(() => expect(editor.current.isPending).toBe(false));
   expect(editor.current.introDescription).toBe(original.introDescription);
   expect(editor.current.isDirty).toBe(true);
@@ -358,7 +411,7 @@ it('저장 응답과 재조회가 늦게 와도 요청 뒤 늘린 장문은 남�
   const { client, editor, complete } = await startPendingIntroSave();
   const next = '나'.repeat(580);
   act(() => editor.current.setIntroDescription(next));
-  complete('');
+  complete();
   await waitFor(() => expect(editor.current.isPending).toBe(false));
   const fresh = '다'.repeat(520);
   await refetchIntro(client, fresh);

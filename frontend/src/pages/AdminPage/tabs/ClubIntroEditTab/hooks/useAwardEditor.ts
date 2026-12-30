@@ -1,10 +1,6 @@
 import { Award, SemesterTermType } from '@/types/club';
-import { formatSemesterLabel, getAwardSortValue } from '@/utils/awardHelpers';
+import { getAwardSortValue } from '@/utils/awardHelpers';
 import useEditableRows from './useEditableRows';
-
-export function semesterName(award: Award) {
-  return formatSemesterLabel(award)?.replace(' ', '년 ') ?? '학기 미지정';
-}
 
 export default function useAwardEditor(
   awards: Award[],

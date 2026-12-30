@@ -1,8 +1,11 @@
 import { useId, useState } from 'react';
 import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
+import {
+  semesterLabel,
+  semesterName,
+} from '@/pages/AdminPage/utils/semesterName';
 import { Award, SemesterTerm, SemesterTermType } from '@/types/club';
-import { formatSemesterLabel } from '@/utils/awardHelpers';
-import useAwardEditor, { semesterName } from '../../../hooks/useAwardEditor';
+import useAwardEditor from '../../../hooks/useAwardEditor';
 import useEditableRows from '../../../hooks/useEditableRows';
 import { FieldLabel } from '../../FieldLabel';
 import * as Styled from './AwardEditor.styles';
@@ -122,9 +125,7 @@ function SemesterItem({
   return (
     <Styled.AwardItem>
       <Styled.SemesterHeader>
-        <Styled.SemesterTitle>
-          {formatSemesterLabel(award)}
-        </Styled.SemesterTitle>
+        <Styled.SemesterTitle>{semesterLabel(award)}</Styled.SemesterTitle>
         <Styled.RemoveButton
           type='button'
           aria-label={semester + ' 삭제'}

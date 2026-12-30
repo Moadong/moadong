@@ -14,11 +14,13 @@ import {
 } from '@/apis/club';
 import { ADMIN_EVENT, RECRUITMENT_SAVED_BY } from '@/constants/eventName';
 import { queryKeys } from '@/constants/queryKeys';
+import { ApiError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import {
   ClubCalendarEvent,
   ClubDescription,
   ClubDetail,
+  ClubInfoPatch,
   ClubSearchResponse,
 } from '@/types/club';
 import convertGoogleDriveUrl from '@/utils/convertGoogleDriveUrl';
@@ -134,28 +136,55 @@ export const useUpdateClubDescription = () => {
 
 export const useUpdateClubDetail = (clubId: string | undefined) => {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: (updatedData: Partial<ClubDetail>) =>
-      updateClubDetail(updatedData),
-    onSuccess: (_, submitted) => {
-      // 재조회 전에 다른 탭에서 저장해도 방금 저장한 소개나 기본 정보를 덮어쓰지 않는다.
-      if (clubId) {
-        queryClient.setQueryData<ClubDetail>(
-          queryKeys.club.detail(clubId),
-          (club) => club && { ...club, ...submitted },
-        );
+    retry: false,
+    mutationFn: async (patch: ClubInfoPatch) => {
+      if (!clubId) throw new Error('동아리 정보를 조회해주세요.');
+      try {
+        const club = await updateClubDetail(patch);
+        if (club.id !== clubId)
+          throw new Error('저장 결과의 동아리가 다릅니다.');
+        return { kind: 'saved' as const, club };
+      } catch (error) {
+        if (
+          !(
+            error instanceof ApiError &&
+            error.status === 409 &&
+            error.errorCode === '100-1'
+          )
+        )
+          throw error;
+        // 재조회에 실패하거나 다른 동아리가 반환되더라도 기존 편집 캐시는 건드리지 않는다.
+        const latest = await getClubDetail(clubId);
+        if (
+          latest.id !== clubId ||
+          latest.version == null ||
+          !Number.isSafeInteger(latest.version) ||
+          latest.version <= patch.version
+        )
+          throw new Error(
+            '최신 정보를 조회하지 못했습니다. 다시 시도해주세요.',
+          );
+        return {
+          kind: 'conflict' as const,
+          club: { ...latest, version: latest.version },
+        };
       }
-      queryClient.invalidateQueries({
+    },
+    onSuccess: async ({ kind, club }) => {
+      const queryKey = queryKeys.club.detail(club.id);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      // PATCH 응답에는 편집 항목만 있다. 이미지, 모집 정보 등 상세 조회 전용 필드는 유지한다.
+      queryClient.setQueryData<ClubDetail>(queryKey, (current) =>
+        current && (current.version ?? -1) > club.version
+          ? current
+          : current && { ...current, ...club },
+      );
+      if (kind === 'conflict') return;
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.club.allDetails,
       });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.club.all,
-      });
-    },
-
-    onError: (error) => {
-      console.error('Error updating club detail:', error);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.club.all });
     },
   });
 };

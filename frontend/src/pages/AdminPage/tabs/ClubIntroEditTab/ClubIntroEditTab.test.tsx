@@ -60,11 +60,24 @@ const description = {
   benefits: '대여',
   faqs: [{ id: 'faq', question: '질문', answer: '답변' }],
 };
+let initialDescription: object;
+function succeed(index: number) {
+  const [patch, callbacks] = mockUpdate.mock.calls[index];
+  callbacks.onSuccess({
+    kind: 'saved',
+    club: {
+      id: 'club',
+      version: patch.version + 1,
+      description: { ...initialDescription, ...patch.changes.description },
+    },
+  });
+}
 function setup(
   width: number,
   awards: unknown[] = [],
   saved: Partial<typeof description> = {},
 ) {
+  initialDescription = { ...description, ...saved, awards };
   window.innerWidth = width;
   jest.spyOn(window, 'alert').mockImplementation(() => {});
   jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -78,6 +91,7 @@ function setup(
                 <Outlet
                   context={{
                     id: 'club',
+                    version: 12,
                     description: { ...description, ...saved, awards },
                   }}
                 />
@@ -123,10 +137,9 @@ it.each([700, 701])(
       ADMIN_EVENT.CLUB_UPDATE_BUTTON_CLICKED,
       { section: 'intro' },
     );
-    expect(mockUpdate.mock.calls[0][0].description).toEqual({
-      ...description,
+    expect(mockUpdate.mock.calls[0][0].changes.description).toEqual({
       activityDescription: '활동\n출사',
-      idealCandidate: { tags: ['사진'], content: '사진 초보' },
+      idealCandidate: { content: '사진 초보' },
     });
     act(() => mockUpdate.mock.calls[0][1].onError(new Error('실패')));
     expect(window.alert).toHaveBeenCalledWith(
@@ -135,7 +148,7 @@ it.each([700, 701])(
     expect(candidate).toHaveValue('사진 초보');
     await user.click(save);
     expect(mockUpdate).toHaveBeenCalledTimes(2);
-    act(() => mockUpdate.mock.calls[1][1].onSuccess());
+    act(() => succeed(1));
     expect(window.alert).toHaveBeenLastCalledWith(
       '동아리 상세 정보가 성공적으로 수정되었습니다.',
     );
@@ -166,8 +179,9 @@ it('모바일에서 지우기와 원복, 수상 편집 왕복 및 PC 전환 후�
   await user.click(pc);
   expect(screen.queryByRole('button', { name: label + ' 지우기' })).toBeNull();
   await user.click(screen.getByRole('button', { name: '저장하기' }));
-  expect(mockUpdate.mock.calls[0][0].description.idealCandidate).toEqual({
-    tags: ['사진'],
+  expect(
+    mockUpdate.mock.calls[0][0].changes.description.idealCandidate,
+  ).toEqual({
     content: '누구나',
   });
 });
@@ -277,10 +291,10 @@ describe.each([700, 701])('%ipx 소개 정보 장문 보호', (width) => {
       const intro = screen.getByLabelText('동아리를 소개할게요');
       fireEvent.change(intro, { target: { value: '가'.repeat(saved) } });
       await user.click(save);
-      expect(mockUpdate.mock.calls[0][0].description.introDescription).toBe(
-        '가'.repeat(saved),
-      );
-      act(() => mockUpdate.mock.calls[0][1].onSuccess());
+      expect(
+        mockUpdate.mock.calls[0][0].changes.description.introDescription,
+      ).toBe('가'.repeat(saved));
+      act(() => succeed(0));
       expect(intro).toHaveAccessibleDescription(`${saved} / ${limit}`);
       await user.click(intro);
       if (saved < limit) await user.paste('나'.repeat(limit - saved));
@@ -292,7 +306,7 @@ describe.each([700, 701])('%ipx 소개 정보 장문 보호', (width) => {
   );
 });
 
-it('모바일 수상 저장에 함께 보낸 소개가 600자에서 550자로 줄면 다음 한도도 550자다', async () => {
+it('모바일 수상만 저장하면 미저장 소개와 기존 600자 한도를 유지한다', async () => {
   const user = userEvent.setup();
   const award = { year: 2024, semesterTerm: 'FIRST', achievements: ['기존'] };
   setup(390, [award], { introDescription: '가'.repeat(600) });
@@ -304,18 +318,17 @@ it('모바일 수상 저장에 함께 보낸 소개가 600자에서 550자로 �
   await user.click(button(/수상 내역 편집/));
   await user.type(screen.getByDisplayValue('기존'), '상');
   await user.click(button('저장하기'));
-  expect(mockUpdate.mock.calls[0][0].description).toMatchObject({
-    introDescription: shortened,
+  expect(mockUpdate.mock.calls[0][0].changes.description).toEqual({
     awards: [{ ...award, achievements: ['기존상'] }],
   });
-  act(() => mockUpdate.mock.calls[0][1].onSuccess());
+  act(() => succeed(0));
   expect(mockTrack).not.toHaveBeenCalledWith(
     ADMIN_EVENT.CLUB_UPDATE_BUTTON_CLICKED,
     expect.anything(),
   );
   expect(window.alert).not.toHaveBeenCalled();
-  expect(screen.getByLabelText(label)).toHaveAccessibleDescription('550 / 550');
-  expect(button('저장하기')).toBeDisabled();
+  expect(screen.getByLabelText(label)).toHaveAccessibleDescription('550 / 600');
+  expect(button('저장하기')).toBeEnabled();
 });
 
 it('마지막 수상 내역을 지운 뒤 저장에 실패하면 수상 오류를 안내하고 삭제한 초안을 유지한다', async () => {
@@ -324,7 +337,7 @@ it('마지막 수상 내역을 지운 뒤 저장에 실패하면 수상 오류�
   await user.click(button(/수상 내역 편집/));
   await user.click(button(/학기 삭제/));
   await user.click(button('저장하기'));
-  expect(mockUpdate.mock.calls[0][0].description.awards).toEqual([]);
+  expect(mockUpdate.mock.calls[0][0].changes.description.awards).toEqual([]);
   act(() => mockUpdate.mock.calls[0][1].onError(new Error('실패')));
   expect(window.alert).toHaveBeenCalledWith(
     '수상 내역 수정에 실패했습니다: 실패',
@@ -337,16 +350,37 @@ it('마지막 수상 내역을 지운 뒤 저장에 실패하면 수상 오류�
   expect(button('저장하기')).toBeEnabled();
 });
 
-it('이전 요청이 진행 중일 때 모바일 수상 저장을 눌러도 편집 화면을 닫지 않는다', async () => {
-  mockPending = true;
+it('저장 중에는 이전 목록으로 수상 편집을 열 수 없고 충돌 후 최신 목록을 연다', async () => {
   const user = userEvent.setup();
-  setup(390, [{ year: 2024, semesterTerm: 'FIRST', achievements: ['기존'] }]);
+  const award = { year: 2024, semesterTerm: 'FIRST', achievements: ['기존'] };
+  const save = setup(390, [award]);
+  const input = screen.getByLabelText('동아리를 소개할게요');
+  fireEvent.change(input, { target: { value: '내 소개' } });
+  await user.click(save);
+  mockPending = true;
+  fireEvent.change(input, { target: { value: '내 소개 추가' } });
+  expect(button(/수상 내역 편집/)).toBeDisabled();
   await user.click(button(/수상 내역 편집/));
-  await user.type(screen.getByDisplayValue('기존'), '상');
+  expect(screen.queryByDisplayValue('기존')).toBeNull();
+  mockPending = false;
+  act(() =>
+    mockUpdate.mock.calls[0][1].onSuccess({
+      kind: 'conflict',
+      club: {
+        id: 'club',
+        version: 13,
+        description: {
+          ...description,
+          awards: [{ ...award, achievements: ['최신'] }],
+        },
+      },
+    }),
+  );
+  expect(input).toHaveValue('내 소개 추가');
+  await user.click(button(/수상 내역 편집/));
+  expect(screen.getByDisplayValue('최신')).toBeInTheDocument();
   expect(button('저장하기')).toBeDisabled();
-  await user.click(button('저장하기'));
-  expect(screen.getByDisplayValue('기존상')).toBeInTheDocument();
-  expect(mockUpdate).not.toHaveBeenCalled();
+  expect(mockUpdate).toHaveBeenCalledTimes(1);
 });
 
 it.each([700, 701])(
@@ -360,7 +394,7 @@ it.each([700, 701])(
     await user.click(save);
     const draft = '가'.repeat(580);
     fireEvent.change(intro, { target: { value: draft } });
-    act(() => mockUpdate.mock.calls[0][1].onSuccess());
+    act(() => succeed(0));
     expect(intro).toHaveValue(draft);
     await user.click(save);
     expect(mockUpdate).toHaveBeenCalledTimes(1);
@@ -916,8 +950,8 @@ it.each([700, 701])(
     expect(box('FAQ 2번 질문')).toBe(third);
     expect(third).toHaveFocus();
     await user.click(save);
-    expect(mockUpdate.mock.calls[0][0].description.faqs).toEqual([
-      ...description.faqs,
+    expect(mockUpdate.mock.calls[0][0].changes.description.faqs).toEqual([
+      { question: '질문', answer: '답변' },
       { question: 'abc', answer: '' },
     ]);
     await user.click(button('FAQ 2번 삭제'));
@@ -1076,7 +1110,7 @@ it('모바일 학기 표시 순서와 저장 순서를 구분하고 삭제 후 �
   expect(oldField).toHaveFocus();
   await addSemester('{End}');
   await user.click(button('저장하기'));
-  const awards = mockUpdate.mock.calls[0][0].description.awards;
+  const awards = mockUpdate.mock.calls[0][0].changes.description.awards;
   expect(awards).toEqual([
     {
       year: Number(oldest.slice(0, 4)),
@@ -1107,6 +1141,34 @@ it('모바일 요약은 최신순으로 표시하고 누락된 학기에 대체 
   ).toHaveAccessibleName('학기 미지정 수상 내역 편집, 1건');
 });
 
+it.each([390, 1280])(
+  '%ipx에서 누락되거나 비정상인 학기는 미지정으로 표시하고 수상 내용을 유지한다',
+  async (width) => {
+    const user = userEvent.setup();
+    setup(width, [
+      missingTerm,
+      { year: 2023, semesterTerm: 'UNKNOWN', achievements: ['특별상'] },
+      { year: 2024, semesterTerm: 'SECOND', achievements: ['우수상'] },
+    ]);
+    if (width === 390) {
+      const rows = screen.getAllByRole('button', {
+        name: /학기 미지정 수상 내역 편집/,
+      });
+      expect(rows).toHaveLength(2);
+      rows.forEach((row) => expect(row).toHaveTextContent('학기 미지정'));
+      await user.click(rows[0]);
+    }
+    expect(screen.getAllByText('학기 미지정')).toHaveLength(2);
+    expect(screen.getByText('2024 2학기')).toBeVisible();
+    expect(screen.queryByText('2023 2학기')).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('textbox', { name: '학기 미지정 수상 내역 1번' }),
+    ).toHaveLength(2);
+    expect(screen.getByDisplayValue('기존')).toBeEnabled();
+    expect(screen.getByDisplayValue('특별상')).toBeEnabled();
+  },
+);
+
 it('PC에서 정렬값이 같아도 새 학기에 포커스하고 저장 순서를 유지한다', async () => {
   const user = userEvent.setup();
   const previous = {
@@ -1127,7 +1189,7 @@ it('PC에서 정렬값이 같아도 새 학기에 포커스하고 저장 순서�
   ]);
   await user.keyboard('상');
   await user.click(save);
-  expect(mockUpdate.mock.calls[0][0].description.awards).toEqual([
+  expect(mockUpdate.mock.calls[0][0].changes.description.awards).toEqual([
     previous,
     missingTerm,
     { ...missingTerm, semesterTerm: 'SECOND', achievements: ['상'] },
@@ -1188,5 +1250,86 @@ it.each([390, 700, 701])(
     expect([...measured].filter(Boolean).sort()).toEqual(
       width <= 700 ? ['소개', '활동', '지원자', '대여'].sort() : [],
     );
+  },
+);
+
+it.each([375, 1024])(
+  '%ipx에서 같은 항목 충돌은 내 초안과 최신 값을 비교하고 선택 후 직접 저장한다',
+  async (width) => {
+    const root = document.createElement('div');
+    root.id = 'modal-root';
+    document.body.appendChild(root);
+    try {
+      const user = userEvent.setup();
+      const save = setup(width);
+      const intro = screen.getByLabelText('동아리를 소개할게요');
+      fireEvent.change(intro, { target: { value: '내 소개' } });
+      await user.click(save);
+      act(() =>
+        mockUpdate.mock.calls[0][1].onSuccess({
+          kind: 'conflict',
+          club: {
+            id: 'club',
+            version: 13,
+            description: { ...description, introDescription: '다른 소개' },
+          },
+        }),
+      );
+      expect(screen.getByRole('dialog')).toHaveTextContent('다른 소개');
+      expect(screen.getByRole('dialog')).toHaveTextContent('내 소개');
+      await user.click(screen.getByRole('button', { name: '내 초안 유지' }));
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
+      expect(intro).toHaveValue('내 소개');
+      await user.click(save);
+      expect(mockUpdate.mock.calls[1][0]).toEqual({
+        version: 13,
+        changes: { description: { introDescription: '내 소개' } },
+      });
+    } finally {
+      root.remove();
+    }
+  },
+);
+
+it.each([null, 'UNKNOWN'])(
+  '수상 충돌에서 학기 값이 %s이면 미지정으로 표시하고 최신 내역을 선택한다',
+  async (semesterTerm) => {
+    const root = document.createElement('div');
+    root.id = 'modal-root';
+    document.body.appendChild(root);
+    try {
+      const user = userEvent.setup();
+      const award = {
+        year: 2025,
+        semesterTerm: 'FIRST',
+        achievements: ['입상'],
+      };
+      setup(390, [award]);
+      await user.click(button(/수상 내역 편집/));
+      await user.type(screen.getByDisplayValue('입상'), ' 수정');
+      await user.click(button('저장하기'));
+      act(() =>
+        mockUpdate.mock.calls[0][1].onSuccess({
+          kind: 'conflict',
+          club: {
+            id: 'club',
+            version: 13,
+            description: {
+              ...description,
+              awards: [{ ...award, semesterTerm, achievements: ['최신 수상'] }],
+            },
+          },
+        }),
+      );
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveTextContent('학기 미지정 최신 수상');
+      expect(dialog).toHaveTextContent('2025년 1학기 입상 수정');
+      await user.click(button('최신 내용 사용'));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(button(/학기 미지정 수상 내역 편집/)).toBeInTheDocument();
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
+    } finally {
+      root.remove();
+    }
   },
 );
