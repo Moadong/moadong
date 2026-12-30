@@ -57,7 +57,7 @@ public class ClubProfileService {
 
     @Transactional
     public void updateClubInfo(ClubInfoRequest request, CustomUserDetails user) {
-        Club club = findOwnedClub(user);
+        Club club = findOwnedClub(user, request.id());
         validateClubNameUnique(club.getId(), request.name());
         club.update(request);
         Club saved = saveClub(club);
@@ -66,7 +66,7 @@ public class ClubProfileService {
 
     @Transactional
     public ClubInfoPatchResponse patchClubInfo(ClubInfoPatchRequest request, CustomUserDetails user) {
-        Club club = findOwnedClub(user);
+        Club club = findOwnedClub(user, request.expectedClubId());
         return patchClubInfo(club, request, user);
     }
 
@@ -88,7 +88,7 @@ public class ClubProfileService {
 
     @Transactional
     public void updateClubRecruitmentInfo(ClubRecruitmentInfoUpdateRequest request, CustomUserDetails user) {
-        Club club = findOwnedClub(user);
+        Club club = findOwnedClub(user, request.id());
         club.update(request);
         saveRecruitment(club, user, request.shouldSendNotification());
     }
@@ -104,7 +104,7 @@ public class ClubProfileService {
     @Transactional
     public ClubRecruitmentInfoPatchResponse patchClubRecruitmentInfo(ClubRecruitmentInfoPatchRequest request,
                                                                      CustomUserDetails user) {
-        return patchRecruitment(findOwnedClub(user), request, user);
+        return patchRecruitment(findOwnedClub(user, request.expectedClubId()), request, user);
     }
 
     @Transactional
@@ -113,9 +113,14 @@ public class ClubProfileService {
         return patchRecruitment(findClub(clubId), request, user);
     }
 
-    private Club findOwnedClub(CustomUserDetails user) {
-        return clubRepository.findClubByUserId(user.getId())
+    private Club findOwnedClub(CustomUserDetails user, String expectedClubId) {
+        Club club = clubRepository.findClubByUserId(user.getId())
                 .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+        // 저장 대상은 인증으로만 결정한다. 구버전이 ID를 생략한 경우에만 대조를 건너뛴다.
+        if (expectedClubId != null && !expectedClubId.equals(club.getId())) {
+            throw new RestApiException(ErrorCode.CLUB_SAVE_TARGET_MISMATCH);
+        }
+        return club;
     }
 
     private Club findClub(String clubId) {

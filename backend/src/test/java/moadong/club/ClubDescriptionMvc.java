@@ -46,7 +46,7 @@ final class ClubDescriptionMvc {
     }
 
     MvcResult update(String path, String clubId, Object body) throws Exception {
-        return perform(put(path, clubId), body);
+        return perform(put(path, clubId).accept(MediaType.APPLICATION_JSON), body);
     }
 
     MvcResult patch(String path, String clubId, Object body) throws Exception {

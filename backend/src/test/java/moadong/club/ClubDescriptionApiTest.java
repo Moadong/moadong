@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -103,6 +104,26 @@ class ClubDescriptionApiTest {
                     assertThat(result.getResolvedException()).isInstanceOf(MethodArgumentNotValidException.class);
                 },
                 () -> verifyNoInteractions(repository, javers));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"\"", "\"  \"", "\"invalid\"", "123456789012345678901234", "{}", "[]"})
+    void 명시한_저장_대상이_잘못되면_구버전_생략으로_간주하지_않는다(String input) throws Exception {
+        var invalid = JSON.readTree(input);
+        ObjectNode info = JSON.valueToTree(request(intro("소개")));
+        var recruitment = JSON.createObjectNode().put("recruitmentTarget", "전체");
+        var patch = JSON.createObjectNode().put("version", 0);
+        patch.set("expectedClubId", invalid);
+        var changes = patch.putObject("changes");
+        changes.put("introduction", "변경");
+
+        assertThat(mvc.patch(PROFILE, "unused", patch).getResponse().getStatus()).isEqualTo(400);
+        changes.removeAll().put("recruitmentTarget", "변경");
+        String path = "/api/club/description";
+        assertThat(mvc.patch(path, "unused", patch).getResponse().getStatus()).isEqualTo(400);
+        assertThat(mvc.update(PROFILE, "unused", info.set("id", invalid)).getResponse().getStatus()).isEqualTo(400);
+        assertThat(mvc.update(path, "unused", recruitment.set("id", invalid)).getResponse().getStatus()).isEqualTo(400);
+        verifyNoInteractions(repository, javers);
     }
 
     // 요청 검증에서 중단되면 조회 자체가 생략된다.

@@ -21,12 +21,14 @@ import moadong.club.payload.dto.ClubAwardDto;
 import moadong.club.payload.dto.FaqDto;
 import moadong.global.annotation.PhoneNumber;
 
-public record ClubInfoPatchRequest(long version, @Valid Changes changes) {
+public record ClubInfoPatchRequest(long version, @Valid Changes changes,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) String expectedClubId) {
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static ClubInfoPatchRequest from(JsonNode body) {
-        requireObject(body, "version", "changes");
-        return new ClubInfoPatchRequest(requireVersion(body), Changes.from(body.path("changes")));
+        requireObject(body, "version", "changes", "expectedClubId");
+        return new ClubInfoPatchRequest(requireVersion(body), Changes.from(body.path("changes")),
+                optional(body, "expectedClubId", ClubSaveTargetDeserializer::parse));
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
