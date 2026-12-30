@@ -583,9 +583,12 @@ class ClubDescriptionMongoTest {
 
     @Test
     void 부분_수정은_비공개_상태와_생략한_내용을_보존하고_명시한_값만_삭제한다() throws Exception {
-        var club = existing(intro("장문 ".repeat(300)));
+        var description = new ClubDescriptionDto("장문 ".repeat(300), "활동", List.of(),
+                new ClubIdealCandidateDto(List.of("열정"), "인재상"), "혜택", List.of(new FaqDto("질문", "답변")));
+        var club = existing(description);
         club.updateState(ClubState.UNAVAILABLE);
         Club saved = repository.save(club);
+        assertThat(reload(saved).getClubDescription().getFaqs()).hasSize(1);
         var changes = JSON.createObjectNode();
         changes.putObject("description").putNull("benefits").putArray("faqs");
         changes.putObject("socialLinks").putNull("instagram");
