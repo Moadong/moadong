@@ -8,7 +8,7 @@ export const APP_STORE_LINKS = {
 /** 스토어로 보내는 진입점. Play Console에서 utm_campaign으로 설치 경로를 나눠 보는 값이다 */
 export type AppStoreEntry =
   | 'main_banner'
-  | 'main_popup'
+  | 'header'
   | 'introduce'
   | 'subscriptions'
   | 'kakao_inapp';

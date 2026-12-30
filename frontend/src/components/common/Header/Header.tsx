@@ -15,7 +15,8 @@ import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useScrollDetection } from '@/hooks/Scroll/useScrollDetection';
 import useDevice from '@/hooks/useDevice';
 import { DeviceType } from '@/types/device';
-import { shouldShowInstallQr } from '@/utils/installQr';
+import { detectPlatform, getAppStoreLink } from '@/utils/appStoreLink';
+import { isStoreDevice, shouldShowInstallQr } from '@/utils/installQr';
 import * as Styled from './Header.styles';
 
 interface HeaderProps {
@@ -46,8 +47,22 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
   const isAdminLoginPage = location.pathname.startsWith('/admin/login');
   const shouldShowHeaderControls = !isAdminPage;
 
-  const showAppDownload =
+  const showInstallQr =
     shouldShowHeaderControls && !isMobile && !isTablet && shouldShowInstallQr();
+
+  const showStoreButton = shouldShowHeaderControls && isStoreDevice();
+
+  const trackAppDownload = (action: 'qr' | 'open') =>
+    trackEvent(USER_EVENT.APP_DOWNLOAD_HEADER_CLICKED, {
+      action,
+      platform: detectPlatform(),
+    });
+
+  const handleStoreClick = () => {
+    // 스토어를 연 뒤에 보내면 탭 전환으로 유실될 수 있어 먼저 발송한다
+    trackAppDownload('open');
+    window.open(getAppStoreLink('header'), '_blank', 'noopener,noreferrer');
+  };
 
   const navLinks = [
     { label: '서비스 소개', handler: handleIntroduceClick, path: '/introduce' },
@@ -120,16 +135,21 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
               <SearchBox />
             </Styled.SearchArea>
           )}
-          {showAppDownload && (
+          {showInstallQr && (
             <InstallQrPopover
               align='right'
-              onOpen={() => trackEvent(USER_EVENT.APP_DOWNLOAD_HEADER_CLICKED)}
+              onOpen={() => trackAppDownload('qr')}
               renderTrigger={(triggerProps) => (
                 <Styled.AppDownloadButton type='button' {...triggerProps}>
                   앱 다운로드
                 </Styled.AppDownloadButton>
               )}
             />
+          )}
+          {showStoreButton && (
+            <Styled.AppDownloadButton type='button' onClick={handleStoreClick}>
+              앱 다운로드
+            </Styled.AppDownloadButton>
           )}
           {/* TODO: 소셜 로그인 미완성 — 배포 준비 전까지 로그인 버튼 숨김 */}
           {shouldShowHeaderControls && isStudentLoggedIn && (

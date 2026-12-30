@@ -19,8 +19,6 @@ export const USER_EVENT = {
   MAIN_POPUP_SKIPPED: 'Main Popup Skipped',
   /** 메인 팝업 닫기 (action으로 닫기 방식 구분) */
   MAIN_POPUP_CLOSED: 'Main Popup Closed',
-  /** 앱 다운로드 팝업 클릭 */
-  APP_DOWNLOAD_POPUP_CLICKED: 'App Download Popup Clicked',
 
   // 모아동 우체통
   /** 우체통 진입 클릭 (source로 진입 위치 구분) */
@@ -69,7 +67,7 @@ export const USER_EVENT = {
   CLUB_UNION_BUTTON_CLICKED: 'Club Union Button Clicked',
   /** 헤더 홍보 버튼 클릭 */
   PROMOTION_BUTTON_CLICKED: 'Promotion Button Clicked',
-  /** 헤더 앱 다운로드 버튼으로 설치 QR 열기 (PC 전용) */
+  /** 헤더 앱 다운로드 버튼 클릭. action: qr(PC에서 설치 QR 열기)·open(폰·태블릿에서 스토어 열기) */
   APP_DOWNLOAD_HEADER_CLICKED: 'App Download Header Clicked',
 
   // 동아리 목록

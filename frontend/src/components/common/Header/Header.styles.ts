@@ -130,6 +130,7 @@ export const AuthButton = styled(NavLink)`
 `;
 
 export const AppDownloadButton = styled.button`
+  flex-shrink: 0;
   height: 40px;
   padding: 0 14px;
   border: none;
@@ -144,6 +145,12 @@ export const AppDownloadButton = styled.button`
 
   &:hover {
     background: ${colors.gray[300]};
+  }
+
+  ${media.mobile} {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
   }
 `;
 
