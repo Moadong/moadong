@@ -3,46 +3,37 @@ package moadong.club;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mongodb.client.MongoClient;
-import com.mongodb.client.MongoClients;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-import moadong.util.annotations.TestTypeConstants;
+import moadong.util.annotations.IntegrationTest;
 import org.bson.Document;
 import org.bson.types.ObjectId;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.testcontainers.containers.Container;
 import org.testcontainers.containers.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
-@Tag(TestTypeConstants.INTEGRATION_TEST)
+@IntegrationTest
 class ClubDescriptionStatsTest {
-    private static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse("mongo:7"));
     private static final String SCRIPT = "/tmp/club-description-stats.mongosh.js";
-    private static MongoClient client;
+
+    @Autowired
+    private MongoDBContainer mongo;
+
+    @Autowired
+    private MongoClient client;
 
     @BeforeAll
-    static void start() {
-        MONGO.start();
-        assertThat(MONGO.getHost()).isIn("localhost", "127.0.0.1", "::1");
-        MONGO.copyFileToContainer(MountableFile.forHostPath("scripts/club-description-stats.mongosh.js"), SCRIPT);
-        client = MongoClients.create(MONGO.getReplicaSetUrl());
-    }
-
-    @AfterAll
-    static void stop() {
-        if (client != null) {
-            client.close();
-        }
-        MONGO.stop();
+    static void copyScript(@Autowired MongoDBContainer container) {
+        assertThat(container.getHost()).isIn("localhost", "127.0.0.1", "::1");
+        container.copyFileToContainer(MountableFile.forHostPath("scripts/club-description-stats.mongosh.js"), SCRIPT);
     }
 
     static Stream<Arguments> strings() {
@@ -127,18 +118,23 @@ class ClubDescriptionStatsTest {
                 .append("overLimit", over).append("overPercent", percent).append("invalidType", invalid);
     }
 
-    private static Document run(List<Document> fixtures) throws Exception {
+    private Document run(List<Document> fixtures) throws Exception {
         String db = "stats_" + new ObjectId().toHexString();
-        var clubs = client.getDatabase(db).getCollection("clubs");
-        clubs.insertMany(fixtures);
-        var result = execute(db);
-        assertThat(result.getExitCode()).as(result.getStderr()).isZero();
-        assertThat(clubs.find().into(new ArrayList<>())).containsExactlyInAnyOrderElementsOf(fixtures);
-        return Document.parse(result.getStdout());
+        var database = client.getDatabase(db);
+        try {
+            var clubs = database.getCollection("clubs");
+            clubs.insertMany(fixtures);
+            var result = execute(db);
+            assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+            assertThat(clubs.find().into(new ArrayList<>())).containsExactlyInAnyOrderElementsOf(fixtures);
+            return Document.parse(result.getStdout());
+        } finally {
+            database.drop();
+        }
     }
 
-    private static Container.ExecResult execute(String db) throws IOException, InterruptedException {
-        return MONGO.execInContainer("mongosh", "--quiet", "--norc", "mongodb://127.0.0.1:27017/" + db,
+    private Container.ExecResult execute(String db) throws IOException, InterruptedException {
+        return mongo.execInContainer("mongosh", "--quiet", "--norc", "mongodb://127.0.0.1:27017/" + db,
                 "--file", SCRIPT);
     }
 }
