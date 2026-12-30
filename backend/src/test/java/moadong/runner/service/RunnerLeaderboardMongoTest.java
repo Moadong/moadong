@@ -1,61 +1,51 @@
 package moadong.runner.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import com.mongodb.client.MongoClient;
-import com.mongodb.client.MongoClients;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
-import moadong.runner.controller.RunnerController;
 import moadong.runner.entity.RunnerScore;
-import moadong.util.annotations.TestTypeConstants;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Tag;
+import moadong.util.annotations.IntegrationTest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.testcontainers.containers.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
+import org.springframework.transaction.annotation.Transactional;
 
-@Tag(TestTypeConstants.INTEGRATION_TEST)
+@IntegrationTest
+@AutoConfigureMockMvc
+@Transactional
 class RunnerLeaderboardMongoTest {
-    private static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse("mongo:7"));
     private static final String DAILY_TOP_3 = "zed:100 yun:90 bora:80";
     private static final String WEEKLY_TOP_3 = "zed:100 yun:90 ara:80";
     private static final String TOP_10_TAIL = "erin:60 finn:50 gina:40 hana:30 가람:20";
     private static final String DAILY_TOP_10 = DAILY_TOP_3 + " coco:80 ara:70 " + TOP_10_TAIL;
     private static final String WEEKLY_TOP_10 = WEEKLY_TOP_3 + " bora:80 coco:80 " + TOP_10_TAIL;
     private static final LocalDate MONDAY = LocalDate.of(2026, 12, 28);
-    private static MongoClient client;
-    private static MockMvc mvc;
 
-    @BeforeAll
-    static void start() {
-        MONGO.start();
-        assertThat(MONGO.getHost()).isIn("localhost", "127.0.0.1", "::1");
-        client = MongoClients.create(MONGO.getReplicaSetUrl());
-        MongoTemplate mongo = new MongoTemplate(client, "runner_test");
-        RunnerService service = new RunnerService(mongo, mock(RunnerRunTokenProvider.class), new SimpleMeterRegistry());
-        mvc = MockMvcBuilders.standaloneSetup(new RunnerController(service)).build();
+    @Autowired
+    private MongoTemplate mongo;
 
+    @Autowired
+    private MockMvc mvc;
+
+    @BeforeEach
+    void insertScores() {
         // 연말을 걸친 한 주와 양쪽 경계 밖의 점수를 함께 둔다.
         mongo.insertAll(List.of(
                 score(-1, "before", 999),
@@ -88,12 +78,6 @@ class RunnerLeaderboardMongoTest {
     private static RunnerScore score(int offset, String nickname, int value) {
         return RunnerScore.builder().date(MONDAY.plusDays(offset)).nickname(nickname)
                 .sessionId("session-" + offset).score(value).build();
-    }
-
-    @AfterAll
-    static void stop() {
-        if (client != null) client.close();
-        MONGO.stop();
     }
 
     @ParameterizedTest
@@ -135,7 +119,7 @@ class RunnerLeaderboardMongoTest {
         }
     }
 
-    private static ResultActions leaderboard(int day, String path) throws Exception {
+    private ResultActions leaderboard(int day, String path) throws Exception {
         LocalDate today = MONDAY.plusDays(day);
         try (MockedStatic<LocalDate> dates = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
             dates.when(() -> LocalDate.now(ZoneId.of("Asia/Seoul"))).thenReturn(today);
