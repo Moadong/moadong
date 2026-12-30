@@ -596,3 +596,57 @@ it('링크 충돌 후 재조회까지 실패해도 링크만 재시도하며 이
   expect(editor.current.clubName).toBe('편집 중');
   expect(editor.current.isDirty).toBe(true);
 });
+
+describe('자유태그 입력 칸과 저장값', () => {
+  it.each([{ tags: [] }, { tags: ['사진'] }])(
+    '기존 태그가 $tags 인 경우 둘째 칸을 원복하면 다른 관리자의 태그와 충돌하지 않는다',
+    async ({ tags }) => {
+      const { editor, client } = openEditor(useClubInfoEdit, {
+        ...original,
+        tags,
+      });
+      const initial = editor.current.clubTags;
+      act(() => editor.current.setClubTags([initial[0], '임시']));
+      expect(editor.current.clubTags[1]).toBe('임시');
+      act(() => editor.current.setClubTags([initial[0], '']));
+      expect(editor.current.isDirty).toBe(false);
+      await act(async () => {
+        editor.current.handleUpdateClub();
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      const server = concurrentSave({});
+      act(() => editor.current.setClubName('새 이름'));
+      await save(client, editor.current.handleUpdateClub);
+      expect(server.writes[0].body).toEqual({
+        version: 12,
+        changes: { name: '새 이름' },
+      });
+      expect(editor.current.conflict).toBeNull();
+      expect(editor.current.clubTags).toEqual(original.tags);
+    },
+  );
+  it.each([
+    { slots: ['', '영상'], tags: ['영상'] },
+    { slots: ['', ''], tags: [] },
+  ])(
+    '모바일에서 태그를 지우면 빈 칸 없이 $tags 만 보낸다',
+    async ({ slots, tags }) => {
+      const { editor, client } = openEditor(useClubInfoEdit);
+      fetchMock.mockResponseOnce(async () =>
+        json({ data: { club: { ...original, version: 13, tags } } }),
+      );
+      await save(client, () => editor.current.handleUpdateClubWithTags(slots));
+      expectPatch({ tags });
+      expect(editor.current.isDirty).toBe(false);
+    },
+  );
+  it('같은 태그를 저장한 다른 편집자와 빈 칸 위치만 다르면 충돌하지 않는다', async () => {
+    const { editor, client } = openEditor(useClubInfoEdit);
+    const server = concurrentSave({});
+    server.read().tags = ['영상'];
+    act(() => editor.current.setClubTags(['', '영상']));
+    await save(client, editor.current.handleUpdateClub);
+    expect(editor.current.conflict).toBeNull();
+    expect(editor.current.isDirty).toBe(false);
+  });
+});

@@ -42,15 +42,24 @@ export const labels: Record<Field, string> = {
 };
 
 const keys = Object.keys(labels) as Field[];
-const equal = (a: Fields[Field], b: Fields[Field]) =>
-  a === b || JSON.stringify(a) === JSON.stringify(b);
+// 빈 입력 칸은 편집 중 위치를 유지하되 비교와 전송에서는 제외한다.
+function fieldValue(fields: Fields, key: Field) {
+  return key === 'tags' ? fields.tags.filter((tag) => tag !== '') : fields[key];
+}
+function sameField(left: Fields, right: Fields, key: Field) {
+  return (
+    left[key] === right[key] ||
+    JSON.stringify(fieldValue(left, key)) ===
+      JSON.stringify(fieldValue(right, key))
+  );
+}
 
 // 서버가 배열을 통째로 교체하므로 태그, FAQ, 수상 내역은 각각 하나의 비교 단위다.
 export function diff(base: Fields, draft: Fields): Partial<Fields> {
   const changes: Partial<Fields> = {};
   for (const key of keys) {
-    if (!equal(base[key], draft[key]))
-      Object.assign(changes, { [key]: draft[key] });
+    if (!sameField(base, draft, key))
+      Object.assign(changes, { [key]: fieldValue(draft, key) });
   }
   return changes;
 }
@@ -103,8 +112,8 @@ export function reconcile(
     ? keys.filter(
         (key) =>
           key in local &&
-          !equal(latest[key], base[key]) &&
-          !equal(latest[key], draft[key]),
+          !sameField(latest, base, key) &&
+          !sameField(latest, draft, key),
       )
     : [];
   return { saved: latest, draft: { ...latest, ...local }, overlaps };
