@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Toast from '@/components/common/Toast/Toast';
 import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
+import { ApiError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import {
@@ -76,6 +77,15 @@ const RunnerGamePage = () => {
 
   // 이미 저장된 점수는 다시 보내지 않는다(토큰이 1시간 뒤 만료돼 거절된다)
   const submittedScoreRef = useRef({ sessionId, score: savedScore });
+  const [nicknameConflict, setNicknameConflict] = useState<{
+    sessionId: string;
+    nickname: string;
+  } | null>(null);
+  const blockedNickname =
+    nicknameConflict?.sessionId === sessionId
+      ? nicknameConflict.nickname
+      : null;
+  const needsNewNickname = blockedNickname === nickname;
   const [scoreRejectionCode, setScoreRejectionCode] =
     useState<RunnerScoreRejectionCode | null>(null);
   useEffect(() => {
@@ -83,8 +93,14 @@ const RunnerGamePage = () => {
     if (submittedScoreRef.current.sessionId !== sessionId) {
       submittedScoreRef.current = { sessionId, score: savedScore };
       setScoreRejectionCode(null);
+      setNicknameConflict(null);
     }
-    if (bestScore > submittedScoreRef.current.score && nickname) {
+    if (
+      bestScore > submittedScoreRef.current.score &&
+      nickname &&
+      blockedNickname !== nickname
+    ) {
+      setNicknameConflict(null);
       submittedScoreRef.current.score = bestScore;
       submitScoreMutate(
         {
@@ -103,10 +119,21 @@ const RunnerGamePage = () => {
               nickname,
             }),
           onError: (error) => {
+            if (!isCurrentRunnerSession(day, sessionId)) return;
+            // 닉네임만 중복된 경우 토큰은 유효하다. 새 이름이 확정되면 같은 최고점을 다시 보낸다.
+            if (
+              error instanceof ApiError &&
+              error.status === 409 &&
+              error.errorCode === '990-1'
+            ) {
+              submittedScoreRef.current.score = savedScore;
+              setNicknameConflict({ sessionId, nickname });
+              return;
+            }
             // 같은 토큰은 다시 보내도 거절되므로 재시도하지 않는다. 이유를 알리고 그 기록을 버려
             // 다음 판이 신기록으로 제출되게 한다
             const code = getRunnerScoreRejectionCode(error);
-            if (!code || !isCurrentRunnerSession(day, sessionId)) return;
+            if (!code) return;
             setScoreRejectionCode(code);
             // 더 높은 기록이 이미 제출됐으면 버리지 않았으니 제출 기준도 그대로 둔다
             if (discardBestScore(bestScore))
@@ -120,7 +147,7 @@ const RunnerGamePage = () => {
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bestScore, nickname, sessionId, day, savedScore]);
+  }, [bestScore, nickname, sessionId, day, savedScore, blockedNickname]);
 
   // 닉네임 없이 신기록으로 끝나면 닉네임 카드를 보이게 한다. 런 토큰은 발급 후 1시간만 유효해서
   // 늦게 정하면 그 기록이 거절된다. 입력창에 포커스는 주지 않는다(키 입력 재시작을 가로챈다)
@@ -129,15 +156,15 @@ const RunnerGamePage = () => {
   useEffect(() => {
     const isNewBest = bestScore > lastSeenBestScoreRef.current;
     lastSeenBestScoreRef.current = bestScore;
-    if (isNewBest && !nickname) {
-      nicknameCardRef.current?.scrollIntoView({
+    if (needsNewNickname || (isNewBest && !nickname)) {
+      nicknameCardRef.current?.scrollIntoView?.({
         block: 'nearest',
         behavior: 'smooth',
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bestScore]);
-  const hasUnsavedBestScore = !nickname && bestScore > 0;
+  }, [bestScore, nickname, needsNewNickname]);
+  const hasUnsavedBestScore = (!nickname || needsNewNickname) && bestScore > 0;
+  const showNicknameForm = !nickname || isEditingNickname || needsNewNickname;
   // 런 토큰은 신기록 시점이 아니라 게임 시작 시점부터 1시간만 유효해서 마감 시각을 보여 준다.
   // 마감이 지난 기록은 불러올 때 정리하므로(getInitialBestScore) 여기 오는 토큰은 로드 시점에 마감 전이다.
   // 탭을 1시간 넘게 열어 두면 지난 시각이 그대로 보이고, 그때 닉네임을 정하면 990-3 토스트로 알린다
@@ -169,7 +196,7 @@ const RunnerGamePage = () => {
         </S.TitleArea>
 
         <S.GameSection>
-          {nickname && !isEditingNickname && (
+          {!showNicknameForm && (
             <S.NicknameOverlay>
               <S.NicknameOverlayText>🏃 {nickname}</S.NicknameOverlayText>
               <S.NicknameOverlayButton onClick={startEditingNickname}>
@@ -194,7 +221,7 @@ const RunnerGamePage = () => {
 
         <S.HintText>PRESS ANY KEY / CLICK / TAP TO JUMP</S.HintText>
 
-        {(!nickname || isEditingNickname) && (
+        {showNicknameForm && (
           <S.NicknameCard
             ref={nicknameCardRef}
             $highlighted={hasUnsavedBestScore}
@@ -207,6 +234,12 @@ const RunnerGamePage = () => {
               <S.NicknameGuide>
                 닉네임을 설정하면 최고 점수가 자동으로 저장됩니다
               </S.NicknameGuide>
+            )}
+            {needsNewNickname && (
+              <S.NicknameErrorText role='alert'>
+                이미 사용 중인 닉네임이에요. 다른 닉네임을 입력하면 최고 기록을
+                다시 저장해요.
+              </S.NicknameErrorText>
             )}
             <S.NicknameRow
               onSubmit={(e) => {
@@ -224,7 +257,11 @@ const RunnerGamePage = () => {
               />
               <S.NicknameConfirmButton
                 type='submit'
-                disabled={!nicknameInput.trim() || isPatchingNickname}
+                disabled={
+                  !nicknameInput.trim() ||
+                  isPatchingNickname ||
+                  (needsNewNickname && nicknameInput.trim() === nickname)
+                }
               >
                 확인
               </S.NicknameConfirmButton>
