@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
 import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
+import { semesterName } from '@/pages/AdminPage/utils/semesterName';
 import { Award, SemesterTerm, SemesterTermType } from '@/types/club';
 import { formatSemesterLabel } from '@/utils/awardHelpers';
-import useAwardEditor, { semesterName } from '../../../hooks/useAwardEditor';
+import useAwardEditor from '../../../hooks/useAwardEditor';
 import useEditableRows from '../../../hooks/useEditableRows';
 import { FieldLabel } from '../../FieldLabel';
 import * as Styled from './AwardEditor.styles';

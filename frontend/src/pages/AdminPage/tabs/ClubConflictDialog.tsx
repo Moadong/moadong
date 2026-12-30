@@ -1,5 +1,6 @@
 import styled from 'styled-components';
 import Modal from '@/components/common/Modal/Modal';
+import { semesterName } from '@/pages/AdminPage/utils/semesterName';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
 import { Field, Fields, labels } from './clubInfoDraft';
@@ -59,13 +60,7 @@ function display(value: Fields[Field]) {
         if (typeof item === 'string') return item;
         if ('question' in item)
           return '질문  ' + item.question + '\n답변  ' + item.answer;
-        return (
-          item.year +
-          '년 ' +
-          (item.semesterTerm === 'FIRST' ? '1' : '2') +
-          '학기  ' +
-          item.achievements.join(', ')
-        );
+        return semesterName(item) + '  ' + item.achievements.join(', ');
       })
       .join('\n') || '(비어 있음)'
   );

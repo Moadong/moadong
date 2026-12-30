@@ -1,11 +1,11 @@
 import rightArrowIcon from '@/assets/images/icons/right_arrow_icon.svg';
+import { semesterName } from '@/pages/AdminPage/utils/semesterName';
 import { Award } from '@/types/club';
 import {
   formatSemesterLabel,
   getAwardKey,
   getAwardSortValue,
 } from '@/utils/awardHelpers';
-import { semesterName } from '../../../hooks/useAwardEditor';
 import * as Styled from './AwardSection.styles';
 
 interface AwardSectionProps {

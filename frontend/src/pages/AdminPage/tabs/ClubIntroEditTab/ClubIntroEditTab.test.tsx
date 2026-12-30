@@ -1262,3 +1262,46 @@ it.each([375, 1024])(
     }
   },
 );
+
+it.each([null, 'UNKNOWN'])(
+  '수상 충돌에서 학기 값이 %s이면 미지정으로 표시하고 최신 내역을 선택한다',
+  async (semesterTerm) => {
+    const root = document.createElement('div');
+    root.id = 'modal-root';
+    document.body.appendChild(root);
+    try {
+      const user = userEvent.setup();
+      const award = {
+        year: 2025,
+        semesterTerm: 'FIRST',
+        achievements: ['입상'],
+      };
+      setup(390, [award]);
+      await user.click(button(/수상 내역 편집/));
+      await user.type(screen.getByDisplayValue('입상'), ' 수정');
+      await user.click(button('저장하기'));
+      act(() =>
+        mockUpdate.mock.calls[0][1].onSuccess({
+          kind: 'conflict',
+          club: {
+            id: 'club',
+            version: 13,
+            description: {
+              ...description,
+              awards: [{ ...award, semesterTerm, achievements: ['최신 수상'] }],
+            },
+          },
+        }),
+      );
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveTextContent('학기 미지정 최신 수상');
+      expect(dialog).toHaveTextContent('2025년 1학기 입상 수정');
+      await user.click(button('최신 내용 사용'));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(button(/학기 미지정 수상 내역 편집/)).toBeInTheDocument();
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
+    } finally {
+      root.remove();
+    }
+  },
+);
