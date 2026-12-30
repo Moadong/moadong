@@ -7,7 +7,15 @@ import fetchMock from 'jest-fetch-mock';
 import { ThemeProvider } from 'styled-components';
 import { queryKeys } from '@/constants/queryKeys';
 import { useGetClubDetail } from '@/hooks/Queries/useClub';
-import RecruitmentPeriodModal from '@/pages/ClubDetailPage/components/RecruitmentPeriodModal/RecruitmentPeriodModal';
+import {
+  detail,
+  detailUrl,
+  extended,
+  json,
+  original,
+  patch,
+  server,
+} from '@/mocks/recruitment';
 import { theme } from '@/styles/theme';
 import type { ClubDetail } from '@/types/club';
 import RecruitEditTab from './RecruitEditTab';
@@ -27,84 +35,13 @@ jest.mock('@/feedbackPrompt/feedbackPromptController', () => ({
 jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => jest.fn());
 jest.mock('@/hooks/Mixpanel/useTrackPageView', () => jest.fn());
 
-const original = {
-  id: 'club',
-  version: 12,
-  recruitmentStart: '2030-10-01T00:00:00.000Z',
-  recruitmentEnd: '2030-10-10T09:00:00.000Z',
-  recruitmentTarget: '전 학년',
-  recruitmentStatus: 'OPEN',
-  externalApplicationUrl: 'https://example.invalid/apply',
-};
-const extended = '2030-10-13T09:00:00.000Z';
-const saveUrl = 'https://test.invalid/api/club/description';
-const detailUrl = 'https://test.invalid/api/club/club';
-
-// 상세 조회는 한국 시각의 분 단위, PATCH 응답은 UTC 시각이다.
-const koreanMinute = (iso: string) =>
-  new Date(Date.parse(iso) + 9 * 3600000)
-    .toISOString()
-    .slice(0, 16)
-    .replace(/-/g, '.')
-    .replace('T', ' ');
-
-const detail = (club: typeof original) => ({
-  ...club,
-  recruitmentStart: koreanMinute(club.recruitmentStart),
-  recruitmentEnd: koreanMinute(club.recruitmentEnd),
-  recruitmentTarget: club.recruitmentTarget ?? '',
-});
-
-const json = (data: unknown, status = 200) => ({
-  body: JSON.stringify(data),
-  headers: { 'Content-Type': 'application/json' },
-  status,
-});
-
-// #2700 이후 PUT은 URL 생략 시 기존 URL을 보존하지만 기간과 대상은 그대로 대입한다.
-// UI와 저장 훅은 실제로 실행하고, 네트워크 경계에서만 상대방의 선저장을 재현한다.
-function server(other?: Partial<typeof original>) {
-  let stored = other ? { ...original, version: 13, ...other } : original;
-  const writes: { method: string; body: unknown; status: number }[] = [];
-  fetchMock.mockResponse(async (request) => {
-    if (request.method === 'GET' && request.url === detailUrl)
-      return json({ data: { club: detail(stored) } });
-
-    const { method } = request;
-    if (request.url !== saveUrl || !['PUT', 'PATCH'].includes(method))
-      return json({}, 404);
-
-    const body = await request.json();
-    if (method === 'PATCH' && body.version !== stored.version) {
-      writes.push({ method, body, status: 409 });
-      return json({ statuscode: '100-1' }, 409);
-    }
-
-    const changes =
-      method === 'PATCH'
-        ? body.changes
-        : {
-            ...body,
-            recruitmentStart: body.recruitmentStart ?? null,
-            recruitmentEnd: body.recruitmentEnd ?? null,
-            recruitmentTarget: body.recruitmentTarget ?? null,
-          };
-    stored = { ...stored, ...changes, version: stored.version + 1 };
-    writes.push({ method, body, status: 200 });
-    return json({
-      data: method === 'PATCH' ? { club: stored } : 'success update club',
-    });
-  });
-  return { writes, read: () => stored };
-}
-
 function EditorOutlet() {
   const { data } = useGetClubDetail(original.id, { enabled: false });
   return <Outlet context={data} />;
 }
 
 function openEditor(
-  view: 'PC' | '모바일' | '모달' = 'PC',
+  view: 'PC' | '모바일' = 'PC',
   initial: Partial<ClubDetail> = {},
 ) {
   jest.replaceProperty(window, 'innerWidth', view === '모바일' ? 375 : 1280);
@@ -119,21 +56,7 @@ function openEditor(
         <MemoryRouter>
           <Routes>
             <Route element={<EditorOutlet />}>
-              <Route
-                index
-                element={
-                  view === '모달' ? (
-                    <RecruitmentPeriodModal
-                      isOpen
-                      clubDetail={club}
-                      onClose={jest.fn()}
-                      onSuccess={jest.fn()}
-                    />
-                  ) : (
-                    <RecruitEditTab />
-                  )
-                }
-              />
+              <Route index element={<RecruitEditTab />} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -141,7 +64,7 @@ function openEditor(
     </QueryClientProvider>,
   );
   const save = async () => {
-    const name = view === '모달' ? '확인' : '저장하기';
+    const name = '저장하기';
     fireEvent.click(screen.getByRole('button', { name }));
     await waitFor(() => expect(client.isMutating()).toBe(0));
   };
@@ -160,12 +83,6 @@ function changeEnd() {
   });
 }
 
-function extendPeriod() {
-  fireEvent.change(screen.getByLabelText('기간 연장 일수'), {
-    target: { value: '3' },
-  });
-}
-
 beforeEach(() => {
   fetchMock.resetMocks();
   jest.spyOn(window, 'alert').mockImplementation(() => {});
@@ -175,12 +92,6 @@ beforeEach(() => {
   document.body.replaceChildren(modalRoot);
 });
 afterEach(() => jest.restoreAllMocks());
-
-const patch = (changes: object, version = original.version) => ({
-  method: 'PATCH',
-  body: { version, changes },
-  status: 200,
-});
 
 describe('#2694 모집정보 저장 범위', () => {
   it.each(['PC', '모바일'] as const)(
@@ -194,22 +105,18 @@ describe('#2694 모집정보 저장 범위', () => {
     },
   );
 
-  it.each(['모바일', '모달'] as const)(
-    '%s에서 종료일만 바꿔도 기간 한 쌍만 전송한다',
-    async (view) => {
-      const save = openEditor(view);
-      const api = server();
-      if (view === '모달') extendPeriod();
-      else changeEnd();
-      await save();
-      expect(api.writes).toEqual([
-        patch({
-          recruitmentStart: original.recruitmentStart,
-          recruitmentEnd: extended,
-        }),
-      ]);
-    },
-  );
+  it('모바일에서 종료일만 바꿔도 기간 한 쌍만 전송한다', async () => {
+    const save = openEditor('모바일');
+    const api = server();
+    changeEnd();
+    await save();
+    expect(api.writes).toEqual([
+      patch({
+        recruitmentStart: original.recruitmentStart,
+        recruitmentEnd: extended,
+      }),
+    ]);
+  });
 
   it('모집 대상을 지우면 명시적인 null만 전송한다', async () => {
     const save = openEditor();
@@ -242,22 +149,18 @@ describe('#2694 모집정보 저장 범위', () => {
 });
 
 describe('#2694 동시 편집', () => {
-  it.each(['모바일', '모달'] as const)(
-    '%s에서 기간을 바꿔도 먼저 저장된 모집 대상을 덮어쓰지 않는다',
-    async (view) => {
-      const save = openEditor(view);
-      const api = server({ recruitmentTarget: '신입생' });
-      if (view === '모달') extendPeriod();
-      else changeEnd();
-      await save();
-      expect(api.read()).toEqual({
-        ...original,
-        version: 13,
-        recruitmentTarget: '신입생',
-      });
-      expect(api.writes.map((w) => w.status)).toEqual([409]);
-    },
-  );
+  it('모바일에서 기간을 바꿔도 먼저 저장된 모집 대상을 덮어쓰지 않는다', async () => {
+    const save = openEditor('모바일');
+    const api = server({ recruitmentTarget: '신입생' });
+    changeEnd();
+    await save();
+    expect(api.read()).toEqual({
+      ...original,
+      version: 13,
+      recruitmentTarget: '신입생',
+    });
+    expect(api.writes.map((w) => w.status)).toEqual([409]);
+  });
 
   it('PC에서 대상을 저장해도 다른 관리자가 바꾼 마감일을 되돌리지 않는다', async () => {
     const save = openEditor();
@@ -269,16 +172,6 @@ describe('#2694 동시 편집', () => {
       version: 13,
       recruitmentEnd: extended,
     });
-    expect(api.writes.map((w) => w.status)).toEqual([409]);
-  });
-
-  it('다른 관리자가 시작일을 바꾼 뒤 모달에서 종료일을 연장해도 기존 기간을 덮어쓰지 않는다', async () => {
-    const save = openEditor('모달');
-    const recruitmentStart = '2030-10-02T00:00:00.000Z';
-    const api = server({ recruitmentStart });
-    extendPeriod();
-    await save();
-    expect(api.read()).toEqual({ ...original, version: 13, recruitmentStart });
     expect(api.writes.map((w) => w.status)).toEqual([409]);
   });
 
@@ -347,25 +240,6 @@ describe('#2694 충돌 선택과 재시도', () => {
       );
     },
   );
-
-  it('기간 충돌에서 내 초안을 유지하면 최신 마감일에 일수를 다시 더하지 않는다', async () => {
-    const save = openEditor('모달');
-    const api = server({ recruitmentEnd: '2030-10-11T09:00:00.000Z' });
-    extendPeriod();
-    await save();
-    expect(api.writes.map((w) => w.status)).toEqual([409]);
-    fireEvent.click(screen.getByRole('button', { name: '내 초안 유지' }));
-    await save();
-    expect(api.writes[1]).toEqual(
-      patch(
-        {
-          recruitmentStart: original.recruitmentStart,
-          recruitmentEnd: extended,
-        },
-        13,
-      ),
-    );
-  });
 
   it('같은 결과를 먼저 저장했다면 재전송하지 않는다', async () => {
     const save = openEditor();
@@ -492,18 +366,6 @@ describe('#2694 재조회와 저장 도중의 변경', () => {
     },
   );
 
-  it('모달에서 충돌 선택을 닫은 뒤 확인해도 선택 없이 덮어쓰지 않는다', async () => {
-    const save = openEditor('모달');
-    const api = server({ recruitmentEnd: '2030-10-11T09:00:00.000Z' });
-    extendPeriod();
-    await save();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await save();
-    expect(api.writes.map((w) => w.status)).toEqual([409]);
-    fireEvent.click(screen.getByRole('button', { name: '최신 내용 사용' }));
-    expect(api.writes).toHaveLength(1);
-  });
-
   it('장문과 줄바꿈이 있는 새 모집 대상을 보존하고 기간만 재저장한다', async () => {
     const save = openEditor('모바일');
     const recruitmentTarget = '  학부생\r\n' + '대'.repeat(20) + '🙂  ';
@@ -587,23 +449,6 @@ describe('#2694 반복 충돌과 복구', () => {
     expect(
       save.client.getQueryData(queryKeys.club.detail(original.id)),
     ).toMatchObject(detail(second.read()));
-  });
-
-  it('모달에서 통신 오류 후에도 연장 일수와 조회 버전을 유지한다', async () => {
-    const save = openEditor('모달');
-    const api = server();
-    fetchMock.mockRejectOnce(new TypeError('network unavailable'));
-    extendPeriod();
-    await save();
-    expect(screen.getByLabelText('기간 연장 일수')).toHaveValue('3');
-    expect(api.writes).toHaveLength(0);
-    await save();
-    expect(api.writes).toEqual([
-      patch({
-        recruitmentStart: original.recruitmentStart,
-        recruitmentEnd: extended,
-      }),
-    ]);
   });
 
   it.each([
