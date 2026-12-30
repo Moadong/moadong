@@ -27,6 +27,11 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Club", description = "클럽 API")
 public class ClubProfileController {
 
+    private static final String PUT_TARGET = "id를 보내면 로그인한 계정의 동아리와 대조하고 불일치 시 409(600-23)를 반환합니다.";
+    private static final String PATCH_TARGET = "편집 시작 시 조회한 동아리 ID를 expectedClubId로 보냅니다. "
+            + "대상 불일치(409, 600-23)는 재적용할 수 없습니다. 같은 동아리의 버전 충돌(409, 100-1)만 재조회 후 재적용합니다. "
+            + "구버전 호환을 위해 ID 생략을 허용합니다.";
+
     private final ClubProfileService clubProfileService;
 
     @GetMapping("/{clubId}")
@@ -61,7 +66,7 @@ public class ClubProfileController {
     @PutMapping("/info")
     @Operation(summary = "클럽 약력 수정", description = "클럽 약력을 수정합니다.<br>"
         + "tags는 최대 2개, 5글자 이내로 입력해야 합니다.<br>"
-        + "introduction은 24글자 이내로 입력해야 합니다.")
+        + "introduction은 24글자 이내로 입력해야 합니다.<br>" + PUT_TARGET)
     @PreAuthorize("isAuthenticated()")  // 인증 필요
     @SecurityRequirement(name = "BearerAuth")
     public ResponseEntity<?> updateClubInfo(
@@ -72,7 +77,7 @@ public class ClubProfileController {
     }
 
     @PatchMapping("/info")
-    @Operation(summary = "조회 버전을 확인하고 클럽 약력의 변경 항목만 수정합니다.")
+    @Operation(summary = "조회 버전을 확인하고 클럽 약력의 변경 항목만 수정합니다.", description = PATCH_TARGET)
     @PreAuthorize("isAuthenticated()")
     @SecurityRequirement(name = "BearerAuth")
     public ResponseEntity<Response<ClubInfoPatchResponse>> patchClubInfo(
@@ -83,7 +88,7 @@ public class ClubProfileController {
 
     @PatchMapping("/description")
     @Operation(summary = "조회 버전과 일치하는 동아리 모집정보의 변경 항목만 수정합니다.",
-            description = "모집 시작일과 종료일은 함께 변경합니다. 생략은 유지, null은 삭제입니다.")
+            description = "모집 시작일과 종료일은 함께 변경합니다. 생략은 유지, null은 삭제입니다.<br>" + PATCH_TARGET)
     @PreAuthorize("isAuthenticated()")
     @SecurityRequirement(name = "BearerAuth")
     public ResponseEntity<Response<ClubRecruitmentInfoPatchResponse>> patchClubRecruitmentInfo(
@@ -93,7 +98,7 @@ public class ClubProfileController {
     }
 
     @PutMapping("/description")
-    @Operation(summary = "클럽 모집정보 수정", description = "클럽의 모집정보 내용을 수정합니다.")
+    @Operation(summary = "클럽 모집정보 수정", description = PUT_TARGET)
     @PreAuthorize("isAuthenticated()")
     @SecurityRequirement(name = "BearerAuth")
     public ResponseEntity<?> updateClubRecruitmentInfo(
