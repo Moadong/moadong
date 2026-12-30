@@ -50,7 +50,8 @@ const InstallQrPopover = ({
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
-    // 소개 첫 화면 글 영역은 스크롤하면 흐려지는데 카드도 그 안에 있어 같이 비쳐 보인다. 스크롤하면 닫는다
+    // 스크롤하면 흐려지는 영역(소개 첫 화면) 안에서는 카드도 같이 비쳐 보인다.
+    // 쓰는 곳마다 동작이 갈리지 않게 헤더를 포함해 모두 스크롤하면 닫는다
     const closeOnScroll = () => setOpen(false);
     document.addEventListener('mousedown', closeOnOutside);
     document.addEventListener('keydown', closeOnEscape);
