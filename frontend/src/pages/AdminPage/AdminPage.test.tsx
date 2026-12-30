@@ -12,8 +12,12 @@ jest.mock(
 jest.mock('@/store/useAdminClubStore', () => ({
   useAdminClubId: () => ({ clubId: '1' }),
 }));
+let mockDetailError: Error | undefined;
 jest.mock('@/hooks/Queries/useClub', () => ({
-  useGetClubDetail: () => ({ data: { name: '모아동' } }),
+  useGetClubDetail: () => ({
+    data: { name: '모아동' },
+    error: mockDetailError,
+  }),
 }));
 jest.mock('@/hooks/Queries/useApplication', () => ({
   useGetApplicationList: jest.fn(),
@@ -37,3 +41,27 @@ it.each([
     }),
   ).toHaveLength(count);
 });
+
+it.each(['club-info', 'club-intro'])(
+  '%s 재조회가 실패해도 편집 중인 화면을 유지한다',
+  (path) => {
+    const page = () => (
+      <MemoryRouter initialEntries={['/admin/' + path]}>
+        <Routes>
+          <Route path='/admin' element={<AdminPage />}>
+            <Route path={path} element={<input aria-label='초안' />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(page());
+    const field = screen.getByLabelText('초안');
+    try {
+      mockDetailError = new Error('재조회 실패');
+      rerender(page());
+      expect(screen.getByLabelText('초안')).toBe(field);
+    } finally {
+      mockDetailError = undefined;
+    }
+  },
+);
