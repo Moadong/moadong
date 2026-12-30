@@ -157,7 +157,7 @@ const RunnerGamePage = () => {
     const isNewBest = bestScore > lastSeenBestScoreRef.current;
     lastSeenBestScoreRef.current = bestScore;
     if (needsNewNickname || (isNewBest && !nickname)) {
-      nicknameCardRef.current?.scrollIntoView?.({
+      nicknameCardRef.current?.scrollIntoView({
         block: 'nearest',
         behavior: 'smooth',
       });

@@ -86,6 +86,22 @@ async function openPage(saved = 1000, registered = true, best = 1000) {
   return client;
 }
 
+const scrollIntoView = jest.fn();
+const originalScroll = Object.getOwnPropertyDescriptor(
+  Element.prototype,
+  'scrollIntoView',
+);
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = scrollIntoView;
+});
+
+afterAll(() => {
+  if (originalScroll)
+    Object.defineProperty(Element.prototype, 'scrollIntoView', originalScroll);
+  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+});
+
 beforeEach(() => {
   jest.useFakeTimers({ now: monday - 1000 });
   jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
@@ -436,7 +452,14 @@ it('닉네임 중복 시 최고점과 토큰을 보존하고 새 닉네임으로
     .mocked(patchRunnerNickname)
     .mockRejectedValueOnce(new ApiError(404, 'Not Found', '990-2'));
   await openPage(0);
-  expect(screen.getByText(/이미 사용 중인 닉네임/)).toBeTruthy();
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toMatch(/이미 사용 중인 닉네임/);
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(scrollIntoView.mock.contexts[0]).toBe(alert.parentElement);
+  expect(scrollIntoView).toHaveBeenCalledWith({
+    block: 'nearest',
+    behavior: 'smooth',
+  });
   expect(localStorage.getItem('bestScore')).toBe('1000');
   expect(localStorage.getItem('bestScoreRunToken')).toBe(token);
   const input = screen.getByRole('textbox');
