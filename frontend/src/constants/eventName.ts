@@ -69,6 +69,8 @@ export const USER_EVENT = {
   CLUB_UNION_BUTTON_CLICKED: 'Club Union Button Clicked',
   /** 헤더 홍보 버튼 클릭 */
   PROMOTION_BUTTON_CLICKED: 'Promotion Button Clicked',
+  /** 헤더 앱 다운로드 버튼으로 설치 QR 열기 (PC 전용) */
+  APP_DOWNLOAD_HEADER_CLICKED: 'App Download Header Clicked',
 
   // 동아리 목록
   /** 동아리 카드 클릭 */

@@ -129,6 +129,24 @@ export const AuthButton = styled(NavLink)`
   flex-shrink: 0;
 `;
 
+export const AppDownloadButton = styled.button`
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 12px;
+  background: ${colors.gray[100]};
+  color: ${colors.gray[900]};
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease-in-out;
+
+  &:hover {
+    background: ${colors.gray[300]};
+  }
+`;
+
 export const AdminProfileContainer = styled.div`
   display: flex;
   gap: 20px;

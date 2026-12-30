@@ -4,13 +4,18 @@ import { logoutStudentOAuth } from '@/apis/studentAuth';
 import MobileMainIcon from '@/assets/images/logos/moadong_mobile_logo.svg';
 import DesktopMainIcon from '@/assets/images/moadong_name_logo.svg';
 import AdminProfile from '@/components/common/Header/admin/AdminProfile';
+import InstallQrPopover from '@/components/common/InstallQrPopover/InstallQrPopover';
 import SearchBox from '@/components/common/SearchBox/SearchBox';
 import Toast from '@/components/common/Toast/Toast';
+import { USER_EVENT } from '@/constants/eventName';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import useHeaderNavigation from '@/hooks/Header/useHeaderNavigation';
 import useHeaderVisibility from '@/hooks/Header/useHeaderVisibility';
+import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useScrollDetection } from '@/hooks/Scroll/useScrollDetection';
+import useDevice from '@/hooks/useDevice';
 import { DeviceType } from '@/types/device';
+import { shouldShowInstallQr } from '@/utils/installQr';
 import * as Styled from './Header.styles';
 
 interface HeaderProps {
@@ -21,6 +26,8 @@ interface HeaderProps {
 const Header = ({ showOn, hideOn }: HeaderProps) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const trackEvent = useMixpanelTrack();
+  const { isMobile, isTablet } = useDevice();
   const isScrolled = useScrollDetection();
   const isVisible = useHeaderVisibility(showOn, hideOn);
   const {
@@ -38,6 +45,9 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
   const isAdminPage = location.pathname.startsWith('/admin');
   const isAdminLoginPage = location.pathname.startsWith('/admin/login');
   const shouldShowHeaderControls = !isAdminPage;
+
+  const showAppDownload =
+    shouldShowHeaderControls && !isMobile && !isTablet && shouldShowInstallQr();
 
   const navLinks = [
     { label: '서비스 소개', handler: handleIntroduceClick, path: '/introduce' },
@@ -109,6 +119,17 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
             <Styled.SearchArea>
               <SearchBox />
             </Styled.SearchArea>
+          )}
+          {showAppDownload && (
+            <InstallQrPopover
+              align='right'
+              onOpen={() => trackEvent(USER_EVENT.APP_DOWNLOAD_HEADER_CLICKED)}
+              renderTrigger={(triggerProps) => (
+                <Styled.AppDownloadButton type='button' {...triggerProps}>
+                  앱 다운로드
+                </Styled.AppDownloadButton>
+              )}
+            />
           )}
           {/* TODO: 소셜 로그인 미완성 — 배포 준비 전까지 로그인 버튼 숨김 */}
           {shouldShowHeaderControls && isStudentLoggedIn && (
