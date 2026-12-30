@@ -1,6 +1,6 @@
-// 첫 pageshow는 초기 조회와 겹치므로 뒤로 가기 캐시에서 복원될 때만 처리한다.
 export function subscribeRunnerResume(onResume: () => void) {
   const resume = (event: Event) => {
+    // 마운트 시 날짜 확인과 랭킹 조회가 실행되므로 pageshow는 뒤로 가기 캐시 복원 때만 처리한다.
     if (event.type === 'pageshow' && !(event as PageTransitionEvent).persisted)
       return;
     if (document.visibilityState === 'hidden') return;

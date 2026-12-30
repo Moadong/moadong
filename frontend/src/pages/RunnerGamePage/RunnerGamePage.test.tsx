@@ -288,9 +288,9 @@ it.each(['same', 'midnight', 'replaced'])(
   },
 );
 
-it.each([true, false])(
-  '오프라인에서 대기한 신기록을 재연결 시 날짜에 따라 처리한다 (자정 경과 %s)',
-  async (expired) => {
+it.each(['same', 'midnight', 'replaced'])(
+  '오프라인 대기 중인 신기록은 같은 세션에서만 전송한다 (%s)',
+  async (mode) => {
     jest.setSystemTime(monday - 10000);
     const client = await openPage(0, true, 0);
     play();
@@ -299,11 +299,14 @@ it.each([true, false])(
     await advance(6000);
     expect(save).not.toHaveBeenCalled();
     expect(client.isMutating()).toBe(1);
-    if (expired) await advance(5000);
+    if (mode === 'midnight') await advance(5000);
+    if (mode === 'replaced') localStorage.setItem('sessionId', 'other');
     act(() => onlineManager.setOnline(true));
     await advance(30);
-    expect(save).toHaveBeenCalledTimes(expired ? 0 : 1);
-    if (!expired) expect(save.mock.calls[0][0]).not.toHaveProperty('day');
+    expect(client.isMutating()).toBe(0);
+    expect(save).toHaveBeenCalledTimes(mode === 'same' ? 1 : 0);
+    if (mode === 'same')
+      expect(save.mock.calls[0][0]).not.toHaveProperty('day');
   },
 );
 
