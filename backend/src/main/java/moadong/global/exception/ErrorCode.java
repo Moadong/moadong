@@ -30,6 +30,7 @@ public enum ErrorCode {
     TOO_LONG_ACTIVITY_DESCRIPTION(HttpStatus.BAD_REQUEST, "600-20", "활동의 글자 수가 허용 범위를 초과했습니다."),
     TOO_LONG_IDEAL_CANDIDATE_CONTENT(HttpStatus.BAD_REQUEST, "600-21", "인재상의 글자 수가 허용 범위를 초과했습니다."),
     TOO_LONG_BENEFITS(HttpStatus.BAD_REQUEST, "600-22", "혜택의 글자 수가 허용 범위를 초과했습니다."),
+    CLUB_SAVE_TARGET_MISMATCH(HttpStatus.CONFLICT, "600-23", "편집 중인 동아리와 로그인한 계정의 동아리가 다릅니다. 계정을 확인해 주세요."),
 
     // 601xx: 파일/미디어 관련 오류
     IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "601-1", "이미지 업로드에 실패하였습니다."),

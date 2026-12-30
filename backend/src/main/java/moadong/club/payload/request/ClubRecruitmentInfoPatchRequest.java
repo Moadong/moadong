@@ -9,16 +9,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
-public record ClubRecruitmentInfoPatchRequest(long version, Changes changes, boolean sendNotification) {
+public record ClubRecruitmentInfoPatchRequest(long version, Changes changes, boolean sendNotification,
+                                              @JsonInclude(JsonInclude.Include.NON_NULL) String expectedClubId) {
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static ClubRecruitmentInfoPatchRequest from(JsonNode body) {
-        requireObject(body, "version", "changes", "sendNotification");
+        requireObject(body, "version", "changes", "sendNotification", "expectedClubId");
         JsonNode notify = body.path("sendNotification");
         if (!notify.isMissingNode() && !notify.isBoolean()) {
             throw new IllegalArgumentException("알림 여부는 참 또는 거짓이어야 합니다.");
         }
         return new ClubRecruitmentInfoPatchRequest(requireVersion(body), Changes.from(body.path("changes")),
-                notify.booleanValue());
+                notify.booleanValue(), optional(body, "expectedClubId", ClubSaveTargetDeserializer::parse));
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

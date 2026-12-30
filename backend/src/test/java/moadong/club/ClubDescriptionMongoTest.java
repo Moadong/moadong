@@ -130,6 +130,124 @@ class ClubDescriptionMongoTest {
     }
 
     @Nested
+    class OwnerSaveTarget {
+        private static final String RECRUITMENT = "/api/club/description";
+        private static final String SECOND_OWNER = "second-owner";
+        private static final String LONG_INTRO = " 기존 원문🙂\n".repeat(100);
+        private Club edited;
+        private Club other;
+        private ClubDescriptionMvc switched;
+
+        @BeforeEach
+        void openAsFirstOwner() {
+            edited = repository.save(existing(intro(LONG_INTRO)));
+            var second = existing(intro("두 번째 원문"));
+            other = repository.save(new Club(new ObjectId().toHexString(), "두 번째 동아리",
+                    second.getCategory(), second.getDivision(), second.getState(), SECOND_OWNER,
+                    second.getSocialLinks(), second.getClubRecruitmentInformation(), second.getClubDescription(),
+                    null, null));
+            assertThat(other.getVersion()).isEqualTo(edited.getVersion());
+            switched = mvc.as(UserFixture.createUserDetails(SECOND_OWNER));
+        }
+
+        private ObjectNode draft(String path) throws Exception {
+            String field = PROFILE.equals(path) ? "introduction" : "recruitmentTarget";
+            return patch(readVersion(edited), Map.of(field, "첫 번째 동아리의 수정"));
+        }
+
+        private ObjectNode legacyPut(String path) {
+            if (PROFILE.equals(path)) {
+                ObjectNode body = JSON.valueToTree(request(intro("첫 번째 동아리의 수정")));
+                // 중복 이름 검사가 대상 불일치를 가리지 않도록 새 이름을 보낸다.
+                return body.put("name", "수정된 이름");
+            }
+            return JSON.createObjectNode().put("recruitmentTarget", "첫 번째 동아리의 수정")
+                    .put("recruitmentStart", "2020-01-01T00:00:00Z")
+                    .put("recruitmentEnd", "2999-01-01T00:00:00Z")
+                    .put("sendNotification", true);
+        }
+
+        @ParameterizedTest(name = "계정 전환 후 같은 버전의 PATCH 차단 {0}")
+        @ValueSource(strings = {PROFILE, RECRUITMENT})
+        void 같은_버전이어도_다른_동아리에_저장하지_않는다(String path) throws Exception {
+            var body = draft(path).put("expectedClubId", edited.getId());
+            assertRejected(switched.patch(path, edited.getId(), body), "600-23");
+        }
+
+        @ParameterizedTest(name = "계정 전환 후 버전 충돌보다 대상 불일치 우선 {0}")
+        @ValueSource(strings = {PROFILE, RECRUITMENT})
+        void 다른_동아리의_버전이_다르면_재적용_대상으로_안내하지_않는다(String path) throws Exception {
+            var body = draft(path).put("expectedClubId", edited.getId());
+            other = repository.save(other);
+            assertThat(other.getVersion()).isNotEqualTo(edited.getVersion());
+            assertRejected(switched.patch(path, edited.getId(), body), "600-23");
+        }
+
+        @ParameterizedTest(name = "계정 전환 후 기존 PUT의 id 대조 {0}")
+        @ValueSource(strings = {PROFILE, RECRUITMENT})
+        void 기존_PUT의_id가_다른_동아리이면_저장하지_않는다(String path) throws Exception {
+            var body = legacyPut(path).put("id", edited.getId());
+            assertRejected(switched.update(path, edited.getId(), body), "600-23");
+        }
+
+        private void assertRejected(MvcResult result, String code) throws Exception {
+            assertAll(
+                    () -> assertThat(status(result)).isEqualTo(409),
+                    () -> assertThat(reload(edited)).usingRecursiveComparison().isEqualTo(edited),
+                    () -> assertThat(reload(other)).usingRecursiveComparison().isEqualTo(other),
+                    () -> verify(calls, never()).save(any()),
+                    () -> verifyNoInteractions(javers, push));
+            var response = JSON.readTree(result.getResponse().getContentAsByteArray());
+            assertThat(response.path("statuscode").asText()).isEqualTo(code);
+            assertThat(response.toString()).doesNotContain(edited.getId(), other.getId());
+        }
+
+        @ParameterizedTest(name = "같은 계정의 최신 PATCH 허용 {0}")
+        @ValueSource(strings = {PROFILE, RECRUITMENT})
+        void 같은_동아리와_조회_버전이면_변경을_저장한다(String path) throws Exception {
+            var body = draft(path).put("expectedClubId", edited.getId());
+            var response = mvc.patch(path, edited.getId(), body);
+            assertThat(status(response)).isEqualTo(200);
+            var saved = reload(edited);
+            assertThat(saved.getVersion()).isEqualTo(edited.getVersion() + 1);
+            assertThat(saved.getClubDescription().getIntroDescription()).isEqualTo(LONG_INTRO);
+            var info = saved.getClubRecruitmentInformation();
+            assertThat(PROFILE.equals(path) ? info.getIntroduction() : info.getRecruitmentTarget())
+                    .isEqualTo("첫 번째 동아리의 수정");
+            assertThat(reload(other)).usingRecursiveComparison().isEqualTo(other);
+        }
+
+        @ParameterizedTest(name = "같은 계정의 이전 버전은 일반 충돌 유지 {0}")
+        @ValueSource(strings = {PROFILE, RECRUITMENT})
+        void 같은_동아리에서만_버전_충돌을_반환한다(String path) throws Exception {
+            var body = draft(path).put("expectedClubId", edited.getId());
+            edited = repository.save(edited);
+            assertRejected(mvc.patch(path, edited.getId(), body), "100-1");
+        }
+
+        @ParameterizedTest(name = "대상 식별자가 없는 구버전 PATCH 호환 {0}")
+        @ValueSource(strings = {PROFILE, RECRUITMENT})
+        void 기존_PATCH는_전환_기간에_그대로_저장한다(String path) throws Exception {
+            var response = mvc.patch(path, edited.getId(), draft(path));
+            assertThat(status(response)).isEqualTo(200);
+            assertThat(reload(edited).getVersion()).isEqualTo(edited.getVersion() + 1);
+            assertThat(reload(other)).usingRecursiveComparison().isEqualTo(other);
+        }
+
+        @ParameterizedTest(name = "기존 PUT 호환 {0}, id 포함 여부 {1}")
+        @CsvSource({PROFILE + ", true", PROFILE + ", false", RECRUITMENT + ", true", RECRUITMENT + ", false"})
+        void 기존_PUT의_id가_일치하거나_생략되면_저장한다(String path, boolean withId) throws Exception {
+            var body = legacyPut(path);
+            if (withId) {
+                body.put("id", edited.getId());
+            }
+            assertThat(status(mvc.update(path, edited.getId(), body))).isEqualTo(200);
+            assertThat(reload(edited).getVersion()).isEqualTo(edited.getVersion() + 1);
+            assertThat(reload(other)).usingRecursiveComparison().isEqualTo(other);
+        }
+    }
+
+    @Nested
     class RecruitmentInfo {
         private static final String OWNER = "/api/club/description";
         private static final String PORTAL = "/api/admin/club/{clubId}/description";
