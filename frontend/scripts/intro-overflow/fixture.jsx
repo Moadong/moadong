@@ -51,6 +51,7 @@ createRoot(document.getElementById('root')).render(
                 benefits: { maxLength: BENEFITS_MAX, showMaxChar: true },
               }}
               isPending={false}
+              saveLabel='저장하기'
               introDescription={text}
               activityDescription={text.repeat(2)}
               idealCandidate={{ content: text, tags: [] }}
