@@ -30,5 +30,5 @@
 
 - `src/utils/popupUtils.ts` — `PopupConfig` 인터페이스, `isPopupHidden`, `DAYS_TO_HIDE`
 - `src/pages/MainPage/components/Popup/Popup.tsx` — 팝업 렌더링 컴포넌트
-- `src/pages/MainPage/components/Popup/popupConfigs.ts` — 팝업 config 정의 (`APP_DOWNLOAD_POPUP`)
+- `src/pages/MainPage/components/Popup/popupConfigs.ts` — 팝업 config 정의 (`MAILBOX_OPEN_POPUP`)
 - `src/pages/MainPage/components/Popup/Popup.test.tsx` — `isPopupHidden` 유틸 테스트

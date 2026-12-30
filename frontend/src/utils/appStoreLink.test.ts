@@ -106,7 +106,7 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink('main_popup')).toBe(APP_STORE_LINKS.iphone);
+      expect(getAppStoreLink('header')).toBe(APP_STORE_LINKS.iphone);
     });
 
     it('iPad에서 itms-apps 딥링크를 반환한다', () => {
@@ -119,7 +119,7 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink('main_popup')).toBe(APP_STORE_LINKS.apple);
+      expect(getAppStoreLink('header')).toBe(APP_STORE_LINKS.apple);
     });
 
     it('Mac에서 itms-apps 딥링크를 반환한다', () => {
@@ -132,7 +132,7 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink('main_popup')).toBe(APP_STORE_LINKS.apple);
+      expect(getAppStoreLink('header')).toBe(APP_STORE_LINKS.apple);
     });
 
     it('Android 기기에서 진입점을 실은 Play Store 링크를 반환한다', () => {
@@ -145,9 +145,7 @@ describe('appStoreLink 유틸 함수 테스트', () => {
         configurable: true,
       });
 
-      expect(getAppStoreLink('main_popup')).toBe(
-        getAndroidStoreLink('main_popup'),
-      );
+      expect(getAppStoreLink('header')).toBe(getAndroidStoreLink('header'));
     });
 
     it('기타 플랫폼에서는 Play Store 링크를 반환한다', () => {

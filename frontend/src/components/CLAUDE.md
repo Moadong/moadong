@@ -20,6 +20,14 @@ common/Toast/
 - styled-components에 넘기는 커스텀 prop은 **`$` 접두사(transient prop)**. DOM에 새어나가지 않는다. 예: `$isActive`, `$duration`
 - `src/components/`는 기본적으로 Storybook + `npm run typecheck`로 검증한다 (루트 `CLAUDE.md`의 Storybook 가이드 참고). 시각으로 확인하기 어려운 분기(이미지 로드 실패 등)만 예외적으로 RTL 테스트를 둔다 (`common/Header/admin/AdminProfile.test.tsx`)
 
+## InstallQrPopover
+
+PC에서 폰으로 찍을 앱 설치 QR 카드를 버튼에 붙여 띄운다. 헤더의 "앱 다운로드"와 소개 페이지 시작 버튼이 같이 쓴다.
+
+- 띄울 기기인지는 호출부가 `shouldShowInstallQr()`(`@/utils/installQr`)로 정한다. 폰·태블릿·앱 웹뷰는 QR 대신 스토어 링크를 쓰거나 숨긴다.
+- 카드(`InstallQrCard`)는 처음 열 때 지연 로딩한다. 정적으로 import하면 헤더를 타고 framer-motion이 첫 로딩에 들어온다.
+- 헤더의 QR 버튼은 701px 이상에서만 보인다. 폰·태블릿(`isStoreDevice()`)에서는 같은 자리의 버튼이 QR 대신 스토어를 바로 연다.
+
 ## 스타일 하드룰
 
 값을 직접 쓰지 말고 토큰을 쓴다.

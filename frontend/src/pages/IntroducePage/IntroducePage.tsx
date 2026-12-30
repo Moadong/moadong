@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useInView } from 'framer-motion';
 import introduce_main_long from '@/assets/images/introduce/introduce_main_long.webp';
 import { PAGE_VIEW } from '@/constants/eventName';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
+import { APP_DOWNLOAD_QUERY, isStoreDevice } from '@/utils/installQr';
 import AudienceToggle, {
   AUDIENCE_PANEL_ID,
 } from './components/AudienceToggle/AudienceToggle';
@@ -17,10 +18,7 @@ import StudentShowcaseSection from './components/sections/student/StudentShowcas
 import StartActions from './components/StartActions/StartActions';
 import { TossfaceStylesheet } from './components/Tossface/Tossface';
 import { Audience, AUDIENCE_CONTENT } from './constants/audience';
-import useAppDownload, {
-  APP_DOWNLOAD_QUERY,
-  isStoreDevice,
-} from './hooks/useAppDownload';
+import useAppDownload from './hooks/useAppDownload';
 import useAudience from './hooks/useAudience';
 import * as Styled from './IntroducePage.styles';
 import SubpageLayout from './subpages/SubpageLayout/SubpageLayout';

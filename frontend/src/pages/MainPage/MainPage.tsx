@@ -4,10 +4,7 @@ import useScrollTracking from '@/hooks/Mixpanel/useScrollTracking';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import MainContent from '@/pages/MainPage/components/MainContent/MainContent';
 import Popup from '@/pages/MainPage/components/Popup/Popup';
-import {
-  APP_DOWNLOAD_POPUP,
-  MAILBOX_OPEN_POPUP,
-} from '@/pages/MainPage/components/Popup/popupConfigs';
+import { MAILBOX_OPEN_POPUP } from '@/pages/MainPage/components/Popup/popupConfigs';
 import isInAppWebView from '@/utils/isInAppWebView';
 
 const MainPage = () => {
@@ -18,11 +15,7 @@ const MainPage = () => {
 
   return (
     <>
-      {inWebview ? (
-        <Popup configs={[MAILBOX_OPEN_POPUP]} />
-      ) : (
-        <Popup configs={[APP_DOWNLOAD_POPUP]} />
-      )}
+      {inWebview && <Popup configs={[MAILBOX_OPEN_POPUP]} />}
       <SatisfactionModal />
       <MainContent />
     </>
