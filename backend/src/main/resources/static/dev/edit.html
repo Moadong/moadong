@@ -117,7 +117,8 @@
       tags: 'editTags', introduction: 'editIntroduction',
       presidentName: 'editPresidentName', presidentPhoneNumber: 'editPresidentPhone'
     };
-    let baseline;
+    let formBaseline;
+    let serverBaseline;
     let version;
 
     function readInfo() {
@@ -136,9 +137,16 @@
       }
     }
 
+    function serverValue(club, key) {
+      return club[key] ?? (key === 'tags' ? [] : '');
+    }
+
     function setBaseline(club) {
+      // 화면에서 쉼표로 합친 태그는 원래 배열의 경계를 잃으므로 충돌은 서버 원본끼리 비교한다.
+      serverBaseline = {};
+      for (const key of Object.keys(infoFields)) serverBaseline[key] = serverValue(club, key);
       showInfo(club);
-      baseline = readInfo();
+      formBaseline = readInfo();
       version = club.version;
     }
 
@@ -149,7 +157,7 @@
     function changedInfo() {
       const changes = {};
       for (const [key, value] of Object.entries(readInfo())) {
-        if (!sameValue(value, baseline[key])) changes[key] = value;
+        if (!sameValue(value, formBaseline[key])) changes[key] = value;
       }
       return changes;
     }
@@ -181,10 +189,10 @@
       }
       const conflicts = [];
       for (const [key, value] of Object.entries(changes)) {
-        const current = latest[key] ?? (key === 'tags' ? [] : '');
-        if (!sameValue(current, baseline[key]) && !sameValue(current, value)) {
+        const current = serverValue(latest, key);
+        if (!sameValue(current, serverBaseline[key]) && !sameValue(current, value)) {
           const label = document.getElementById(infoFields[key]).labels[0].textContent;
-          conflicts.push(label + ' — 최신 값 [' + current + '] / 내 입력 [' + value + ']');
+          conflicts.push(label + ' — 최신 값 ' + JSON.stringify(current) + ' / 내 입력 ' + JSON.stringify(value));
         }
       }
       if (conflicts.length && !window.confirm(
@@ -195,7 +203,7 @@
       }
       // 충돌이 없는 항목도 새 버전을 기준으로 다시 비교한다. 재전송은 사용자가 결정한다.
       setBaseline(latest);
-      showInfo({ ...baseline, ...changes });
+      showInfo({ ...formBaseline, ...changes });
       if (!Object.keys(changedInfo()).length) {
         showResult('infoResult', true, '입력한 내용이 이미 최신 정보에 반영되어 있습니다.');
         return;

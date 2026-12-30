@@ -278,3 +278,57 @@ test('선택 항목의 명시적 null은 빈 값으로 표시하고 다음 저�
   await save();
   assert.deepEqual(writes[1].body, { version: 1, changes: { introduction: '설명' } });
 });
+
+for (const tags of [[' 가 '], ['가', ''], ['가,나']]) {
+  test('다른 항목만 바뀌면 원본 태그를 충돌로 오인하지 않는다 — ' + JSON.stringify(tags), async t => {
+    const { page, club, dialogs, save, writes } = await openEditor(t, { tags });
+    await save();
+    assert.equal(writes.length, 0);
+    await page.fill('#editTags', '다');
+    club.presidentName = '새 회장';
+    club.version++;
+    await save();
+    assert.equal(dialogs.length, 0);
+    assert.equal(await page.inputValue('#editPresidentName'), '새 회장');
+    await save();
+    assert.deepEqual(writes[1].body, { version: 1, changes: { tags: ['다'] } });
+  });
+}
+
+for (const [beforeTags, afterTags] of [
+  [['가,나'], ['가', '나']],
+  [['가', '나'], ['가,나']],
+  [['가'], ['나']]
+]) {
+  test('서버 태그 변경 시 확인 없이 덮어쓰지 않는다 — ' + JSON.stringify(afterTags), async t => {
+    const { page, club, dialogs, save, writes } = await openEditor(t, { tags: beforeTags });
+    await page.fill('#editTags', '다');
+    club.tags = afterTags;
+    club.version++;
+    await save();
+    assert.equal(dialogs.length, 1);
+    assert.ok(dialogs[0].includes(JSON.stringify(afterTags)));
+    assert.equal(await page.inputValue('#editTags'), '다');
+    await save();
+    assert.deepEqual(writes.map(write => write.body.version), [0, 0]);
+    assert.deepEqual(club.tags, afterTags);
+  });
+}
+
+test('충돌 재조회와 저장 성공 후 각각 새 서버 태그를 비교 기준으로 쓴다', async t => {
+  const { page, club, dialogs, save } = await openEditor(t);
+  await page.fill('#editName', '새 이름');
+  club.tags = [' 나'];
+  club.version++;
+  await save();
+  await page.fill('#editTags', '다');
+  club.version++;
+  await save();
+  assert.equal(dialogs.length, 0);
+  await save();
+  assert.deepEqual(club.tags, ['다']);
+  await page.fill('#editTags', '라');
+  club.version++;
+  await save();
+  assert.equal(dialogs.length, 0);
+});
