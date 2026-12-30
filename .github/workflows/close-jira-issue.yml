@@ -35,8 +35,8 @@ jobs:
               -H "Content-Type: application/json" \
               "${JIRA_BASE_URL}/rest/api/3/issue/${JIRA_ISSUE_KEY}/transitions")
 
-            DONE_NAME="완료"
-            TRANSITION_ID=$(echo "$TRANSITIONS" | jq -r --arg name "$DONE_NAME" '.transitions[] | select(.name == $name) | .id')
+            # 전환 이름은 Jira 설정에 따라 '완료'나 'Done'으로 달라져, 바뀌지 않는 상태 분류 키로 찾는다.
+            TRANSITION_ID=$(echo "$TRANSITIONS" | jq -r '[.transitions[] | select(.to.statusCategory.key == "done") | .id][0] // empty')
 
             if [ -z "$TRANSITION_ID" ]; then
               echo "Transition not found. Available transitions:" >&2
@@ -52,7 +52,7 @@ jobs:
               "${JIRA_BASE_URL}/rest/api/3/issue/${JIRA_ISSUE_KEY}/transitions")
 
             if [ "$HTTP_CODE" = "204" ]; then
-              echo "Successfully transitioned ${JIRA_ISSUE_KEY} to ${DONE_NAME}"
+              echo "Successfully transitioned ${JIRA_ISSUE_KEY} to Done"
             else
               echo "Jira API error (HTTP $HTTP_CODE)" >&2
               exit 1
