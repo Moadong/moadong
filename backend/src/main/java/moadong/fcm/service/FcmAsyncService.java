@@ -115,7 +115,8 @@ public class FcmAsyncService {
                 }
             } else if (failureReasons.contains(NOT_REGISTERED_REASON)) {
                 fcmTxService.deleteUnregisteredStudentFcmToken(token);
-            } else if (!Collections.disjoint(failureReasons, REJECTED_REASONS)) {
+            } else if (REJECTED_REASONS.containsAll(failureReasons)) {
+                // 일시적 실패가 섞여 있으면 그 동아리가 반영될 때까지 재시도하고, 거부만 남았을 때 멈춘다.
                 log.error("FCM topic sub rejected for {}. reasons={}", mask(token), failureReasons);
                 if (!studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil)) {
                     requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);

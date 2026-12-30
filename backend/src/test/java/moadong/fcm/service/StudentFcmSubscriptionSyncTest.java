@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.data.mongodb.UncategorizedMongoDbException;
 import org.springframework.test.context.TestPropertySource;
 
 import java.time.Instant;
@@ -207,6 +208,26 @@ class StudentFcmSubscriptionSyncTest {
     }
 
     @Test
+    void 거부된_동아리가_섞여_있어도_일시적으로_실패한_동아리는_재시도한다() {
+        ApiFuture<TopicManagementResponse> rejected = failure("too-many-topics");
+        ApiFuture<TopicManagementResponse> temporary = failure("internal-error");
+        // 해지는 일시적으로 실패한 뒤 성공하고, 구독은 계속 거부되는 상황
+        fcmSubscribeReturns(rejected);
+        when(firebaseMessaging.unsubscribeFromTopicAsync(anyList(), anyString()))
+                .thenReturn(temporary)
+                .thenReturn(success());
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of("club-a"),
+                List.of("club-a", "club-b"), Instant.now().plusSeconds(3600));
+
+        fcmAsyncService.syncStudentSubscriptions(savedToken().getId());
+        assertThat(savedToken().getSubscriptionRetryUntil()).isNotNull();
+
+        retryScheduler.retryPendingSubscriptions();
+        verify(firebaseMessaging, times(2)).unsubscribeFromTopicAsync(eq(List.of(TOKEN)), anyString());
+        assertThat(savedToken().getSubscriptionRetryUntil()).isNull();
+    }
+
+    @Test
     void 등록되지_않은_토큰은_삭제한다() {
         ApiFuture<TopicManagementResponse> notRegistered = failure("registration-token-not-registered");
         fcmSubscribeReturns(notRegistered);
@@ -266,7 +287,9 @@ class StudentFcmSubscriptionSyncTest {
         TopicManagementResponse ok = mock(TopicManagementResponse.class);
         when(firebaseMessaging.unsubscribeFromTopic(anyList(), anyString())).thenReturn(ok);
 
-        assertThatThrownBy(() -> studentFcmTokenService.rotateFcmToken(STUDENT_ID, "sync-test-new-token"));
+        assertThatThrownBy(() -> studentFcmTokenService.rotateFcmToken(STUDENT_ID, "sync-test-new-token"))
+                .isInstanceOf(UncategorizedMongoDbException.class)
+                .hasMessageContaining("WriteConflict");
 
         assertThat(savedToken().getClubIds()).containsExactly("club-a", "club-b");
         assertThat(savedToken().getPendingClubIds()).containsExactly("club-b");
