@@ -285,11 +285,11 @@
       return changes;
     }
 
-    // 응답 일부만으로 화면을 다시 그리면 누락된 항목의 초안이 사라진다.
     function isNewer(club, key) {
       return club?.id === clubId && Number.isSafeInteger(club.version) && club.version > versions[key];
     }
 
+    // 응답 일부만으로 화면을 다시 그리면 누락된 항목의 초안이 사라진다.
     function isUpdatedInfo(club) {
       return Object.keys(infoFields).every(key => {
         const value = club[key];

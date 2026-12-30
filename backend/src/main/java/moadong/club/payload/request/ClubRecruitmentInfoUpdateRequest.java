@@ -29,7 +29,7 @@ public class ClubRecruitmentInfoUpdateRequest {
         this.sendNotification = sendNotification;
     }
 
-    // 기존 관리자 화면은 URL을 보내지 않고 운영자 포털은 삭제할 때 null을 보낸다.
+    // 필드를 생략하면 기존 URL을 유지하고, 명시적인 null이면 삭제하도록 전달 여부를 기록한다.
     @JsonSetter
     public void setExternalApplicationUrl(String value) {
         externalApplicationUrl = value;
