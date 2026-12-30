@@ -8,11 +8,13 @@ import moadong.calendar.service.CalendarAggregationService;
 import moadong.club.entity.Club;
 import moadong.club.payload.dto.ClubCalendarEventResult;
 import moadong.club.payload.dto.ClubDetailedResult;
+import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.club.payload.request.ClubStateUpdateRequest;
 import moadong.club.payload.response.ClubCalendarEventsResponse;
 import moadong.club.payload.response.ClubDetailedResponse;
+import moadong.club.payload.response.ClubInfoPatchResponse;
 import moadong.club.payload.response.ClubListResponse;
 import moadong.club.repository.ClubDetailRepository;
 import moadong.club.repository.ClubDetailRepository.ClubWithCalendar;
@@ -57,6 +59,33 @@ public class ClubProfileService {
         club.update(request);
         Club saved = saveClub(club);
         javers.commit(user.getUsername(), saved);
+    }
+
+    @Transactional
+    public ClubInfoPatchResponse patchClubInfo(ClubInfoPatchRequest request, CustomUserDetails user) {
+        Club club = clubRepository.findClubByUserId(user.getId())
+                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+        return patchClubInfo(club, request, user);
+    }
+
+    @Transactional
+    public ClubInfoPatchResponse patchClubInfoByClubId(String clubId, ClubInfoPatchRequest request,
+                                                      CustomUserDetails user) {
+        Club club = clubRepository.findClubById(ObjectIdConverter.convertString(clubId))
+                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+        return patchClubInfo(club, request, user);
+    }
+
+    private ClubInfoPatchResponse patchClubInfo(Club club, ClubInfoPatchRequest request, CustomUserDetails user) {
+        // 조회 이후의 변경은 여기서, 이 검사 이후의 동시 쓰기는 저장소의 @Version으로 막는다.
+        if (club.getVersion() == null || club.getVersion() != request.version()) {
+            throw new RestApiException(ErrorCode.CONCURRENCY_CONFLICT);
+        }
+        validateClubNameUnique(club.getId(), request.changes().name());
+        club.patchInfo(request.changes());
+        Club saved = saveClub(club);
+        javers.commit(user.getUsername(), saved);
+        return ClubInfoPatchResponse.of(saved);
     }
 
     public void updateClubRecruitmentInfo(ClubRecruitmentInfoUpdateRequest request,

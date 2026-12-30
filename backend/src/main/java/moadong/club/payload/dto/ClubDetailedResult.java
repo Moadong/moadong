@@ -11,6 +11,7 @@ import java.util.Map;
 @Builder
 public record ClubDetailedResult(
         String id,
+        Long version,
         String name,
         String logo,
         String cover,
@@ -60,6 +61,7 @@ public record ClubDetailedResult(
         }
 
         return ClubDetailedResult.builder()
+                .version(club.getVersion())
                 .id(club.getId() == null ? "" : club.getId())
                 .name(club.getName() == null ? "" : club.getName())
                 .logo(clubRecruitmentInformation.getLogo() == null ? ""
