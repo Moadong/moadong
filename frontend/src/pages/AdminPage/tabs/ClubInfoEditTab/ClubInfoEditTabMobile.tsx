@@ -43,6 +43,9 @@ interface ClubInfoEditTabMobileProps {
   }) => void;
   handleUpdateClubWithTags: (newTags: string[]) => void;
   isDirty: boolean;
+  isPending: boolean;
+  saveLabel: string;
+  setSubpageOpen: (value: boolean) => void;
 }
 
 type ActivePage = 'main' | 'freeTags' | 'links';
@@ -63,6 +66,9 @@ const ClubInfoEditTabMobile = ({
   handleUpdateClubWithLinks,
   handleUpdateClubWithTags,
   isDirty,
+  isPending,
+  saveLabel,
+  setSubpageOpen,
 }: ClubInfoEditTabMobileProps) => {
   const navigate = useNavigate();
   const trackEvent = useMixpanelTrack();
@@ -80,7 +86,10 @@ const ClubInfoEditTabMobile = ({
         initialTags={clubTags}
         onSave={setClubTags}
         onSaveToServer={handleUpdateClubWithTags}
-        onBack={() => setActivePage('main')}
+        onBack={() => {
+          setSubpageOpen(false);
+          setActivePage('main');
+        }}
       />
     );
   }
@@ -94,7 +103,10 @@ const ClubInfoEditTabMobile = ({
         }}
         onSave={onSocialLinksChange}
         onSaveToServer={handleUpdateClubWithLinks}
-        onBack={() => setActivePage('main')}
+        onBack={() => {
+          setSubpageOpen(false);
+          setActivePage('main');
+        }}
       />
     );
   }
@@ -155,8 +167,10 @@ const ClubInfoEditTabMobile = ({
           </EditField>
 
           <NavField
+            disabled={isPending}
             label='자유태그 (5자이내)'
             onNavigate={() => {
+              setSubpageOpen(true);
               trackEvent(ADMIN_EVENT.ADMIN_TAB_CLICKED, {
                 tab_name: '자유태그',
               });
@@ -175,8 +189,10 @@ const ClubInfoEditTabMobile = ({
           </NavField>
 
           <NavField
+            disabled={isPending}
             label='링크 추가'
             onNavigate={() => {
+              setSubpageOpen(true);
               trackEvent(ADMIN_EVENT.ADMIN_TAB_CLICKED, {
                 tab_name: '링크 추가',
               });
@@ -195,9 +211,9 @@ const ClubInfoEditTabMobile = ({
       <FixedBottomButtonArea
         variant='save'
         onClick={handleUpdateClub}
-        disabled={!isDirty}
+        disabled={!isDirty || isPending}
       >
-        저장하기
+        {saveLabel}
       </FixedBottomButtonArea>
     </>
   );

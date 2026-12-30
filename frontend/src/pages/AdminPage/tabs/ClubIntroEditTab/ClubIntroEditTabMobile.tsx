@@ -24,6 +24,7 @@ type ActivePage = 'main' | 'award';
 const ClubIntroEditTabMobile = ({
   fieldLimits,
   isPending,
+  saveLabel,
   introDescription,
   setIntroDescription,
   activityDescription,
@@ -37,6 +38,7 @@ const ClubIntroEditTabMobile = ({
   faqs,
   setFaqs,
   isDirty,
+  setSubpageOpen,
   handleUpdateClub,
   handleUpdateClubWithAwards,
 }: ClubIntroEditTabMobileProps) => {
@@ -56,6 +58,7 @@ const ClubIntroEditTabMobile = ({
 
   const handleNavigateToAward = () => {
     savedScrollY.current = window.scrollY;
+    setSubpageOpen(true);
     setActivePage('award');
   };
 
@@ -69,7 +72,10 @@ const ClubIntroEditTabMobile = ({
         isPending={isPending}
         onSave={setAwards}
         onSaveToServer={handleUpdateClubWithAwards}
-        onBack={() => setActivePage('main')}
+        onBack={() => {
+          setSubpageOpen(false);
+          setActivePage('main');
+        }}
       />
     );
   }
@@ -115,7 +121,11 @@ const ClubIntroEditTabMobile = ({
               onClear={() => setActivityDescription('')}
             />
 
-            <AwardSection awards={awards} onNavigate={handleNavigateToAward} />
+            <AwardSection
+              disabled={isPending}
+              awards={awards}
+              onNavigate={handleNavigateToAward}
+            />
 
             <CustomTextArea
               variant='semantic'
@@ -155,7 +165,7 @@ const ClubIntroEditTabMobile = ({
         onClick={handleUpdateClub}
         disabled={!isDirty || isPending}
       >
-        저장하기
+        {saveLabel}
       </FixedBottomButtonArea>
     </>
   );

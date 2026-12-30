@@ -18,6 +18,7 @@ import { ContentSection } from '@/pages/AdminPage/components/ContentSection/Cont
 import ClubInfoEditTabMobile from '@/pages/AdminPage/tabs/ClubInfoEditTab/ClubInfoEditTabMobile';
 import MakeTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/MakeTags/MakeTags';
 import SelectTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/SelectTags/SelectTags';
+import ClubConflictDialog from '../ClubConflictDialog';
 import * as Styled from './ClubInfoEditTab.styles';
 import useClubInfoEdit, {
   categories,
@@ -43,7 +44,10 @@ const ClubInfoEditTab = () => {
     socialLinks,
     setSocialLinks,
     snsErrors,
-    setSnsErrors,
+    conflict,
+    isPending,
+    saveLabel,
+    setSubpageOpen,
     handleSocialLinkChange,
     handleUpdateClub,
     handleUpdateClubWithLinks,
@@ -53,36 +57,48 @@ const ClubInfoEditTab = () => {
 
   if (isMobile || isTablet) {
     return (
-      <ClubInfoEditTabMobile
-        clubDetail={clubDetail}
-        clubName={clubName}
-        setClubName={setClubName}
-        introduction={introduction}
-        setIntroduction={setIntroduction}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
-        clubTags={clubTags}
-        setClubTags={setClubTags}
-        socialLinks={socialLinks}
-        onSocialLinksChange={(links) =>
-          setSocialLinks((prev) => ({ ...prev, ...links }))
-        }
-        handleUpdateClub={handleUpdateClub}
-        handleUpdateClubWithLinks={handleUpdateClubWithLinks}
-        handleUpdateClubWithTags={handleUpdateClubWithTags}
-        isDirty={isDirty}
-      />
+      <>
+        <ClubConflictDialog conflict={conflict} />
+        <ClubInfoEditTabMobile
+          saveLabel={saveLabel}
+          isPending={isPending}
+          setSubpageOpen={setSubpageOpen}
+          clubDetail={clubDetail}
+          clubName={clubName}
+          setClubName={setClubName}
+          introduction={introduction}
+          setIntroduction={setIntroduction}
+          selectedCategory={selectedCategory}
+          setSelectedCategory={setSelectedCategory}
+          clubTags={clubTags}
+          setClubTags={setClubTags}
+          socialLinks={socialLinks}
+          onSocialLinksChange={(links) =>
+            setSocialLinks((prev) => ({ ...prev, ...links }))
+          }
+          handleUpdateClub={handleUpdateClub}
+          handleUpdateClubWithLinks={handleUpdateClubWithLinks}
+          handleUpdateClubWithTags={handleUpdateClubWithTags}
+          isDirty={isDirty}
+        />
+      </>
     );
   }
 
   return (
     <Styled.Container>
+      <ClubConflictDialog conflict={conflict} />
       <ContentSection>
         <ContentSection.Header
           title='기본 정보 수정'
           action={
-            <Button width='135px' animated onClick={handleUpdateClub}>
-              저장하기
+            <Button
+              width='135px'
+              animated
+              disabled={isPending}
+              onClick={handleUpdateClub}
+            >
+              {saveLabel}
             </Button>
           }
         />
@@ -160,7 +176,6 @@ const ClubInfoEditTab = () => {
                       sns_platform: label,
                     });
                     setSocialLinks((prev) => ({ ...prev, [key]: '' }));
-                    setSnsErrors((prev) => ({ ...prev, [key]: '' }));
                   }}
                   isError={snsErrors[key] !== ''}
                   helperText={snsErrors[key]}

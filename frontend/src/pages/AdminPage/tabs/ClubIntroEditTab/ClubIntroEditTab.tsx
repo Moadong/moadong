@@ -10,6 +10,7 @@ import { PAGE_VIEW } from '@/constants/eventName';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useDevice from '@/hooks/useDevice';
 import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';
+import ClubConflictDialog from '../ClubConflictDialog';
 import * as Styled from './ClubIntroEditTab.styles';
 import ClubIntroEditTabMobile from './ClubIntroEditTabMobile';
 import ContactLink from './components/ContactLink/ContactLink';
@@ -23,12 +24,19 @@ const ClubIntroEditTab = () => {
 
   const editor = useClubIntroEdit();
   if (isMobile || isTablet) {
-    return <ClubIntroEditTabMobile {...editor} />;
+    return (
+      <>
+        <ClubConflictDialog conflict={editor.conflict} />
+        <ClubIntroEditTabMobile {...editor} />
+      </>
+    );
   }
 
   const {
+    conflict,
     fieldLimits,
     isPending,
+    saveLabel,
     introDescription,
     setIntroDescription,
     activityDescription,
@@ -46,6 +54,7 @@ const ClubIntroEditTab = () => {
 
   return (
     <Styled.Container>
+      <ClubConflictDialog conflict={conflict} />
       <ContentSection>
         <ContentSection.Header
           title='상세 정보 수정'
@@ -56,7 +65,7 @@ const ClubIntroEditTab = () => {
               disabled={isPending}
               onClick={handleUpdateClub}
             >
-              저장하기
+              {saveLabel}
             </Button>
           }
         />
