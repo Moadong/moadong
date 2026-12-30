@@ -5,9 +5,11 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.club.payload.request.ClubStateUpdateRequest;
+import moadong.club.payload.response.ClubInfoPatchResponse;
 import moadong.club.payload.response.ClubListResponse;
 import moadong.club.service.ClubProfileService;
 import moadong.global.payload.Response;
@@ -15,6 +17,7 @@ import moadong.user.annotation.CurrentUser;
 import moadong.user.payload.CustomUserDetails;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,6 +49,16 @@ public class ClubAdminController {
             @RequestBody @Valid ClubInfoRequest request) {
         clubProfileService.updateClubInfoByClubId(clubId, request, user);
         return Response.ok("success update club info");
+    }
+
+    @PatchMapping("/club/{clubId}/info")
+    @Operation(summary = "조회 버전을 확인하고 지정한 동아리 약력의 변경 항목만 수정합니다. DEVELOPER 역할 필요.")
+    @SecurityRequirement(name = "BearerAuth")
+    public ResponseEntity<Response<ClubInfoPatchResponse>> patchClubInfo(
+            @CurrentUser CustomUserDetails user,
+            @PathVariable String clubId,
+            @RequestBody @Valid ClubInfoPatchRequest request) {
+        return Response.ok(clubProfileService.patchClubInfoByClubId(clubId, request, user));
     }
 
     @PutMapping("/club/{clubId}/description")

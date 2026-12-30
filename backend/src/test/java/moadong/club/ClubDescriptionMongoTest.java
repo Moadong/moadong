@@ -15,37 +15,55 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
+import moadong.analytics.service.ClubAnalyticsRecordService;
 import moadong.club.entity.Club;
+import moadong.club.enums.ClubState;
 import moadong.club.enums.SemesterTerm;
 import moadong.club.payload.dto.ClubAwardDto;
 import moadong.club.payload.dto.ClubDescriptionDto;
+import moadong.club.payload.dto.ClubIdealCandidateDto;
 import moadong.club.payload.dto.FaqDto;
 import moadong.club.payload.request.ClubInfoRequest;
+import moadong.club.repository.ClubDetailRepository;
 import moadong.club.repository.ClubRepository;
+import moadong.club.repository.ClubSearchRepository;
 import moadong.club.service.ClubProfileService;
+import moadong.fixture.UserFixture;
 import moadong.global.config.MongoConfig;
+import moadong.global.config.properties.AppProperties;
+import moadong.user.entity.User;
+import moadong.user.entity.enums.UserRole;
+import moadong.user.payload.CustomUserDetails;
+import moadong.user.payload.request.DevRegisterRequest;
+import moadong.user.payload.request.UserRegisterRequest;
+import moadong.user.repository.UserRepository;
+import moadong.user.service.UserCommandService;
 import moadong.util.annotations.TestTypeConstants;
+import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.javers.core.Javers;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.mongodb.UncategorizedMongoDbException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.repository.support.MongoRepositoryFactory;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
@@ -86,7 +104,8 @@ class ClubDescriptionMongoTest {
     void setUp() {
         repository.deleteAll();
         calls = mock(ClubRepository.class, delegatesTo(repository));
-        service = new ClubProfileService(calls, null, null, null, null, javers, null, null);
+        service = new ClubProfileService(calls, new ClubDetailRepository(template), null, null, null,
+                javers, null, mock(ClubAnalyticsRecordService.class));
 
         var transactions = new TransactionInterceptor();
         transactions.setTransactionManager(new MongoConfig().transactionManager(template.getMongoDatabaseFactory()));
@@ -94,6 +113,177 @@ class ClubDescriptionMongoTest {
         var proxy = new ProxyFactory(service);
         proxy.addAdvice(transactions);
         mvc = new ClubDescriptionMvc((ClubProfileService) proxy.getProxy());
+    }
+
+    @Nested
+    class Publication {
+        private Club registered;
+        private ClubDescriptionMvc owner;
+        private ClubDescriptionMvc operator;
+
+        @BeforeEach
+        void registerClub() {
+            // 일반 계정 등록 경로를 거쳐 실제로 생성된 동아리를 다시 읽는다.
+            var users = new MongoRepositoryFactory(template).getRepository(UserRepository.class);
+            users.deleteAll();
+            var registration = new UserCommandService(users, null, null, new BCryptPasswordEncoder(4),
+                    repository, null, null, null);
+            var account = registration.registerUser(new UserRegisterRequest(UserFixture.collectUserId,
+                    UserFixture.collectPassword, UserFixture.collectName, UserFixture.collectPhoneNumber));
+            registered = repository.findById(account.getClubId()).orElseThrow();
+            assertThat(registered.getState()).isEqualTo(ClubState.UNAVAILABLE);
+            owner = mvc.as(new CustomUserDetails(account));
+            operator = mvc.as(new CustomUserDetails(User.builder()
+                    .id("operator").userId("operator").role(UserRole.DEVELOPER).build()));
+        }
+
+        static Stream<Arguments> infoRequests() {
+            return Stream.of(Arguments.of("PUT", PROFILE), Arguments.of("PATCH", PROFILE),
+                    Arguments.of("PUT", ADMIN), Arguments.of("PATCH", ADMIN));
+        }
+
+        @ParameterizedTest(name = "신규 동아리 최초 공개 {0} {1}")
+        @MethodSource("infoRequests")
+        void 신규_동아리는_기본_정보를_처음_저장하면_검색에_공개된다(String method, String path) throws Exception {
+            saveInfo(method, path, "신규 동아리");
+            assertPublication(ClubState.AVAILABLE);
+        }
+
+        @ParameterizedTest(name = "운영자 비공개 후 수정 {0} {1}")
+        @MethodSource("infoRequests")
+        void 운영자가_비공개로_전환한_동아리는_정보를_수정해도_비공개다(String method, String path) throws Exception {
+            saveInfo("PUT", PROFILE, "기존 동아리");
+            assertPublication(ClubState.AVAILABLE);
+            hideClub();
+
+            saveInfo(method, path, "수정한 동아리");
+            assertPublication(ClubState.UNAVAILABLE);
+        }
+
+        @ParameterizedTest(name = "최초 저장 전 비공개 지정 {0} {1}")
+        @MethodSource("infoRequests")
+        void 최초_저장_전_운영자가_비공개를_지정하면_기본_정보를_저장해도_비공개다(String method, String path) throws Exception {
+            hideClub();
+            saveInfo(method, path, "비공개 동아리");
+            assertPublication(ClubState.UNAVAILABLE);
+        }
+
+        @Test
+        void 기본_정보를_나눠_저장하면_필수_정보가_모두_갖춰질_때_공개된다() throws Exception {
+            var partial = Map.of("name", "신규 동아리", "category", "학술");
+            assertThat(status(owner.patch(PROFILE, registered.getId(), patch(readVersion(registered), partial))))
+                    .isEqualTo(200);
+            assertThat(reload(registered).getName()).isEqualTo("신규 동아리");
+            assertPublication(ClubState.UNAVAILABLE);
+
+            var complete = patch(readVersion(registered), Map.of("division", "중동"));
+            assertThat(status(owner.patch(PROFILE, registered.getId(), complete))).isEqualTo(200);
+            assertThat(reload(registered).getDivision()).isEqualTo("중동");
+            assertPublication(ClubState.AVAILABLE);
+        }
+
+        @Test
+        void 운영자_목록에서만_최초_공개_대기와_비공개를_구별한다() throws Exception {
+            var detail = mvc.detail(registered.getId());
+            assertThat(status(detail)).isEqualTo(200);
+            var club = JSON.readTree(detail.getResponse().getContentAsByteArray()).at("/data/club");
+            assertThat(club.has("initialPublishPending")).isFalse();
+            assertPending(true);
+            hideClub();
+            assertPending(false);
+            assertThat(status(operator.update("/api/admin/club/{clubId}/state", registered.getId(),
+                    Map.of("state", "AVAILABLE")))).isEqualTo(200);
+            assertPublication(ClubState.AVAILABLE);
+            assertPending(false);
+        }
+
+        @Test
+        void 소개만_저장하거나_기본_정보_저장에_실패해도_최초_공개를_재시도할_수_있다() throws Exception {
+            var description = Map.of("description", Map.of("introDescription", "소개"));
+            assertThat(status(owner.patch(PROFILE, registered.getId(), patch(readVersion(registered), description))))
+                    .isEqualTo(200);
+            assertPublication(ClubState.UNAVAILABLE);
+            assertPending(true);
+
+            var before = reload(registered);
+            assertThat(status(owner.update(PROFILE, registered.getId(), request(intro("가".repeat(501))))))
+                    .isEqualTo(400);
+            assertThat(reload(registered)).usingRecursiveComparison().isEqualTo(before);
+            saveInfo("PUT", PROFILE, "재시도 동아리");
+            assertPublication(ClubState.AVAILABLE);
+            assertPending(false);
+        }
+
+        @Test
+        void 운영자_비공개_이전의_PATCH는_충돌하고_재조회_후에도_공개되지_않는다() throws Exception {
+            long version = readVersion(registered);
+            hideClub();
+            var changes = Map.of("name", "오래된 요청", "category", "학술", "division", "중동");
+            assertThat(status(owner.patch(PROFILE, registered.getId(), patch(version, changes)))).isEqualTo(409);
+            assertThat(reload(registered).getName()).isEmpty();
+            saveInfo("PATCH", PROFILE, "새 요청");
+            assertPublication(ClubState.UNAVAILABLE);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"누락", "null"})
+        void 최초_공개_표시가_없는_기존_비공개_문서는_PUT으로_재공개되지_않는다(String value) throws Exception {
+            var id = new Document("_id", new ObjectId(registered.getId()));
+            var field = new Document("initialPublishPending", null);
+            var update = new Document("누락".equals(value) ? "$unset" : "$set", field);
+            assertThat(template.getCollection("clubs").updateOne(id, update).getMatchedCount()).isOne();
+            saveInfo("PUT", PROFILE, "기존 비공개");
+            assertPublication(ClubState.UNAVAILABLE);
+            assertPending(false);
+        }
+
+        private void assertPending(boolean expected) {
+            var list = JSON.valueToTree(service.getAllClubsForAdmin());
+            assertThat(list.at("/clubs/0/initialPublishPending")).isEqualTo(JSON.valueToTree(expected));
+        }
+
+        private void hideClub() throws Exception {
+            var result = operator.update("/api/admin/club/{clubId}/state", registered.getId(),
+                    Map.of("state", "UNAVAILABLE"));
+            assertThat(status(result)).isEqualTo(200);
+            assertPublication(ClubState.UNAVAILABLE);
+        }
+
+        private void saveInfo(String method, String path, String name) throws Exception {
+            var api = PROFILE.equals(path) ? owner : operator;
+            MvcResult result;
+            if ("PUT".equals(method)) {
+                ObjectNode body = JSON.valueToTree(request(intro("소개")));
+                result = api.update(path, registered.getId(), body.put("name", name));
+            } else {
+                var changes = Map.of("name", name, "category", "학술", "division", "중동");
+                result = api.patch(path, registered.getId(), patch(readVersion(registered), changes));
+            }
+            assertThat(status(result)).isEqualTo(200);
+            assertThat(reload(registered).getName()).isEqualTo(name);
+        }
+
+        private void assertPublication(ClubState expected) {
+            var saved = reload(registered);
+            var candidates = new ClubSearchRepository(template).findSearchCandidates("all", "all", "all");
+            assertAll(
+                    () -> assertThat(saved.getState()).isEqualTo(expected),
+                    () -> assertThat(candidates.stream().anyMatch(club -> saved.getId().equals(club.id())))
+                            .as("검색 목록 노출 여부").isEqualTo(expected == ClubState.AVAILABLE));
+        }
+    }
+
+    @Test
+    void 개발자_계정의_동아리는_기본_정보를_저장해도_자동_공개되지_않는다() throws Exception {
+        var users = new MongoRepositoryFactory(template).getRepository(UserRepository.class);
+        users.deleteAll();
+        var registration = new UserCommandService(users, null, null, new BCryptPasswordEncoder(4),
+                repository, null, null, new AppProperties("test-only", null, null));
+        var dev = registration.registerDeveloper(new DevRegisterRequest(UserFixture.collectUserId,
+                UserFixture.collectPassword, UserFixture.collectName, UserFixture.collectPhoneNumber, "test-only"));
+        var result = mvc.as(new CustomUserDetails(dev)).update(PROFILE, dev.getClubId(), request(intro("소개")));
+        assertThat(status(result)).isEqualTo(200);
+        assertThat(repository.findById(dev.getClubId()).orElseThrow().getState()).isEqualTo(ClubState.UNAVAILABLE);
     }
 
     @ParameterizedTest(name = "{0} 장문 축소 저장 후 1자 증가")
@@ -162,6 +352,27 @@ class ClubDescriptionMongoTest {
         assertThat(ClubDescriptionDto.from(reloaded.getClubDescription())).isEqualTo(expected.description());
     }
 
+    @ParameterizedTest(name = "비공개 전 조회한 구버전 PUT {0} 장문 보존")
+    @ValueSource(strings = {PROFILE, ADMIN})
+    void 비공개_전_작성한_구버전_PUT이_기존_장문과_비공개_상태를_유지한다(String path) throws Exception {
+        String text = " 앞\n" + "동🙂".repeat(400) + " 끝 ";
+        var original = description(text, text, text, text);
+        Club saved = repository.save(existing(original));
+        ObjectNode body = JSON.valueToTree(request(original));
+        body.put("name", "새 이름");
+        assertThat(body.has("version")).isFalse();
+
+        var hidden = mvc.update("/api/admin/club/{clubId}/state", saved.getId(), Map.of("state", "UNAVAILABLE"));
+        assertThat(status(hidden)).isEqualTo(200);
+        assertThat(reload(saved).getState()).isEqualTo(ClubState.UNAVAILABLE);
+        assertThat(status(mvc.update(path, saved.getId(), body))).isEqualTo(200);
+
+        var current = reload(saved);
+        assertThat(current.getName()).isEqualTo("새 이름");
+        assertThat(current.getState()).isEqualTo(ClubState.UNAVAILABLE);
+        assertThat(ClubDescriptionDto.from(current.getClubDescription())).isEqualTo(original);
+    }
+
     @Test
     void 다른_항목의_기존_장문을_줄여도_소개_상한은_늘지_않는다() throws Exception {
         Club saved = repository.save(existing(description("소개", "활".repeat(1200), "인재상", "혜택")));
@@ -207,13 +418,24 @@ class ClubDescriptionMongoTest {
     private void checkConflict(ClubDescriptionMvc api, int before, int first, int second, boolean transactional)
             throws Exception {
         Club saved = repository.save(existing(intro("가".repeat(before))));
+        ObjectNode loser = JSON.valueToTree(request(intro("B".repeat(second))));
+        loser.put("name", "저장되면 안 되는 이름");
+        assertWriteConflict(api, saved, intro("A".repeat(first)),
+                () -> api.update(PROFILE, saved.getId(), loser), transactional);
+    }
+
+    private void assertWriteConflict(ClubDescriptionMvc api, Club saved, ClubDescriptionDto winner,
+                                     Callable<MvcResult> loser, boolean transactional) throws Exception {
         ObjectId id = new ObjectId(saved.getId());
         var secondRead = new CountDownLatch(1);
         var firstCommitted = new CountDownLatch(1);
 
-        // B는 실제 조회 직후 멈춘다. A의 요청이 반환되고 커밋을 재조회한 뒤에만 B를 진행한다.
+        // 첫 요청만 조회 직후 멈춘다. 충돌 후 수동 재시도는 최신 버전을 그대로 읽는다.
         doAnswer(call -> {
             var snapshot = repository.findClubByUserId(USER_ID);
+            if (secondRead.getCount() == 0) {
+                return snapshot;
+            }
             assertThat(snapshot.orElseThrow().getVersion()).isEqualTo(saved.getVersion());
             secondRead.countDown();
             assertThat(firstCommitted.await(10, SECONDS)).isTrue();
@@ -227,10 +449,7 @@ class ClubDescriptionMongoTest {
 
         var executor = Executors.newSingleThreadExecutor();
         try {
-            var winner = intro("A".repeat(first));
-            ObjectNode loser = JSON.valueToTree(request(intro("B".repeat(second))));
-            loser.put("name", "저장되면 안 되는 이름");
-            var pending = executor.submit(() -> api.update(PROFILE, saved.getId(), loser));
+            var pending = executor.submit(loser);
             assertThat(secondRead.await(10, SECONDS)).isTrue();
             assertThat(status(api.update(ADMIN, saved.getId(), request(winner)))).isEqualTo(200);
             assertThat(reload(saved).getVersion()).isEqualTo(saved.getVersion() + 1);
@@ -275,21 +494,186 @@ class ClubDescriptionMongoTest {
                 () -> verify(javers).commit(any(), any(Club.class)));
     }
 
-    // #2661의 길이 정책과 별개인 진단. 덮어쓰기 성공을 정상 계약으로 고정하지 않는다.
-    @Test
-    @Tag("Diagnostic")
-    @EnabledIfEnvironmentVariable(named = "RUN_STALE_DESCRIPTION_DIAGNOSTIC", matches = "true")
-    void 진단_같은_길이의_오래된_화면이_최신_본문을_덮어쓰지_않아야_한다() throws Exception {
-        var old = intro("가".repeat(600));
-        Club saved = repository.save(existing(old));
-        var latest = intro("나".repeat(600));
-        saveAndReload(saved, latest);
+    private long readVersion(Club saved) throws Exception {
+        var result = mvc.detail(saved.getId());
+        assertThat(status(result)).isEqualTo(200);
+        var version = JSON.readTree(result.getResponse().getContentAsByteArray()).at("/data/club/version");
+        assertThat(version.isIntegralNumber()).isTrue();
+        assertThat(version.longValue()).isEqualTo(reload(saved).getVersion());
+        return version.longValue();
+    }
 
-        var stale = mvc.update(ADMIN, saved.getId(), request(old));
+    private ObjectNode patch(long version, Object changes) {
+        return JSON.createObjectNode().put("version", version).set("changes", JSON.valueToTree(changes));
+    }
+
+    @Test
+    void 동시_편집_이전_화면에서_기본_정보를_저장해도_같은_길이의_새_소개가_보존된다() throws Exception {
+        Club saved = repository.save(existing(intro("가".repeat(600))));
+        long version = readVersion(saved);
+        var changes = Map.of("name", "새 이름");
+        saveAndReload(saved, intro("나".repeat(600)));
+        Club latest = reload(saved);
+
+        MvcResult stale = mvc.patch(ADMIN, saved.getId(), patch(version, changes));
+        assertStaleWriteRejected(latest, stale);
+
+        var retry = mvc.patch(ADMIN, saved.getId(), patch(readVersion(saved), changes));
+        assertThat(status(retry)).isEqualTo(200);
+        Club current = reload(saved);
+        assertThat(current.getName()).isEqualTo("새 이름");
+        assertThat(current.getClubDescription().getIntroDescription()).isEqualTo("나".repeat(600));
+        assertThat(current.getVersion()).isEqualTo(version + 2);
+    }
+
+    @Test
+    void 동시_편집_409_후_소개_저장을_그대로_재시도해도_다른_관리자의_활동이_보존된다() throws Exception {
+        String original = "가".repeat(600);
+        String activity = "활".repeat(1000) + "동 ";
+        Club saved = repository.save(existing(description(original, activity, "인재상", "혜택")));
+        var changes = Map.of("description", Map.of("introDescription", "수".repeat(550)));
+        var draft = patch(readVersion(saved), changes);
+        var winner = description(original, "타".repeat(activity.length()), "인재상", "혜택");
+
+        // 상대의 PUT이 먼저 커밋되면서 실제 MongoDB 쓰기 충돌이 발생한다.
+        assertWriteConflict(mvc, saved, winner, () -> mvc.patch(PROFILE, saved.getId(), draft), true);
+        Club latest = reload(saved);
+        assertStaleWriteRejected(latest, mvc.patch(PROFILE, saved.getId(), draft));
+
+        // 최신 버전과 직접 수정한 소개만 재전송한다.
+        var retry = mvc.patch(PROFILE, saved.getId(), patch(readVersion(saved), changes));
+        assertThat(status(retry)).isEqualTo(200);
         var current = reload(saved);
-        assertThat(current.getClubDescription().getIntroDescription())
-                .as("이전 화면 저장 HTTP %d, 버전 %d → %d", status(stale), saved.getVersion(), current.getVersion())
-                .isEqualTo(latest.introDescription());
+        assertThat(current.getVersion()).isEqualTo(latest.getVersion() + 1);
+        assertThat(ClubDescriptionDto.from(current.getClubDescription())).isEqualTo(
+                description("수".repeat(550), winner.activityDescription(), "인재상", "혜택"));
+        verify(javers, times(2)).commit(any(), any(Club.class));
+    }
+
+    private void assertStaleWriteRejected(Club latest, MvcResult result) throws Exception {
+        assertThat(status(result)).isEqualTo(409);
+        assertThat(JSON.readTree(result.getResponse().getContentAsByteArray()).path("statuscode").asText())
+                .isEqualTo("100-1");
+        assertThat(reload(latest)).usingRecursiveComparison().isEqualTo(latest);
+        verify(javers, times(1)).commit(any(), any(Club.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {PROFILE, ADMIN})
+    void 버전과_변경분만_저장하고_구버전_PUT과_교차_사용한다(String path) throws Exception {
+        var before = description("가".repeat(600), "활".repeat(1100), "인".repeat(800), "혜".repeat(1200));
+        Club saved = repository.save(existing(before));
+        long v = readVersion(saved);
+        var changes = Map.of("description", Map.of("idealCandidate", Map.of("content", "나".repeat(750))),
+                "socialLinks", Map.of("instagram", "new"));
+        var response = mvc.patch(path, saved.getId(), patch(v, changes));
+        assertThat(status(response)).isEqualTo(200);
+        var result = JSON.readTree(response.getResponse().getContentAsByteArray()).at("/data/club");
+        assertThat(result.path("version").longValue()).isEqualTo(v + 1);
+        assertThat(result.at("/description/idealCandidate/content").asText()).isEqualTo("나".repeat(750));
+        assertThat(readVersion(saved)).isEqualTo(v + 1);
+        var current = reload(saved);
+        assertThat(current.getSocialLinks()).containsEntry("instagram", "new").containsEntry("insta", "https://test");
+        var after = description(before.introDescription(), before.activityDescription(), "나".repeat(750), before.benefits());
+        assertThat(ClubDescriptionDto.from(current.getClubDescription())).isEqualTo(after);
+        assertThat(status(mvc.update(path, saved.getId(), request(after)))).isEqualTo(200);
+        assertThat(readVersion(saved)).isEqualTo(v + 2);
+        assertThat(ClubDescriptionDto.from(reload(saved).getClubDescription())).isEqualTo(after);
+    }
+
+    @Test
+    void 부분_수정은_비공개_상태와_생략한_내용을_보존하고_명시한_값만_삭제한다() throws Exception {
+        var description = new ClubDescriptionDto("장문 ".repeat(300), "활동", List.of(),
+                new ClubIdealCandidateDto(List.of("열정"), "인재상"), "혜택", List.of(new FaqDto("질문", "답변")));
+        var club = existing(description);
+        club.updateState(ClubState.UNAVAILABLE);
+        Club saved = repository.save(club);
+        assertThat(reload(saved).getClubDescription().getFaqs()).hasSize(1);
+        var changes = JSON.createObjectNode();
+        changes.putObject("description").putNull("benefits").putArray("faqs");
+        changes.putObject("socialLinks").putNull("instagram");
+        changes.put("introduction", "");
+        assertThat(status(mvc.patch(PROFILE, saved.getId(), patch(saved.getVersion(), changes)))).isEqualTo(200);
+        var current = reload(saved);
+        assertThat(current.getState()).isEqualTo(ClubState.UNAVAILABLE);
+        assertThat(current.getClubRecruitmentInformation().getIntroduction()).isEmpty();
+        assertThat(current.getClubDescription().getIntroDescription()).isEqualTo("장문 ".repeat(300));
+        assertThat(current.getClubDescription().getBenefits()).isNull();
+        assertThat(current.getClubDescription().getFaqs()).isEmpty();
+        assertThat(current.getSocialLinks()).isEqualTo(saved.getSocialLinks());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Field.class)
+    void 부분_수정도_축소_저장_직후_상한을_재검증한다(Field field) throws Exception {
+        var saved = repository.save(existing(field.value(field.limit + 100)));
+        var next = field.value(field.limit + 50);
+        var changes = Map.of("description", next);
+        assertThat(status(mvc.patch(PROFILE, saved.getId(), patch(saved.getVersion(), changes)))).isEqualTo(200);
+        var current = reload(saved);
+        assertThat(ClubDescriptionDto.from(current.getClubDescription())).isEqualTo(next);
+        var rejected = mvc.patch(ADMIN, saved.getId(), patch(current.getVersion(),
+                Map.of("name", "저장하면 안 되는 이름", "description", field.value(field.limit + 51))));
+        assertThat(status(rejected)).isEqualTo(400);
+        assertThat(JSON.readTree(rejected.getResponse().getContentAsByteArray()).path("statuscode").asText())
+                .isEqualTo(field.errorCode);
+        assertThat(reload(saved)).usingRecursiveComparison().isEqualTo(current);
+        verify(javers).commit(any(), any(Club.class));
+    }
+
+    @Test
+    void 같은_길이의_다른_본문을_재조회_후_또_변경하면_재충돌한다() throws Exception {
+        var saved = repository.save(existing(intro("가".repeat(600))));
+        var change = Map.of("description", Map.of("introDescription", "나".repeat(600)));
+        for (String other : List.of("다", "라")) {
+            var stale = patch(readVersion(saved), change);
+            var concurrent = patch(readVersion(saved),
+                    Map.of("description", Map.of("introDescription", other.repeat(600))));
+            assertThat(status(mvc.patch(ADMIN, saved.getId(), concurrent))).isEqualTo(200);
+            var latest = reload(saved);
+            assertThat(status(mvc.patch(PROFILE, saved.getId(), stale))).isEqualTo(409);
+            assertThat(reload(saved)).usingRecursiveComparison().isEqualTo(latest);
+            assertThat(latest.getClubDescription().getIntroDescription()).isEqualTo(other.repeat(600));
+        }
+        verify(javers, times(2)).commit(any(), any(Club.class));
+    }
+
+    @Test
+    void 수상_FAQ_태그와_링크를_바꿔도_공백_개행_이모지를_포함한_모든_장문을_보존한다() throws Exception {
+        String text = " 앞\n" + "동🙂".repeat(400) + " 끝 ";
+        var saved = repository.save(existing(description(text, text, text, text)));
+        var awards = List.of(new ClubAwardDto(2026, SemesterTerm.FIRST, List.of("대상")));
+        var faqs = List.of(new FaqDto("질문", "답변"));
+        var changes = Map.of("tags", List.of("기록"), "socialLinks", Map.of("instagram", "first", "x", "keep"),
+                "description", Map.of("awards", awards, "faqs", faqs, "idealCandidate", Map.of("tags", List.of("교체"))));
+        assertThat(status(mvc.patch(PROFILE, saved.getId(), patch(readVersion(saved), changes)))).isEqualTo(200);
+        var club = reload(saved);
+        assertThat(club.getClubRecruitmentInformation().getTags()).containsExactly("기록");
+        assertThat(ClubDescriptionDto.from(club.getClubDescription())).isEqualTo(
+                new ClubDescriptionDto(text, text, awards, new ClubIdealCandidateDto(List.of("교체"), text), text, faqs));
+
+        var clear = JSON.createObjectNode();
+        clear.putObject("description").putArray("awards");
+        clear.putObject("socialLinks").putNull("instagram");
+        assertThat(status(mvc.patch(ADMIN, saved.getId(), patch(readVersion(saved), clear)))).isEqualTo(200);
+        var latest = reload(saved);
+        assertThat(latest.getSocialLinks()).doesNotContainKey("instagram").containsEntry("x", "keep");
+        assertThat(ClubDescriptionDto.from(latest.getClubDescription())).isEqualTo(
+                new ClubDescriptionDto(text, text, List.of(), new ClubIdealCandidateDto(List.of("교체"), text), text, faqs));
+    }
+
+    @Test
+    void 허용_길이_복귀_후_UTF16_초과를_차단한다() throws Exception {
+        var saved = repository.save(existing(intro("가".repeat(600))));
+        for (String value : List.of("가".repeat(480), "가".repeat(498) + "🙂")) {
+            var changes = Map.of("description", Map.of("introDescription", value));
+            assertThat(status(mvc.patch(PROFILE, saved.getId(), patch(readVersion(saved), changes)))).isEqualTo(200);
+            assertThat(reload(saved).getClubDescription().getIntroDescription()).isEqualTo(value);
+        }
+        var before = reload(saved);
+        var changes = Map.of("description", Map.of("introDescription", "가".repeat(499) + "🙂"));
+        assertThat(status(mvc.patch(PROFILE, saved.getId(), patch(readVersion(saved), changes)))).isEqualTo(400);
+        assertThat(reload(saved)).usingRecursiveComparison().isEqualTo(before);
     }
 
     @Test

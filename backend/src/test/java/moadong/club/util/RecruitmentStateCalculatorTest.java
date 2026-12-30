@@ -66,6 +66,7 @@ class RecruitmentStateCalculatorTest {
                 null,
                 info,
                 null,
+                null,
                 null
         );
     }

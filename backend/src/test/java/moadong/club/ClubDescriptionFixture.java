@@ -59,6 +59,6 @@ final class ClubDescriptionFixture {
         info.update(base);
         return new Club(new ObjectId().toHexString(), base.name(), base.category().name(), base.division().name(),
                 ClubState.AVAILABLE, USER_ID, base.socialLinks(), info,
-                description == null ? null : description.toEntity(), null);
+                description == null ? null : description.toEntity(), null, null);
     }
 }
