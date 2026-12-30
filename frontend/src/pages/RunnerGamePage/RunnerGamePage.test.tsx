@@ -86,6 +86,22 @@ async function openPage(saved = 1000, registered = true, best = 1000) {
   return client;
 }
 
+const scrollIntoView = jest.fn();
+const originalScroll = Object.getOwnPropertyDescriptor(
+  Element.prototype,
+  'scrollIntoView',
+);
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = scrollIntoView;
+});
+
+afterAll(() => {
+  if (originalScroll)
+    Object.defineProperty(Element.prototype, 'scrollIntoView', originalScroll);
+  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+});
+
 beforeEach(() => {
   jest.useFakeTimers({ now: monday - 1000 });
   jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
@@ -427,3 +443,103 @@ it.each(['midnight', 'focus', 'visibilitychange', 'pageshow'])(
     expect(localStorage.getItem('sessionId')).toBe(renewed);
   },
 );
+
+it('닉네임 중복 시 최고점과 토큰을 보존하고 새 닉네임으로 한 번만 재제출한다', async () => {
+  const token = `${Date.now() - 100000}.test`;
+  localStorage.setItem('bestScoreRunToken', token);
+  save.mockRejectedValueOnce(new ApiError(409, 'Conflict', '990-1'));
+  jest
+    .mocked(patchRunnerNickname)
+    .mockRejectedValueOnce(new ApiError(404, 'Not Found', '990-2'));
+  await openPage(0);
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toMatch(/이미 사용 중인 닉네임/);
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(scrollIntoView.mock.contexts[0]).toBe(alert.parentElement);
+  expect(scrollIntoView).toHaveBeenCalledWith({
+    block: 'nearest',
+    behavior: 'smooth',
+  });
+  expect(localStorage.getItem('bestScore')).toBe('1000');
+  expect(localStorage.getItem('bestScoreRunToken')).toBe(token);
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: ' tester ' } });
+  fireEvent.click(screen.getByText('확인'));
+  await advance(20);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(patchRunnerNickname).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'newname' } });
+  fireEvent.click(screen.getByText('확인'));
+  await advance(50);
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save).toHaveBeenLastCalledWith({
+    nickname: 'newname',
+    sessionId: 'old',
+    score: 1000,
+    runToken: token,
+  });
+  expect(localStorage.getItem('runner_saved_score')).toBe('1000');
+  expect(screen.queryByText(/이미 사용 중인 닉네임/)).toBeNull();
+});
+
+it('이미 닉네임을 바꾼 뒤 도착한 중복 응답도 새 닉네임으로 한 번만 재시도한다', async () => {
+  let reject!: (error: Error) => void;
+  save.mockReturnValueOnce(
+    new Promise<void>((_, fail) => {
+      reject = fail;
+    }),
+  );
+  jest.mocked(patchRunnerNickname).mockResolvedValueOnce(undefined);
+  await openPage(0);
+  fireEvent.click(screen.getByText('변경'));
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'changed' },
+  });
+  fireEvent.click(screen.getByText('확인'));
+  await advance(20);
+  expect(save).toHaveBeenCalledTimes(1);
+  reject(new ApiError(409, 'Conflict', '990-1'));
+  await advance(20);
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save.mock.calls[1][0]).toMatchObject({
+    nickname: 'changed',
+    score: 1000,
+  });
+});
+
+it.each(['990-3', '990-4'])(
+  '재제출 시 %s로 거절된 기록은 버리고 다시 보내지 않는다',
+  async (code) => {
+    localStorage.setItem('bestScoreRunToken', `${Date.now() - 100000}.test`);
+    save
+      .mockRejectedValueOnce(new ApiError(409, 'Conflict', '990-1'))
+      .mockRejectedValueOnce(new ApiError(400, 'Bad Request', code));
+    jest.mocked(patchRunnerNickname).mockResolvedValueOnce(undefined);
+    await openPage(0);
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'second' },
+    });
+    fireEvent.click(screen.getByText('확인'));
+    await advance(50);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem('bestScore')).toBeNull();
+    expect(localStorage.getItem('bestScoreRunToken')).toBeNull();
+    expect(screen.queryByText(/이미 사용 중인 닉네임/)).toBeNull();
+  },
+);
+
+it('닉네임 충돌 후 자정이 지나면 어제 최고점을 보내지 않고 새 세션의 기록을 제출한다', async () => {
+  save.mockRejectedValueOnce(new ApiError(409, 'Conflict', '990-1'));
+  await openPage(0);
+  expect(screen.getByText(/이미 사용 중인 닉네임/)).toBeTruthy();
+  await advance(1100);
+  expect(screen.queryByText(/이미 사용 중인 닉네임/)).toBeNull();
+  expect(save).toHaveBeenCalledTimes(1);
+  play();
+  await advance(6000);
+  expect(save).toHaveBeenCalledTimes(2);
+  const request = save.mock.calls[1][0];
+  expect(request.sessionId).not.toBe('old');
+  expect(request.score).toBeLessThan(1000);
+  expect(request.runToken).toBe('current-run');
+});

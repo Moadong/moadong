@@ -130,6 +130,19 @@ function assertLatestRecruitment(
   readPeriod(latest);
 }
 
+// 부분 응답은 같은 버전에서 출발한 원문에만 합친다. 다른 버전은 재조회 전까지 그대로 둔다.
+function mergeClubUpdate(
+  current: ClubDetail | undefined,
+  kind: 'saved' | 'conflict',
+  club: Partial<ClubDetail> & { id: ClubDetail['id']; version: number },
+  baseVersion: number,
+) {
+  if (!current || current.id !== club.id) return;
+  if (kind === 'saved' && current.version !== baseVersion) return;
+  if (current.version != null && current.version > club.version) return;
+  return { ...current, ...club };
+}
+
 export const useUpdateClubDescription = () => {
   const queryClient = useQueryClient();
   const trackEvent = useMixpanelTrack();
@@ -172,7 +185,7 @@ export const useUpdateClubDescription = () => {
         return { kind: 'conflict' as const, club: latest };
       }
     },
-    onSuccess: async ({ kind, club }) => {
+    onSuccess: async ({ kind, club }, { version }) => {
       // ID와 이름으로 각각 조회한 같은 동아리의 상세 캐시만 갱신한다.
       const filter = {
         queryKey: queryKeys.club.allDetails,
@@ -181,9 +194,7 @@ export const useUpdateClubDescription = () => {
       };
       await queryClient.cancelQueries(filter);
       queryClient.setQueriesData<ClubDetail>(filter, (current) =>
-        current && (current.version ?? -1) <= club.version
-          ? { ...current, ...club }
-          : current,
+        mergeClubUpdate(current, kind, club, version),
       );
       if (kind === 'conflict') return;
       // 화면을 떠나도 성공한 요청마다 한 번만 기록한다.
@@ -236,14 +247,12 @@ export const useUpdateClubDetail = (clubId: string | undefined) => {
         };
       }
     },
-    onSuccess: async ({ kind, club }) => {
+    onSuccess: async ({ kind, club }, { version }) => {
       const queryKey = queryKeys.club.detail(club.id);
       await queryClient.cancelQueries({ queryKey, exact: true });
       // PATCH 응답에는 편집 항목만 있다. 이미지, 모집 정보 등 상세 조회 전용 필드는 유지한다.
       queryClient.setQueryData<ClubDetail>(queryKey, (current) =>
-        current && (current.version ?? -1) > club.version
-          ? current
-          : current && { ...current, ...club },
+        mergeClubUpdate(current, kind, club, version),
       );
       if (kind === 'conflict') return;
       void queryClient.invalidateQueries({

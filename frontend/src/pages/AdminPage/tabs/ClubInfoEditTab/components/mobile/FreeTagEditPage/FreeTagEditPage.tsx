@@ -21,7 +21,9 @@ const FreeTagEditPage = ({
 }: FreeTagEditPageProps) => {
   const [tags, setTags] = useState(initialTags);
 
-  const isDirty = tags.join(',') !== initialTags.join(',');
+  const isDirty =
+    tags.length !== initialTags.length ||
+    tags.some((tag, index) => tag !== initialTags[index]);
 
   const updateTag = (index: number, value: string) => {
     setTags((prev) => prev.map((t, i) => (i === index ? value : t)));
