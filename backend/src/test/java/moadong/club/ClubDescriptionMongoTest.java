@@ -13,6 +13,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mongodb.MongoException;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -21,6 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 import moadong.analytics.service.ClubAnalyticsRecordService;
 import moadong.club.entity.Club;
+import moadong.club.enums.ClubRecruitmentStatus;
 import moadong.club.enums.ClubState;
 import moadong.club.enums.SemesterTerm;
 import moadong.club.payload.dto.ClubAwardDto;
@@ -28,10 +31,16 @@ import moadong.club.payload.dto.ClubDescriptionDto;
 import moadong.club.payload.dto.ClubIdealCandidateDto;
 import moadong.club.payload.dto.FaqDto;
 import moadong.club.payload.request.ClubInfoRequest;
+import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.club.repository.ClubDetailRepository;
 import moadong.club.repository.ClubRepository;
 import moadong.club.repository.ClubSearchRepository;
 import moadong.club.service.ClubProfileService;
+import moadong.club.util.ClubNotificationPayloadFactory;
+import moadong.club.util.RecruitmentStateCalculator;
+import moadong.club.util.RecruitmentStateNotificationBuilder;
+import moadong.fcm.port.PushNotificationPort;
+import moadong.fcm.util.FcmTopicResolver;
 import moadong.fixture.UserFixture;
 import moadong.global.config.MongoConfig;
 import moadong.global.config.properties.AppProperties;
@@ -67,6 +76,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -78,6 +88,7 @@ class ClubDescriptionMongoTest {
     private static ClubRepository repository;
 
     private final Javers javers = mock(Javers.class);
+    private final PushNotificationPort push = mock(PushNotificationPort.class);
     private ClubRepository calls;
     private ClubProfileService service;
     private ClubDescriptionMvc mvc;
@@ -104,7 +115,10 @@ class ClubDescriptionMongoTest {
     void setUp() {
         repository.deleteAll();
         calls = mock(ClubRepository.class, delegatesTo(repository));
-        service = new ClubProfileService(calls, new ClubDetailRepository(template), null, null, null,
+        service = new ClubProfileService(calls, new ClubDetailRepository(template),
+                new RecruitmentStateCalculator(),
+                new RecruitmentStateNotificationBuilder(new ClubNotificationPayloadFactory(new FcmTopicResolver())),
+                push,
                 javers, null, mock(ClubAnalyticsRecordService.class));
 
         var transactions = new TransactionInterceptor();
@@ -113,6 +127,263 @@ class ClubDescriptionMongoTest {
         var proxy = new ProxyFactory(service);
         proxy.addAdvice(transactions);
         mvc = new ClubDescriptionMvc((ClubProfileService) proxy.getProxy());
+    }
+
+    @Nested
+    class RecruitmentInfo {
+        private static final String OWNER = "/api/club/description";
+        private static final String PORTAL = "/api/admin/club/{clubId}/description";
+        private static final String URL = "https://example.org/apply";
+        private static final String START = "2030-03-01T00:00:00Z";
+        private static final String END = "2030-03-10T00:00:00Z";
+        private static final String EXTENDED = "2030-03-17T00:00:00Z";
+        private Club saved;
+        private ClubDescriptionMvc operator;
+
+        @BeforeEach
+        void prepareRecruitment() {
+            var club = existing(intro("소개"));
+            club.getClubRecruitmentInformation().updateDescription(new ClubRecruitmentInfoUpdateRequest(
+                    Instant.parse(START), Instant.parse(END), "신입생", URL, false));
+            saved = repository.save(club);
+            operator = mvc.as(new CustomUserDetails(User.builder()
+                    .id("operator").userId("operator").role(UserRole.DEVELOPER).build()));
+        }
+
+        // 각 화면을 저장 전에 열어 둔다. 현행 PUT은 조회한 버전을 전송하지 않는다.
+        private ObjectNode openForm(String path) throws Exception {
+            var result = mvc.detail(saved.getId());
+            assertThat(status(result)).isEqualTo(200);
+            var detail = JSON.readTree(result.getResponse().getContentAsByteArray()).at("/data/club");
+            assertThat(detail.required("version").longValue()).isEqualTo(saved.getVersion());
+            assertThat(detail.required("recruitmentStart").asText()).isEqualTo("2030.03.01 09:00");
+            assertThat(detail.required("recruitmentEnd").asText()).isEqualTo("2030.03.10 09:00");
+            assertThat(detail.required("externalApplicationUrl").asText()).isEqualTo(URL);
+            var form = JSON.createObjectNode().put("recruitmentStart", START).put("recruitmentEnd", END)
+                    .put("recruitmentTarget", detail.required("recruitmentTarget").asText());
+            return PORTAL.equals(path) ? form.put("externalApplicationUrl", URL) : form.put("id", saved.getId());
+        }
+
+        private void submit(String path, ObjectNode form) throws Exception {
+            var editor = PORTAL.equals(path) ? operator : mvc;
+            assertThat(status(editor.update(path, saved.getId(), form))).isEqualTo(200);
+        }
+
+        @Test
+        void 모집정보_탭에서_대상만_수정해도_생략한_외부_지원_URL은_유지된다() throws Exception {
+            submit(OWNER, openForm(OWNER).put("recruitmentTarget", "전 학년"));
+
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getRecruitmentTarget()).isEqualTo("전 학년");
+            assertThat(info.getExternalApplicationUrl()).isEqualTo(URL);
+        }
+
+        @Test
+        void 기간_변경_모달에서_종료일만_연장해도_대상과_외부_지원_URL은_유지된다() throws Exception {
+            submit(OWNER, openForm(OWNER).put("recruitmentEnd", EXTENDED));
+
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getRecruitmentEnd().toInstant()).isEqualTo(Instant.parse(EXTENDED));
+            assertThat(info.getRecruitmentTarget()).isEqualTo("신입생");
+            assertThat(info.getExternalApplicationUrl()).isEqualTo(URL);
+        }
+
+        @ParameterizedTest(name = "{0}에서 대상을 바꾼 뒤 이전 화면에서 기간 연장")
+        @ValueSource(strings = {OWNER, PORTAL})
+        void 이전_모달에서_종료일을_연장해도_먼저_수정한_모집_대상이_유지된다(String first) throws Exception {
+            var targetForm = openForm(first);
+            long version = readVersion(saved);
+            submit(first, targetForm.put("recruitmentTarget", "전 학년"));
+            assertThat(reload(saved).getClubRecruitmentInformation().getRecruitmentTarget()).isEqualTo("전 학년");
+
+            conflictAndRetry(mvc, OWNER, version, Map.of("recruitmentStart", START, "recruitmentEnd", EXTENDED));
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getRecruitmentEnd().toInstant()).isEqualTo(Instant.parse(EXTENDED));
+            assertThat(info.getRecruitmentTarget()).isEqualTo("전 학년");
+        }
+
+        @Test
+        void 이전_운영자_포털에서_대상을_수정해도_관리자가_연장한_기간이_유지된다() throws Exception {
+            var periodForm = openForm(OWNER);
+            long version = readVersion(saved);
+            submit(OWNER, periodForm.put("recruitmentEnd", EXTENDED));
+            assertThat(reload(saved).getClubRecruitmentInformation().getRecruitmentEnd().toInstant())
+                    .isEqualTo(Instant.parse(EXTENDED));
+
+            conflictAndRetry(operator, PORTAL, version, Map.of("recruitmentTarget", "전 학년"));
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getRecruitmentTarget()).isEqualTo("전 학년");
+            assertThat(info.getRecruitmentEnd().toInstant()).isEqualTo(Instant.parse(EXTENDED));
+        }
+
+        private void conflictAndRetry(ClubDescriptionMvc editor, String path, long version, Object changes)
+                throws Exception {
+            Club latest = reload(saved);
+            assertStaleWriteRejected(latest, editor.patch(path, saved.getId(), patch(version, changes)));
+            verifyNoInteractions(push);
+
+            var retry = editor.patch(path, saved.getId(), patch(readVersion(saved), changes));
+            assertThat(status(retry)).isEqualTo(200);
+            var response = JSON.readTree(retry.getResponse().getContentAsByteArray()).at("/data/club");
+            assertThat(response.required("version").longValue()).isEqualTo(version + 2);
+            assertThat(response.required("externalApplicationUrl").asText()).isEqualTo(URL);
+            assertThat(response.required("recruitmentTarget").asText()).isEqualTo("전 학년");
+            assertThat(Instant.parse(response.required("recruitmentEnd").asText())).isEqualTo(Instant.parse(EXTENDED));
+            assertThat(readVersion(saved)).isEqualTo(version + 2);
+            verify(javers, times(2)).commit(any(), any(Club.class));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {OWNER, PORTAL})
+        void 구버전_PUT은_URL을_명시하면_변경하고_null이면_삭제한다(String path) throws Exception {
+            var form = openForm(path).put("externalApplicationUrl", "https://example.org/new");
+            submit(path, form);
+            assertThat(reload(saved).getClubRecruitmentInformation().getExternalApplicationUrl())
+                    .isEqualTo("https://example.org/new");
+            submit(path, form.putNull("externalApplicationUrl"));
+            assertThat(reload(saved).getClubRecruitmentInformation().getExternalApplicationUrl()).isNull();
+            verifyNoInteractions(push);
+        }
+
+        @Test
+        void 포털_URL_변경과_관리자_대상_삭제가_겹치면_충돌_후_최신_URL을_보존한다() throws Exception {
+            long version = readVersion(saved);
+            var delete = JSON.createObjectNode().putNull("recruitmentTarget");
+            var url = Map.of("externalApplicationUrl", "https://example.org/new");
+            assertThat(status(operator.patch(PORTAL, saved.getId(), patch(version, url)))).isEqualTo(200);
+            Club latest = reload(saved);
+            assertStaleWriteRejected(latest, mvc.patch(OWNER, saved.getId(), patch(version, delete)));
+            assertThat(status(mvc.patch(OWNER, saved.getId(), patch(readVersion(saved), delete)))).isEqualTo(200);
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getExternalApplicationUrl()).isEqualTo("https://example.org/new");
+            assertThat(info.getRecruitmentTarget()).isNull();
+            assertThat(info.getRecruitmentStart().toInstant()).isEqualTo(Instant.parse(START));
+            assertThat(info.getRecruitmentEnd().toInstant()).isEqualTo(Instant.parse(END));
+            assertThat(info.getLastModifiedDate()).isNotNull();
+            verifyNoInteractions(push);
+        }
+
+        @Test
+        void 약력_수정_이전_버전으로_모집정보를_저장하면_알림이나_변경_없이_거절한다() throws Exception {
+            long version = readVersion(saved);
+            assertThat(status(mvc.patch(PROFILE, saved.getId(), patch(version, Map.of("name", "새 이름")))))
+                    .isEqualTo(200);
+            var body = patch(version, Map.of("recruitmentTarget", "전 학년")).put("sendNotification", true);
+            assertStaleWriteRejected(reload(saved), operator.patch(PORTAL, saved.getId(), body));
+            verifyNoInteractions(push);
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void 모집_상태가_변경되고_알림을_요청할_때만_한_번_전송한다(boolean notify) throws Exception {
+            var period = Map.of("recruitmentStart", "2020-01-01T00:00:00Z",
+                    "recruitmentEnd", "2999-01-01T00:00:00Z");
+            var body = patch(readVersion(saved), period).put("sendNotification", notify);
+            assertThat(status(mvc.patch(OWNER, saved.getId(), body))).isEqualTo(200);
+            assertThat(reload(saved).getClubRecruitmentInformation().getClubRecruitmentStatus())
+                    .isEqualTo(ClubRecruitmentStatus.ALWAYS);
+            var target = patch(readVersion(saved), Map.of("recruitmentTarget", "전 학년"))
+                    .put("sendNotification", true);
+            assertThat(status(operator.patch(PORTAL, saved.getId(), target))).isEqualTo(200);
+            verify(push, times(notify ? 1 : 0)).send(any());
+
+            var clear = JSON.createObjectNode().putNull("recruitmentStart").putNull("recruitmentEnd")
+                    .putNull("externalApplicationUrl");
+            var close = patch(readVersion(saved), clear).put("sendNotification", true);
+            assertThat(status(operator.patch(PORTAL, saved.getId(), close))).isEqualTo(200);
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getClubRecruitmentStatus()).isEqualTo(ClubRecruitmentStatus.CLOSED);
+            assertThat(info.getRecruitmentStart()).isNull();
+            assertThat(info.getRecruitmentEnd()).isNull();
+            assertThat(info.getExternalApplicationUrl()).isNull();
+            assertThat(info.getRecruitmentTarget()).isEqualTo("전 학년");
+            verify(push, times(notify ? 2 : 1)).send(any());
+            verify(push).send(argThat(payload -> payload.body().contains("마감")
+                    && saved.getId().equals(payload.data().get("clubId"))));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"-1, OPEN", "3, UPCOMING"})
+        void 시작일에_따라_모집_중과_예정을_구분하고_알림_생략을_지킨다(int days, ClubRecruitmentStatus expected)
+                throws Exception {
+            var now = Instant.now();
+            var period = Map.of("recruitmentStart", now.plus(days, ChronoUnit.DAYS).toString(),
+                    "recruitmentEnd", now.plus(7, ChronoUnit.DAYS).toString());
+            var result = mvc.patch(OWNER, saved.getId(), patch(readVersion(saved), period));
+            assertThat(status(result)).isEqualTo(200);
+            assertThat(reload(saved).getClubRecruitmentInformation().getClubRecruitmentStatus()).isEqualTo(expected);
+            assertThat(JSON.readTree(result.getResponse().getContentAsByteArray())
+                    .at("/data/club/recruitmentStatus").asText()).isEqualTo(expected.name());
+            verifyNoInteractions(push);
+        }
+
+        @Test
+        void 같은_모집_대상을_수정하면_먼저_저장한_값을_덮어쓰지_않는다() throws Exception {
+            long version = readVersion(saved);
+            var first = patch(version, Map.of("recruitmentTarget", "전 학년"));
+            var second = patch(version, Map.of("recruitmentTarget", "재학생")).put("sendNotification", true);
+            assertThat(status(mvc.patch(OWNER, saved.getId(), first))).isEqualTo(200);
+            Club latest = reload(saved);
+            assertThat(latest.getClubRecruitmentInformation().getRecruitmentTarget()).isEqualTo("전 학년");
+            assertStaleWriteRejected(latest, operator.patch(PORTAL, saved.getId(), second));
+            verifyNoInteractions(push);
+        }
+
+        @Test
+        void 모집_PATCH와_약력_저장이_동시에_진행되면_늦은_쓰기는_충돌하고_알림을_보내지_않는다() throws Exception {
+            var changes = Map.of("recruitmentStart", START, "recruitmentEnd", EXTENDED);
+            var body = patch(readVersion(saved), changes).put("sendNotification", true);
+            assertWriteConflict(mvc, saved, intro("먼저 저장한 소개"),
+                    () -> mvc.patch(OWNER, saved.getId(), body), true);
+
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getRecruitmentEnd().toInstant()).isEqualTo(Instant.parse(END));
+            assertThat(info.getExternalApplicationUrl()).isEqualTo(URL);
+            verifyNoInteractions(push);
+        }
+
+        @Test
+        void 모집_상태_변경이_롤백되면_알림을_보내지_않는다() {
+            var tx = new TransactionTemplate(new MongoConfig().transactionManager(template.getMongoDatabaseFactory()));
+            tx.executeWithoutResult(transaction -> {
+                var body = patch(saved.getVersion(), Map.of("recruitmentTarget", "전 학년"))
+                        .put("sendNotification", true);
+                try {
+                    assertThat(status(mvc.patch(OWNER, saved.getId(), body))).isEqualTo(200);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                assertThat(reload(saved).getVersion()).isEqualTo(saved.getVersion() + 1);
+                verifyNoInteractions(push);
+                transaction.setRollbackOnly();
+            });
+            assertThat(reload(saved)).usingRecursiveComparison().isEqualTo(saved);
+            verifyNoInteractions(push);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {OWNER, PORTAL})
+        void PATCH로_기간만_변경해도_기존_URL과_대상은_유지된다(String path) throws Exception {
+            var editor = PORTAL.equals(path) ? operator : mvc;
+            var body = patch(readVersion(saved), Map.of("recruitmentStart", START, "recruitmentEnd", EXTENDED));
+            assertThat(status(editor.patch(path, saved.getId(), body))).isEqualTo(200);
+            var info = reload(saved).getClubRecruitmentInformation();
+            assertThat(info.getRecruitmentEnd().toInstant()).isEqualTo(Instant.parse(EXTENDED));
+            assertThat(info.getRecruitmentTarget()).isEqualTo("신입생");
+            assertThat(info.getExternalApplicationUrl()).isEqualTo(URL);
+            verifyNoInteractions(push);
+        }
+
+        @Test
+        void 모집정보_저장_전_조회한_버전으로_약력을_수정하면_충돌한다() throws Exception {
+            long version = readVersion(saved);
+            submit(PORTAL, openForm(PORTAL).put("recruitmentTarget", "전 학년"));
+            Club latest = reload(saved);
+            assertThat(latest.getVersion()).isEqualTo(version + 1);
+
+            var stale = mvc.patch(PROFILE, saved.getId(), patch(version, Map.of("name", "새 이름")));
+            assertStaleWriteRejected(latest, stale);
+        }
     }
 
     @Nested

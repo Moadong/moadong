@@ -21,6 +21,10 @@
     .message-box.success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
     .message-box.error { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; }
     .hidden { display: none !important; }
+    dialog { max-width: min(460px, 90vw); border: 1px solid #d1d5db; border-radius: 10px; padding: 20px; }
+    dialog::backdrop { background: rgb(0 0 0 / 35%); }
+    dialog h2 { font-size: 1rem; margin-top: 0; }
+    dialog dd { margin: 4px 0 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
     .loading { color: #666; padding: 24px; text-align: center; }
     .error-banner { padding: 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; color: #dc2626; margin-bottom: 16px; }
   </style>
@@ -51,7 +55,7 @@
     <button type="button" id="btnUpdateInfo">약력 저장</button>
     <div id="infoResult" class="message-box hidden"></div>
 
-    <h2 style="font-size:1rem; margin-top:24px;">모집정보 수정</h2>
+    <h2 style="font-size:1rem; margin-top:24px;">모집정보 수정 (한국 시간)</h2>
     <div class="form-grid">
       <div class="form-row"><label for="editRecruitmentStart">모집 시작</label><input type="datetime-local" id="editRecruitmentStart"></div>
       <div class="form-row"><label for="editRecruitmentEnd">모집 종료</label><input type="datetime-local" id="editRecruitmentEnd"></div>
@@ -59,7 +63,20 @@
       <div class="form-row"><label for="editExternalUrl">외부 지원 URL</label><input type="text" id="editExternalUrl"></div>
     </div>
     <button type="button" id="btnUpdateDescription">모집정보 저장</button>
-    <div id="descResult" class="message-box hidden"></div>
+    <div id="descResult" class="message-box hidden" role="status"></div>
+    <dialog id="recruitmentConflict" aria-labelledby="conflictTitle">
+      <h2 id="conflictTitle"></h2>
+      <p>다른 관리자가 같은 항목을 수정했습니다. 다음 저장에 사용할 값을 선택해 주세요.</p>
+      <dl>
+        <dt>최신 값</dt><dd id="latestValue"></dd>
+        <dt>내 입력</dt><dd id="draftValue"></dd>
+      </dl>
+      <form method="dialog">
+        <button value="latest">최신 값 사용</button>
+        <button value="mine">내 입력 유지</button>
+        <button value="cancel">취소</button>
+      </form>
+    </dialog>
 
     <h2 style="font-size:1rem; margin-top:24px;">지원폼 연결 (외부)</h2>
     <div id="formListState" class="loading">지원폼 불러오는 중...</div>
@@ -101,12 +118,126 @@
       if (ok) el.hideTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    function toDatetimeLocal(s) {
-      if (!s) return '';
-      const m = String(s).match(/(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2})/);
-      if (m) return m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5];
-      if (String(s).indexOf('T') >= 0) return String(s).slice(0, 16);
-      return '';
+    const recruitmentFields = ['editRecruitmentStart', 'editRecruitmentEnd', 'editRecruitmentTarget', 'editExternalUrl'];
+    const recruitmentLabels = { period: '모집 기간', recruitmentTarget: '모집 대상', externalApplicationUrl: '외부 지원 URL' };
+    let recruitmentBaseline;
+    let recruitmentFormBaseline;
+    const retainedRecruitmentFields = new Set();
+
+    // 상세 조회는 한국 시각, PATCH 응답은 UTC다. 브라우저 시간대와 무관하게 한국 시각으로 편집한다.
+    function toKoreanMinute(value) {
+      if (value === null || value === '' || value === '미정') return '';
+      if (typeof value !== 'string') return null;
+      const local = /^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}$/.test(value);
+      const time = local ? value.replaceAll('.', '-').replace(' ', 'T') : null;
+      if (!local && !/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/.test(value)) return null;
+      const millis = Date.parse(local ? time + ':00+09:00' : value);
+      if (!Number.isFinite(millis)) return null;
+      const minute = new Date(millis + 9 * 3600000).toISOString().slice(0, 16);
+      return local && minute !== time ? null : minute;
+    }
+
+    function recruitmentValues(club) {
+      const period = [toKoreanMinute(club.recruitmentStart), toKoreanMinute(club.recruitmentEnd)];
+      const { recruitmentTarget, externalApplicationUrl } = club;
+      if (period.includes(null) || ![recruitmentTarget, externalApplicationUrl]
+        .every(value => value === null || typeof value === 'string')) return null;
+      return { period, recruitmentTarget: recruitmentTarget ?? '', externalApplicationUrl: externalApplicationUrl ?? '' };
+    }
+
+    function showRecruitment(values) {
+      document.getElementById('editRecruitmentStart').value = values.period[0];
+      document.getElementById('editRecruitmentEnd').value = values.period[1];
+      document.getElementById('editRecruitmentTarget').value = values.recruitmentTarget;
+      document.getElementById('editExternalUrl').value = values.externalApplicationUrl;
+    }
+
+    function setRecruitmentBaseline(club) {
+      retainedRecruitmentFields.clear();
+      recruitmentBaseline = recruitmentValues(club);
+      versions.description = recruitmentBaseline ? club.version : null;
+      if (!recruitmentBaseline) {
+        showResult('descResult', false, '모집정보를 확인할 수 없습니다. 화면을 다시 열어 주세요.');
+        return;
+      }
+      showRecruitment(recruitmentBaseline);
+      // 단일 행 입력창은 줄바꿈을 제거한다. 편집 여부는 표시값, 충돌은 서버 원문끼리 비교한다.
+      recruitmentFormBaseline = readRecruitment();
+    }
+
+    function readRecruitment() {
+      const [start, end, recruitmentTarget, externalApplicationUrl] = recruitmentFields.map(id =>
+        document.getElementById(id).value);
+      return { period: [start, end], recruitmentTarget, externalApplicationUrl };
+    }
+
+    function changedRecruitment() {
+      return Object.fromEntries(Object.entries(readRecruitment()).filter(([key, value]) =>
+        retainedRecruitmentFields.has(key) || !sameValue(value, recruitmentFormBaseline[key])));
+    }
+
+    function recruitmentPayload(changes) {
+      const { period, ...fields } = changes;
+      for (const key of Object.keys(fields)) {
+        if (fields[key] === '') fields[key] = null;
+      }
+      if (period) {
+        const [start, end] = period;
+        if (Boolean(start) !== Boolean(end) || start > end) {
+          throw new Error('모집 시작과 종료를 순서대로 입력하거나 두 날짜를 모두 지워 주세요.');
+        }
+        fields.recruitmentStart = start ? new Date(start + '+09:00').toISOString() : null;
+        fields.recruitmentEnd = end ? new Date(end + '+09:00').toISOString() : null;
+      }
+      return fields;
+    }
+
+    function chooseRecruitmentValue(key, latest, draft) {
+      const dialog = document.getElementById('recruitmentConflict');
+      const format = value => key === 'period' ? value.map(v => v.replace('T', ' ') || '미정').join(' ~ ')
+        : value || '(비어 있음)';
+      document.getElementById('conflictTitle').textContent = recruitmentLabels[key] + ' 변경 확인';
+      document.getElementById('latestValue').textContent = format(latest);
+      document.getElementById('draftValue').textContent = format(draft);
+      dialog.returnValue = '';
+      return new Promise(resolve => {
+        dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
+        dialog.showModal();
+      });
+    }
+
+    async function reviewRecruitment(changes) {
+      const club = await loadClub();
+      const latest = recruitmentValues(club);
+      if (!latest || !isNewer(club, 'description')) {
+        throw new Error('최신 모집정보를 확인할 수 없습니다. 입력 내용을 유지했습니다. 다시 시도해 주세요.');
+      }
+      const draft = { ...latest };
+      for (const [key, value] of Object.entries(changes)) {
+        if (sameValue(latest[key], value)) continue;
+        if (!sameValue(latest[key], recruitmentBaseline[key])) {
+          const choice = await chooseRecruitmentValue(key, latest[key], value);
+          if (choice === 'latest') continue;
+          if (choice !== 'mine') {
+            showResult('descResult', false, '저장하지 않았습니다. 기존 입력 내용을 유지했습니다.');
+            return;
+          }
+        }
+        draft[key] = value;
+      }
+      setRecruitmentBaseline(club);
+      // 줄바꿈이 사라져 표시값이 같아져도 서버 원문과 다른 내 선택은 재저장한다.
+      for (const [key, value] of Object.entries(draft)) {
+        if (!sameValue(value, latest[key]) && sameValue(value, recruitmentFormBaseline[key])) {
+          retainedRecruitmentFields.add(key);
+        }
+      }
+      showRecruitment(draft);
+      if (Object.keys(changedRecruitment()).length) {
+        showResult('descResult', false, '아직 저장되지 않았습니다. 변경 내용을 확인하고 모집정보 저장을 다시 눌러 주세요.');
+      } else {
+        showResult('descResult', true, '선택한 내용이 이미 최신 모집정보에 반영되어 있습니다.');
+      }
     }
 
     document.getElementById('btnClose').onclick = function() { window.close(); };
@@ -119,7 +250,7 @@
     };
     let formBaseline;
     let serverBaseline;
-    let version;
+    const versions = { info: null, description: null };
 
     function readInfo() {
       const values = {};
@@ -147,7 +278,7 @@
       for (const key of Object.keys(infoFields)) serverBaseline[key] = serverValue(club, key);
       showInfo(club);
       formBaseline = readInfo();
-      version = club.version;
+      versions.info = club.version;
     }
 
     function sameValue(a, b) {
@@ -162,9 +293,12 @@
       return changes;
     }
 
+    function isNewer(club, key) {
+      return club?.id === clubId && Number.isSafeInteger(club.version) && club.version > versions[key];
+    }
+
     // 응답 일부만으로 화면을 다시 그리면 누락된 항목의 초안이 사라진다.
     function isUpdatedInfo(club) {
-      if (club?.id !== clubId || !Number.isSafeInteger(club.version) || club.version <= version) return false;
       return Object.keys(infoFields).every(key => {
         const value = club[key];
         if (value === null) return true;
@@ -183,7 +317,7 @@
 
     async function reviewConflict(changes) {
       const latest = await loadClub();
-      if (!isUpdatedInfo(latest)) {
+      if (!isNewer(latest, 'info') || !isUpdatedInfo(latest)) {
         showResult('infoResult', false, '최신 정보를 확인할 수 없습니다. 입력 내용을 유지했습니다. 다시 시도해 주세요.');
         return;
       }
@@ -225,11 +359,7 @@
         try {
           const club = await loadClub();
           setBaseline(club);
-          const ri = club.recruitmentInformation || {};
-          document.getElementById('editRecruitmentTarget').value = club.recruitmentTarget || ri?.recruitmentTarget || '';
-          document.getElementById('editExternalUrl').value = club.externalApplicationUrl || ri?.externalApplicationUrl || '';
-          document.getElementById('editRecruitmentStart').value = toDatetimeLocal(club.recruitmentStart);
-          document.getElementById('editRecruitmentEnd').value = toDatetimeLocal(club.recruitmentEnd);
+          setRecruitmentBaseline(club);
           document.getElementById('loadState').classList.add('hidden');
           document.getElementById('editForm').classList.remove('hidden');
           loadFormList();
@@ -241,76 +371,75 @@
       })();
     }
 
-    document.getElementById('btnUpdateInfo').onclick = async function() {
-      if (!clubId) return;
-      const btn = this;
-      if (btn.disabled) return;
+    const sections = {
+      info: {
+        button: 'btnUpdateInfo', result: 'infoResult', fields: Object.values(infoFields),
+        changes: changedInfo, review: reviewConflict, valid: isUpdatedInfo, apply: setBaseline
+      },
+      description: {
+        button: 'btnUpdateDescription', result: 'descResult', fields: recruitmentFields,
+        changes: changedRecruitment, review: reviewRecruitment, valid: recruitmentValues, apply: setRecruitmentBaseline
+      }
+    };
+
+    async function saveSection(key) {
+      const section = sections[key];
+      const btn = document.getElementById(section.button);
+      if (!clubId || btn.disabled) return;
+      const version = versions[key];
       if (!Number.isSafeInteger(version) || version < 0) {
-        showResult('infoResult', false, '조회 버전을 확인할 수 없습니다. 화면을 다시 열어 주세요.');
+        showResult(section.result, false, '조회 버전을 확인할 수 없습니다. 화면을 다시 열어 주세요.');
         return;
       }
-      const changes = changedInfo();
+      if (key === 'description' && recruitmentFields.some(id => document.getElementById(id).validity.badInput)) {
+        showResult(section.result, false, '모집 시작과 종료 날짜를 확인해 주세요.');
+        return;
+      }
+      const changes = section.changes();
       if (!Object.keys(changes).length) {
-        showResult('infoResult', true, '변경된 항목이 없습니다.');
+        showResult(section.result, true, '변경된 항목이 없습니다.');
         return;
       }
-      document.getElementById('infoResult').classList.add('hidden');
-      btn.disabled = true;
+
+      const label = btn.textContent;
+      document.getElementById(section.result).classList.add('hidden');
       btn.textContent = '저장 중...';
-      for (const id of Object.values(infoFields)) document.getElementById(id).disabled = true;
+      for (const area of Object.values(sections)) document.getElementById(area.button).disabled = true;
+      for (const id of section.fields) document.getElementById(id).disabled = true;
       try {
-        const res = await fetch(API_BASE + '/api/admin/club/' + clubId + '/info', {
-          method: 'PATCH', headers: headers(), body: JSON.stringify({ version, changes })
+        const payload = key === 'description' ? recruitmentPayload(changes) : changes;
+        const res = await fetch(API_BASE + '/api/admin/club/' + clubId + '/' + key, {
+          method: 'PATCH', headers: headers(), body: JSON.stringify({ version, changes: payload })
         });
         const data = await res.json().catch(() => null);
         if (res.status === 409 && data?.statuscode === '100-1') {
-          await reviewConflict(changes);
+          await section.review(changes);
           return;
         }
         if (!res.ok) throw new Error(data?.message || '요청 실패 (HTTP ' + res.status + ')');
         const saved = data?.data?.club;
-        if (!isUpdatedInfo(saved)) {
-          version = null;
+        if (!isNewer(saved, key) || !section.valid(saved)) {
+          versions[key] = null;
           throw new Error('저장 결과를 확인할 수 없습니다. 화면을 다시 열어 주세요.');
         }
-        setBaseline(saved);
-        showResult('infoResult', true, '저장됨');
+        section.apply(saved);
+        // 같은 시점에 조회한 두 영역에서 내 저장 한 건만 추가된 경우에만 버전을 공유한다.
+        // 충돌 재조회로 기준이 갈라졌다면 다른 영역의 초안은 별도로 충돌을 확인한다.
+        const other = key === 'info' ? 'description' : 'info';
+        if (versions[other] === version && saved.version === version + 1) versions[other] = saved.version;
+        showResult(section.result, true, '저장됨');
       } catch (e) {
-        showResult('infoResult', false, e.message || '요청 실패');
+        showResult(section.result, false, e.message || '요청 실패');
       } finally {
-        for (const id of Object.values(infoFields)) document.getElementById(id).disabled = false;
-        btn.disabled = false;
-        btn.textContent = '약력 저장';
+        for (const id of section.fields) document.getElementById(id).disabled = false;
+        for (const area of Object.values(sections)) document.getElementById(area.button).disabled = false;
+        btn.textContent = label;
       }
-    };
+    }
 
-    document.getElementById('btnUpdateDescription').onclick = async function() {
-      if (!clubId) return;
-      const btn = this;
-      const resultEl = document.getElementById('descResult');
-      resultEl.classList.add('hidden');
-      btn.disabled = true;
-      btn.textContent = '저장 중...';
-      const start = document.getElementById('editRecruitmentStart').value;
-      const end = document.getElementById('editRecruitmentEnd').value;
-      const body = {
-        recruitmentStart: start ? new Date(start).toISOString() : null,
-        recruitmentEnd: end ? new Date(end).toISOString() : null,
-        recruitmentTarget: document.getElementById('editRecruitmentTarget').value || null,
-        externalApplicationUrl: document.getElementById('editExternalUrl').value || null
-      };
-      try {
-        const res = await fetch(API_BASE + '/api/admin/club/' + clubId + '/description', { method: 'PUT', headers: headers(), body: JSON.stringify(body) });
-        const data = await res.json();
-        const msg = res.ok ? '저장됨' : (data.message || '요청 실패 (HTTP ' + res.status + ')');
-        showResult('descResult', res.ok, msg);
-      } catch (e) {
-        showResult('descResult', false, e.message || '요청 실패');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '모집정보 저장';
-      }
-    };
+    for (const [key, section] of Object.entries(sections)) {
+      document.getElementById(section.button).onclick = () => saveSection(key);
+    }
 
     function currentSemester() {
       const now = new Date();

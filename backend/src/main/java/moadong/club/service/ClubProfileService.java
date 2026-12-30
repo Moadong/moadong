@@ -10,12 +10,14 @@ import moadong.club.payload.dto.ClubCalendarEventResult;
 import moadong.club.payload.dto.ClubDetailedResult;
 import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
+import moadong.club.payload.request.ClubRecruitmentInfoPatchRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.club.payload.request.ClubStateUpdateRequest;
 import moadong.club.payload.response.ClubCalendarEventsResponse;
 import moadong.club.payload.response.ClubDetailedResponse;
 import moadong.club.payload.response.ClubInfoPatchResponse;
 import moadong.club.payload.response.ClubListResponse;
+import moadong.club.payload.response.ClubRecruitmentInfoPatchResponse;
 import moadong.club.repository.ClubDetailRepository;
 import moadong.club.repository.ClubDetailRepository.ClubWithCalendar;
 import moadong.club.repository.ClubRepository;
@@ -32,6 +34,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Optional;
@@ -53,8 +57,7 @@ public class ClubProfileService {
 
     @Transactional
     public void updateClubInfo(ClubInfoRequest request, CustomUserDetails user) {
-        Club club = clubRepository.findClubByUserId(user.getId())
-                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+        Club club = findOwnedClub(user);
         validateClubNameUnique(club.getId(), request.name());
         club.update(request);
         Club saved = saveClub(club);
@@ -63,24 +66,19 @@ public class ClubProfileService {
 
     @Transactional
     public ClubInfoPatchResponse patchClubInfo(ClubInfoPatchRequest request, CustomUserDetails user) {
-        Club club = clubRepository.findClubByUserId(user.getId())
-                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+        Club club = findOwnedClub(user);
         return patchClubInfo(club, request, user);
     }
 
     @Transactional
     public ClubInfoPatchResponse patchClubInfoByClubId(String clubId, ClubInfoPatchRequest request,
                                                       CustomUserDetails user) {
-        Club club = clubRepository.findClubById(ObjectIdConverter.convertString(clubId))
-                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+        Club club = findClub(clubId);
         return patchClubInfo(club, request, user);
     }
 
     private ClubInfoPatchResponse patchClubInfo(Club club, ClubInfoPatchRequest request, CustomUserDetails user) {
-        // 조회 이후의 변경은 여기서, 이 검사 이후의 동시 쓰기는 저장소의 @Version으로 막는다.
-        if (club.getVersion() == null || club.getVersion() != request.version()) {
-            throw new RestApiException(ErrorCode.CONCURRENCY_CONFLICT);
-        }
+        checkVersion(club, request.version());
         validateClubNameUnique(club.getId(), request.changes().name());
         club.patchInfo(request.changes());
         Club saved = saveClub(club);
@@ -88,28 +86,82 @@ public class ClubProfileService {
         return ClubInfoPatchResponse.of(saved);
     }
 
-    public void updateClubRecruitmentInfo(ClubRecruitmentInfoUpdateRequest request,
-                                          CustomUserDetails user) {
-        Club club = clubRepository.findClubByUserId(user.getId())
-                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+    @Transactional
+    public void updateClubRecruitmentInfo(ClubRecruitmentInfoUpdateRequest request, CustomUserDetails user) {
+        Club club = findOwnedClub(user);
         club.update(request);
-        boolean changed = recruitmentStateCalculator.calculate(
-                club,
-                club.getClubRecruitmentInformation().getRecruitmentStart(),
-                club.getClubRecruitmentInformation().getRecruitmentEnd()
-        );
-        club.getClubRecruitmentInformation().updateLastModifiedDate();
+        saveRecruitment(club, user, request.shouldSendNotification());
+    }
+
+    @Transactional
+    public void updateClubRecruitmentInfoByClubId(String clubId, ClubRecruitmentInfoUpdateRequest request,
+                                                  CustomUserDetails user) {
+        Club club = findClub(clubId);
+        club.update(request);
+        saveRecruitment(club, user, request.shouldSendNotification());
+    }
+
+    @Transactional
+    public ClubRecruitmentInfoPatchResponse patchClubRecruitmentInfo(ClubRecruitmentInfoPatchRequest request,
+                                                                     CustomUserDetails user) {
+        return patchRecruitment(findOwnedClub(user), request, user);
+    }
+
+    @Transactional
+    public ClubRecruitmentInfoPatchResponse patchClubRecruitmentInfoByClubId(
+            String clubId, ClubRecruitmentInfoPatchRequest request, CustomUserDetails user) {
+        return patchRecruitment(findClub(clubId), request, user);
+    }
+
+    private Club findOwnedClub(CustomUserDetails user) {
+        return clubRepository.findClubByUserId(user.getId())
+                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+    }
+
+    private Club findClub(String clubId) {
+        return clubRepository.findClubById(ObjectIdConverter.convertString(clubId))
+                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
+    }
+
+    private ClubRecruitmentInfoPatchResponse patchRecruitment(Club club, ClubRecruitmentInfoPatchRequest request,
+                                                              CustomUserDetails user) {
+        checkVersion(club, request.version());
+        club.getClubRecruitmentInformation().patchRecruitment(request.changes());
+        return ClubRecruitmentInfoPatchResponse.of(saveRecruitment(club, user, request.sendNotification()));
+    }
+
+    private void checkVersion(Club club, long version) {
+        // 조회 이후 변경은 여기서, 검사 이후의 동시 쓰기는 저장소의 @Version으로 막는다.
+        if (club.getVersion() == null || club.getVersion() != version) {
+            throw new RestApiException(ErrorCode.CONCURRENCY_CONFLICT);
+        }
+    }
+
+    private Club saveRecruitment(Club club, CustomUserDetails user, boolean sendNotification) {
+        var info = club.getClubRecruitmentInformation();
+        boolean changed = recruitmentStateCalculator.calculate(club, info.getRecruitmentStart(), info.getRecruitmentEnd());
+        info.updateLastModifiedDate();
         Club saved = clubRepository.save(club);
         javers.commit(user.getUsername(), saved);
-
-        if (changed && request.shouldSendNotification()) {
-            pushNotificationPort.send(
-                    recruitmentStateNotificationBuilder.build(
-                            club,
-                            club.getClubRecruitmentInformation().getClubRecruitmentStatus()
-                    )
-            );
+        if (changed && sendNotification) {
+            notifyAfterCommit(club);
         }
+        return saved;
+    }
+
+    private void notifyAfterCommit(Club club) {
+        var payload = recruitmentStateNotificationBuilder.build(club,
+                club.getClubRecruitmentInformation().getClubRecruitmentStatus());
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            pushNotificationPort.send(payload);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                pushNotificationPort.send(payload);
+            }
+        });
     }
 
     public ClubListResponse getAllClubsForAdmin() {
@@ -187,31 +239,6 @@ public class ClubProfileService {
         club.update(request);
         Club saved = saveClub(club);
         javers.commit(user.getUsername(), saved);
-    }
-
-    @Transactional
-    public void updateClubRecruitmentInfoByClubId(String clubId, ClubRecruitmentInfoUpdateRequest request,
-                                                  CustomUserDetails user) {
-        ObjectId objectId = ObjectIdConverter.convertString(clubId);
-        Club club = clubRepository.findClubById(objectId)
-                .orElseThrow(() -> new RestApiException(ErrorCode.CLUB_NOT_FOUND));
-        club.update(request);
-        boolean changed = recruitmentStateCalculator.calculate(
-                club,
-                club.getClubRecruitmentInformation().getRecruitmentStart(),
-                club.getClubRecruitmentInformation().getRecruitmentEnd()
-        );
-        club.getClubRecruitmentInformation().updateLastModifiedDate();
-        Club saved = clubRepository.save(club);
-        javers.commit(user.getUsername(), saved);
-        if (changed && request.shouldSendNotification()) {
-            pushNotificationPort.send(
-                    recruitmentStateNotificationBuilder.build(
-                            club,
-                            club.getClubRecruitmentInformation().getClubRecruitmentStatus()
-                    )
-            );
-        }
     }
 
     @Transactional

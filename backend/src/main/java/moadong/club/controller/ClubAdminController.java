@@ -7,10 +7,12 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import moadong.club.payload.request.ClubInfoPatchRequest;
 import moadong.club.payload.request.ClubInfoRequest;
+import moadong.club.payload.request.ClubRecruitmentInfoPatchRequest;
 import moadong.club.payload.request.ClubRecruitmentInfoUpdateRequest;
 import moadong.club.payload.request.ClubStateUpdateRequest;
 import moadong.club.payload.response.ClubInfoPatchResponse;
 import moadong.club.payload.response.ClubListResponse;
+import moadong.club.payload.response.ClubRecruitmentInfoPatchResponse;
 import moadong.club.service.ClubProfileService;
 import moadong.global.payload.Response;
 import moadong.user.annotation.CurrentUser;
@@ -59,6 +61,17 @@ public class ClubAdminController {
             @PathVariable String clubId,
             @RequestBody @Valid ClubInfoPatchRequest request) {
         return Response.ok(clubProfileService.patchClubInfoByClubId(clubId, request, user));
+    }
+
+    @PatchMapping("/club/{clubId}/description")
+    @Operation(summary = "조회 버전을 확인하고 지정한 동아리 모집정보의 변경 항목만 수정합니다. DEVELOPER 역할 필요.",
+            description = "모집 시작일과 종료일은 함께 변경합니다. 생략은 유지, null은 삭제입니다.")
+    @SecurityRequirement(name = "BearerAuth")
+    public ResponseEntity<Response<ClubRecruitmentInfoPatchResponse>> patchClubRecruitmentInfo(
+            @CurrentUser CustomUserDetails user,
+            @PathVariable String clubId,
+            @RequestBody ClubRecruitmentInfoPatchRequest request) {
+        return Response.ok(clubProfileService.patchClubRecruitmentInfoByClubId(clubId, request, user));
     }
 
     @PutMapping("/club/{clubId}/description")
