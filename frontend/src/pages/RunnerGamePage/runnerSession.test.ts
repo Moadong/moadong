@@ -65,6 +65,15 @@ describe('expireSession', () => {
     expect(localStorage.getItem(NICKNAME_KEY)).toBeNull();
   });
 
+  it('한국 시간 자정 정각부터 이전 날짜 기록이 만료된다', () => {
+    jest.setSystemTime(BEFORE_MIDNIGHT_KST);
+    seedTodayRecord();
+    refreshSessionExpiry();
+    jest.setSystemTime(Date.UTC(2026, 11, 13, 15));
+    expireSession();
+    expect(localStorage.getItem(SESSION_ID_KEY)).toBeNull();
+  });
+
   it('자정 전이면 그대로 둔다', () => {
     jest.setSystemTime(BEFORE_MIDNIGHT_KST);
     seedTodayRecord();

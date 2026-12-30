@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { postRunnerScore } from '@/apis/runner';
 import { ApiError, NetworkError } from '@/errors';
+import { runnerDayStart } from '@/utils/runnerTime';
 import {
   getRunnerScoreRejectionCode,
   usePostRunnerScore,
@@ -19,7 +20,9 @@ jest.mock('@/apis/runner', () => ({
 }));
 
 describe('usePostRunnerScore', () => {
+  afterEach(() => localStorage.removeItem('sessionId'));
   it('응답 전에 언마운트돼도 저장 성공이면 onSaved가 점수와 함께 불린다', async () => {
+    localStorage.setItem('sessionId', 'sid');
     let resolveSave: () => void = () => {};
     jest.mocked(postRunnerScore).mockReturnValue(
       new Promise<void>((resolve) => {
@@ -40,7 +43,15 @@ describe('usePostRunnerScore', () => {
 
     act(() => {
       result.current.mutate(
-        { nickname: '러너', score: 700, sessionId: 'sid', runToken: 'tok' },
+        {
+          day: runnerDayStart(),
+          request: {
+            nickname: '러너',
+            score: 700,
+            sessionId: 'sid',
+            runToken: 'tok',
+          },
+        },
         { onSuccess: onCallSuccess },
       );
     });
