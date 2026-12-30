@@ -20,9 +20,9 @@ import ClubInfoEditTabMobile from '@/pages/AdminPage/tabs/ClubInfoEditTab/ClubIn
 import MakeTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/MakeTags/MakeTags';
 import SelectTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/SelectTags/SelectTags';
 import * as Styled from './ClubInfoEditTab.styles';
+import DivisionField from './components/DivisionField/DivisionField';
 import useClubInfoEdit, {
   categories,
-  divisions,
   EDITABLE_SNS_PLATFORMS,
 } from './hooks/useClubInfoEdit';
 
@@ -35,6 +35,7 @@ const ClubInfoEditTab = () => {
     setClubName,
     introduction,
     setIntroduction,
+    savedDivision,
     selectedDivision,
     setSelectedDivision,
     selectedCategory,
@@ -70,6 +71,9 @@ const ClubInfoEditTab = () => {
           setClubName={setClubName}
           introduction={introduction}
           setIntroduction={setIntroduction}
+          savedDivision={savedDivision}
+          selectedDivision={selectedDivision}
+          setSelectedDivision={setSelectedDivision}
           selectedCategory={selectedCategory}
           setSelectedCategory={setSelectedCategory}
           clubTags={clubTags}
@@ -97,7 +101,7 @@ const ClubInfoEditTab = () => {
             <Button
               width='135px'
               animated
-              disabled={isPending}
+              disabled={!isDirty || isPending}
               onClick={handleUpdateClub}
             >
               {saveLabel}
@@ -140,10 +144,10 @@ const ClubInfoEditTab = () => {
             }}
           />
 
-          <SelectTags
-            label='분류'
-            tags={divisions}
-            selected={selectedDivision}
+          <DivisionField
+            value={selectedDivision}
+            savedDivision={savedDivision}
+            isPending={isPending}
             onChange={setSelectedDivision}
           />
 

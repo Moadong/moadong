@@ -9,24 +9,6 @@ import { SNSPlatform } from '@/types/club';
 import { createUuid } from '@/utils/createUuid';
 import { validateSocialLink } from '@/utils/validateSocialLink';
 
-const DIVISION_LABELS: Record<string, string> = {
-  중동: '중앙동아리',
-  과동: '과동아리',
-};
-
-export const divisions = [
-  {
-    value: '중동',
-    label: DIVISION_LABELS['중동'],
-    color: TAG_COLORS['중동'],
-  },
-  {
-    value: '과동',
-    label: DIVISION_LABELS['과동'],
-    color: TAG_COLORS['과동'],
-  },
-];
-
 export const categories = [
   { value: '봉사', label: '봉사', color: TAG_COLORS['봉사'] },
   { value: '종교', label: '종교', color: TAG_COLORS['종교'] },
@@ -93,6 +75,7 @@ const useClubInfoEdit = () => {
     setClubName: (name: string) => edit({ name }),
     introduction: draft.introduction,
     setIntroduction: (introduction: string) => edit({ introduction }),
+    savedDivision: saved.division,
     selectedDivision: draft.division,
     setSelectedDivision: (division: string) => edit({ division }),
     selectedCategory: draft.category,
