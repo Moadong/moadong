@@ -1,6 +1,6 @@
 package moadong.club;
 
-import static moadong.club.ClubDescriptionFixture.*;
+import static moadong.fixture.ClubDescriptionFixture.*;
 import static moadong.club.ClubDescriptionMvc.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;

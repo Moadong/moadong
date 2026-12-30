@@ -1,6 +1,6 @@
 package moadong.club;
 
-import static moadong.club.ClubDescriptionFixture.USER_ID;
+import static moadong.fixture.ClubDescriptionFixture.USER_ID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

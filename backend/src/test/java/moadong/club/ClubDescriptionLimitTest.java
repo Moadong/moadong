@@ -1,6 +1,6 @@
 package moadong.club;
 
-import static moadong.club.ClubDescriptionFixture.*;
+import static moadong.fixture.ClubDescriptionFixture.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,7 +27,7 @@ import org.springframework.http.HttpStatus;
 class ClubDescriptionLimitTest {
     static Stream<Arguments> boundaries() {
         return Arrays.stream(Field.values()).flatMap(field -> {
-            int max = field.limit;
+            int max = field.limit();
             return Stream.of(
                     Arguments.of(field, "신규 상한 직전", 0, max - 1, true),
                     Arguments.of(field, "신규 상한 일치", 0, max, true),
@@ -54,8 +54,8 @@ class ClubDescriptionLimitTest {
     @ParameterizedTest
     @EnumSource(Field.class)
     void 기존_장문과_같은_길이의_다른_본문은_허용한다(Field field) {
-        int length = field.limit + 100;
-        accept(existing(field.value(length)), field.withText.apply("나".repeat(length)));
+        int length = field.limit() + 100;
+        accept(existing(field.value(length)), field.value("나".repeat(length)));
     }
 
     @Test
@@ -117,6 +117,6 @@ class ClubDescriptionLimitTest {
     private static void reject(Club club, ClubDescriptionDto next, Field field) {
         RestApiException error = assertThrows(RestApiException.class, () -> club.update(request(next)));
         assertThat(error.getErrorCode().getHttpStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(error.getErrorCode().getCode()).isEqualTo(field.errorCode);
+        assertThat(error.getErrorCode().getCode()).isEqualTo(field.errorCode());
     }
 }

@@ -1,7 +1,7 @@
 package moadong.club;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static moadong.club.ClubDescriptionFixture.*;
+import static moadong.fixture.ClubDescriptionFixture.*;
 import static moadong.club.ClubDescriptionMvc.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -560,18 +560,18 @@ class ClubDescriptionMongoTest {
     @ParameterizedTest(name = "{0} 장문 축소 저장 후 1자 증가")
     @EnumSource(Field.class)
     void 축소해_저장한_장문을_다시_늘릴_수_없다(Field field) throws Exception {
-        Club saved = repository.save(existing(field.value(field.limit + 100)));
-        saveAndReload(saved, field.value(field.limit + 50));
-        rejectAndKeep(saved, field.value(field.limit + 51));
+        Club saved = repository.save(existing(field.value(field.limit() + 100)));
+        saveAndReload(saved, field.value(field.limit() + 50));
+        rejectAndKeep(saved, field.value(field.limit() + 51));
     }
 
     @ParameterizedTest(name = "{0} 정상 범위 복귀 후 상한 재적용")
     @EnumSource(Field.class)
     void 정상_범위로_줄여_저장하면_상한까지만_다시_작성할_수_있다(Field field) throws Exception {
-        Club saved = repository.save(existing(field.value(field.limit + 100)));
-        saveAndReload(saved, field.value(field.limit - 20));
-        saveAndReload(saved, field.value(field.limit));
-        rejectAndKeep(saved, field.value(field.limit + 1));
+        Club saved = repository.save(existing(field.value(field.limit() + 100)));
+        saveAndReload(saved, field.value(field.limit() - 20));
+        saveAndReload(saved, field.value(field.limit()));
+        rejectAndKeep(saved, field.value(field.limit() + 1));
     }
 
     private void saveAndReload(Club saved, ClubDescriptionDto next) throws Exception {
@@ -877,17 +877,17 @@ class ClubDescriptionMongoTest {
     @ParameterizedTest
     @EnumSource(Field.class)
     void 부분_수정도_축소_저장_직후_상한을_재검증한다(Field field) throws Exception {
-        var saved = repository.save(existing(field.value(field.limit + 100)));
-        var next = field.value(field.limit + 50);
+        var saved = repository.save(existing(field.value(field.limit() + 100)));
+        var next = field.value(field.limit() + 50);
         var changes = Map.of("description", next);
         assertThat(status(mvc.patch(PROFILE, saved.getId(), patch(saved.getVersion(), changes)))).isEqualTo(200);
         var current = reload(saved);
         assertThat(ClubDescriptionDto.from(current.getClubDescription())).isEqualTo(next);
         var rejected = mvc.patch(ADMIN, saved.getId(), patch(current.getVersion(),
-                Map.of("name", "저장하면 안 되는 이름", "description", field.value(field.limit + 51))));
+                Map.of("name", "저장하면 안 되는 이름", "description", field.value(field.limit() + 51))));
         assertThat(status(rejected)).isEqualTo(400);
         assertThat(JSON.readTree(rejected.getResponse().getContentAsByteArray()).path("statuscode").asText())
-                .isEqualTo(field.errorCode);
+                .isEqualTo(field.errorCode());
         assertThat(reload(saved)).usingRecursiveComparison().isEqualTo(current);
         verify(javers).commit(any(), any(Club.class));
     }
