@@ -1,5 +1,6 @@
 import { ChangeEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { inStudentApp } from '@/apis/auth/appSession';
 import LogoEditIcon from '@/assets/images/icons/logo_edit_icon.svg?react';
 import RefreshIcon from '@/assets/images/icons/refresh_icon.svg?react';
 import defaultProfileImage from '@/assets/images/logos/default_profile_image.svg';
@@ -20,12 +21,17 @@ import {
 import useDevice from '@/hooks/useDevice';
 import { colors } from '@/styles/theme/colors';
 import generateNickname from '@/utils/generateOnboardingNickname';
+import { requestNavigateBack } from '@/utils/webviewBridge';
 import * as Styled from './ProfileSetupPage.styles';
 
 const MAX_NICKNAME_LENGTH = 20;
 
 const ProfileSetupPage = () => {
   const navigate = useNavigate();
+  const finishSetup = () => {
+    if (inStudentApp() && requestNavigateBack()) return;
+    navigate('/', { replace: true });
+  };
   const { isMobile, isTablet } = useDevice();
   const isMobileOrTablet = isMobile || isTablet;
 
@@ -106,17 +112,14 @@ const ProfileSetupPage = () => {
     if (!trimmed) return;
     try {
       await updateProfile(trimmed);
-      navigate('/', { replace: true });
+      finishSetup();
     } catch {
       setErrorToast('저장에 실패했어요. 다시 시도해 주세요.');
     }
   };
 
   const topBar = isMobileOrTablet ? (
-    <WebviewTopBar
-      title='프로필 설정'
-      onBack={() => navigate('/', { replace: true })}
-    />
+    <WebviewTopBar title='프로필 설정' onBack={() => finishSetup()} />
   ) : (
     <Header />
   );

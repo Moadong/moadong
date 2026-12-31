@@ -8,6 +8,7 @@ import { FloatingButtonGroup } from '@/components/common/FloatingButtonGroup/Flo
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { ScrollToTop } from '@/hooks/Scroll/ScrollToTop';
 import AppRoutes from '@/routes/AppRoutes';
+import StudentWebGate from '@/routes/StudentWebGate';
 import GlobalStyles from '@/styles/Global.styles';
 import { theme } from '@/styles/theme';
 import WebviewGlobalStyles from '@/styles/WebviewGlobal.styles';
@@ -49,10 +50,15 @@ const App = () => {
           <ThemeProvider theme={theme}>
             <BrowserRouter>
               <ScrollToTop />
-              <FloatingButtonGroup />
-              <DesignFeedbackToolbar />
-              <FeedbackPromptHost />
-              <AppRoutes />
+              <StudentWebGate
+                enabled={import.meta.env.VITE_STUDENT_WEB_HOME_ONLY === 'true'}
+                webview={isInAppWebView() && !!window.ReactNativeWebView}
+              >
+                <FloatingButtonGroup />
+                <DesignFeedbackToolbar />
+                <FeedbackPromptHost />
+                <AppRoutes />
+              </StudentWebGate>
             </BrowserRouter>
           </ThemeProvider>
         </PersistQueryClientProvider>

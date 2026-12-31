@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { inStudentApp, logoutApp } from '@/apis/auth/appSession';
 import ChevronIcon from '@/assets/images/icons/menu/chevron.svg?react';
 import mailboxIllustration from '@/assets/images/menu/mailbox_illustration.png';
 import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
@@ -82,6 +83,11 @@ const MenuPage = () => {
           </>
         )}
 
+        {inStudentApp() && (
+          <Styled.AdminButton type='button' onClick={logoutApp}>
+            로그아웃
+          </Styled.AdminButton>
+        )}
         <Styled.AdminButton
           type='button'
           onClick={() => navigate('/admin/login')}
