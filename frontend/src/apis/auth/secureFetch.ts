@@ -27,6 +27,12 @@ async function refreshCurrent(
   const replaced = async () =>
     (await currentSessionToken(revision)) !== previous;
   if (await replaced()) return revision;
+  if (navigator.locks) {
+    // Web Lock을 넘겨받아도 다른 탭의 저장소 변경이 아직 보이지 않을 수 있다.
+    // 다음 작업에서 다시 확인해 이미 갱신했거나 계정이 바뀐 경우 전송을 중단한다.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (await replaced()) return revision;
+  }
   let fresh: string;
   try {
     fresh = await refreshAccessToken();

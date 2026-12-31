@@ -346,3 +346,54 @@ it('검증 실패로 중단한 제출은 수동 재확인 성공 후에도 재�
     'POST',
   ]);
 });
+
+it.each(['rotation', 'switch', 'logout'] as const)(
+  'Web Lock 획득 다음 작업에서 다른 탭의 %s 변경이 보이면 이전 세션으로 갱신하지 않는다',
+  async (mode) => {
+    const rev = sessionRevision();
+    let propagated!: Promise<void>;
+    const lock = jest.fn((_name: string, run: () => Promise<unknown>) => {
+      // 잠금을 얻었지만 아직 이 탭의 저장소에는 이전 토큰이 보인다.
+      propagated = new Promise<void>((resolve) => {
+        setTimeout(() => {
+          if (mode === 'rotation') change(next);
+          else change(mode === 'switch' ? jwt('B', 1) : null, false);
+          resolve();
+        }, 0);
+      });
+      return run();
+    });
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: lock },
+    });
+    try {
+      request.mockImplementation(async (url: string, init: RequestInit) => {
+        if (url.endsWith('/refresh'))
+          return new Response(null, { status: 503 });
+        if (url.endsWith('/find/club')) return response(id);
+        return new Response(null, {
+          status:
+            new Headers(init.headers).get('Authorization') === 'Bearer ' + next
+              ? 200
+              : 401,
+        });
+      });
+      const sent = await allowPersonalInformation(rev).then(
+        () => true,
+        () => false,
+      );
+      await propagated;
+      expect(lock).toHaveBeenCalledTimes(1);
+      expect(request.mock.calls.some(([url]) => url.endsWith('/refresh'))).toBe(
+        false,
+      );
+      expect(sent).toBe(mode === 'rotation');
+      expect(
+        request.mock.calls.filter(([, init]) => init.method === 'PUT'),
+      ).toHaveLength(mode === 'rotation' ? 2 : 1);
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  },
+);
