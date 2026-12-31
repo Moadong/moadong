@@ -358,12 +358,10 @@
         v = [];
       }
     }
-    return (Array.isArray(v) ? v : [])
-      .slice(0, 3)
-      .map((x) => ({
-        nickname: String(x?.nickname ?? '').trim() || '익명',
-        score: Math.max(0, Math.round(Number(x?.score) || 0)),
-      }));
+    return (Array.isArray(v) ? v : []).slice(0, 3).map((x) => ({
+      nickname: String(x?.nickname ?? '').trim() || '익명',
+      score: Math.max(0, Math.round(Number(x?.score) || 0)),
+    }));
   };
 
   class WinnerBanner extends HTMLElement {
