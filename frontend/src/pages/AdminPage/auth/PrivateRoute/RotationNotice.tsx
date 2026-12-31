@@ -4,8 +4,8 @@ import {
   rotationStatus,
   subscribeRotation,
 } from '@/apis/auth/adminSession';
+import BlockingSessionDialog from '@/components/common/BlockingSessionDialog/BlockingSessionDialog';
 import * as Styled from '@/components/common/ClubConflictDialog/ClubConflictDialog.styles';
-import BlockingSessionDialog from '@/components/common/ClubSessionDialog/BlockingSessionDialog';
 
 // 기존 편집기를 그대로 둬서 재확인 뒤에도 입력값과 포커스가 유지된다.
 export default function RotationNotice() {

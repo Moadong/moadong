@@ -8,8 +8,8 @@ import {
   ResumeSessionContext,
 } from '@/hooks/useAdminSession';
 import useAuth from '@/hooks/useAuth';
+import SessionChangedNotice from '@/pages/AdminPage/components/SessionChangedNotice/SessionChangedNotice';
 import RotationNotice from './RotationNotice';
-import SessionChangedNotice from './SessionChangedNotice';
 
 const draftPaths = [
   '/admin/club-info',

@@ -12,10 +12,10 @@ import { useGetClubDetail } from '@/hooks/Queries/useClub';
 import { useAdminSession } from '@/hooks/useAdminSession';
 import AdminContactFloatingButton from '@/pages/AdminPage/components/AdminContactFloatingButton/AdminContactFloatingButton';
 import PersonalInfoConsentModal from '@/pages/AdminPage/components/PersonalInfoConsentModal/PersonalInfoConsentModal';
+import SessionChangedNotice from '@/pages/AdminPage/components/SessionChangedNotice/SessionChangedNotice';
 import SideBar from '@/pages/AdminPage/components/SideBar/SideBar';
 import { useAdminClubId } from '@/store/useAdminClubStore';
 import * as Styled from './AdminPage.styles';
-import SessionChangedNotice from './auth/PrivateRoute/SessionChangedNotice';
 
 const AdminPage = () => {
   // 입력란을 가리지 않도록 이 두 화면은 본문에서 문의 링크를 제공한다.

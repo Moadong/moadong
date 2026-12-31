@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import BlockingSessionDialog from '@/components/common/BlockingSessionDialog/BlockingSessionDialog';
 import * as Styled from '@/components/common/ClubConflictDialog/ClubConflictDialog.styles';
-import BlockingSessionDialog from './BlockingSessionDialog';
 
 // 편집기를 언마운트하면 모바일 하위 화면의 입력이 사라진다. 기존 화면은 가리고 조작을 막는다.
 export default function ClubSessionDialog({
