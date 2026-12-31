@@ -23,6 +23,7 @@ const useClubIntroEdit = () => {
     hasConflict,
     isPending,
     conflict,
+    resume,
     setSubpageOpen,
     clubDetail,
   } = useClubInfoDraft();
@@ -89,6 +90,7 @@ const useClubIntroEdit = () => {
     saveLabel,
     isPending,
     conflict,
+    resume,
     setSubpageOpen,
     handleUpdateClub,
     handleUpdateClubWithAwards: (awards: Award[]) =>

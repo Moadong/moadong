@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { ApiError } from '@/errors';
 import { useUpdateClubDetail } from '@/hooks/Queries/useClub';
+import useClubSaveGuard from '@/hooks/useClubSaveGuard';
 import {
   diff,
   Field,
@@ -36,9 +37,10 @@ function initialState(club: ClubDetail | null) {
 
 export default function useClubInfoDraft() {
   const clubDetail = useOutletContext<ClubDetail | null>();
-  const { mutate, isPending } = useUpdateClubDetail(clubDetail?.id);
+  const { mutate, isPending } = useUpdateClubDetail();
   const pending = useRef(false);
   const [state, setState] = useState(() => initialState(clubDetail));
+  const guard = useClubSaveGuard(state.id);
   const [lastDetail, setLastDetail] = useState(clubDetail);
   const [subpageOpen, setSubpageOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -98,13 +100,13 @@ export default function useClubInfoDraft() {
     partial?: Partial<Fields>,
     onSaved?: () => void,
   ) => {
-    if (isPending || pending.current) return;
+    if (!guard.current() || isPending || pending.current) return;
     if (field) {
       setDismissed(false);
       return;
     }
     if (
-      !clubDetail?.id ||
+      !state.id ||
       version == null ||
       !Number.isSafeInteger(version) ||
       version < 0
@@ -130,10 +132,11 @@ export default function useClubInfoDraft() {
     if (partial) edit(partial);
     pending.current = true;
     mutate(
-      { version, changes },
+      { expectedClubId: state.id, version, changes },
       {
         onSuccess: ({ kind, club }) => {
           pending.current = false;
+          if (!guard.current()) return;
           const latest = readFields(club);
           setState((prev) =>
             prev.id !== club.id
@@ -172,6 +175,7 @@ export default function useClubInfoDraft() {
                 ? { ...prev, retryFields: submittedFields }
                 : prev,
             );
+          if (guard.handleError(error, alert)) return;
           if (error instanceof ApiError && error.errorCode === '600-11') {
             alert(
               '이미 사용 중인 동아리 이름입니다. 다른 이름을 입력해주세요.',
@@ -193,7 +197,8 @@ export default function useClubInfoDraft() {
     saveLabel: retryLabel ?? '저장하기',
     retryingAwards: retryFields.includes('awards'),
     hasConflict: !!field,
-    isPending,
+    resume: guard.resume,
+    isPending: isPending || !!guard.resume,
     conflict,
     setSubpageOpen,
   };

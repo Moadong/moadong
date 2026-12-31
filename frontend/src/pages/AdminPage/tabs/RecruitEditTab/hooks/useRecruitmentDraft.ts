@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { RECRUIT_TARGET_MAX } from '@/constants/adminFieldLimits';
 import { useUpdateClubDescription } from '@/hooks/Queries/useClub';
+import useClubSaveGuard from '@/hooks/useClubSaveGuard';
 import { ClubDetail } from '@/types/club';
 import {
   periodChanges,
@@ -28,6 +29,7 @@ function diff(a: Draft, b: Draft) {
 function initial(club: ClubDetail) {
   const saved = fields(club);
   return {
+    id: club.id,
     version: club.version,
     saved,
     draft: saved,
@@ -43,6 +45,7 @@ export function useRecruitmentDraft(
   const { mutate, isPending } = useUpdateClubDescription();
   const pending = useRef(false);
   const [state, setState] = useState(() => initial(club));
+  const guard = useClubSaveGuard(state.id);
   const [dismissed, setDismissed] = useState(false);
   const { saved, draft, version } = state;
   const changed = diff(saved, draft);
@@ -76,7 +79,8 @@ export function useRecruitmentDraft(
   }
 
   function submit(onSaved: () => void) {
-    if (pending.current || isPending || !selected.length) return;
+    if (!guard.current() || pending.current || isPending || !selected.length)
+      return;
     if (conflict) {
       setDismissed(false);
       return;
@@ -103,10 +107,11 @@ export function useRecruitmentDraft(
     };
     pending.current = true;
     mutate(
-      { id: club.id, version, changes },
+      { expectedClubId: state.id, version, changes },
       {
         onSuccess: ({ kind, club: latest }) => {
           pending.current = false;
+          if (!guard.current()) return;
           const next = fields(latest);
           setState((prev) => {
             // 성공 시에는 제출 이후의 입력만, 충돌 시에는 최초 조회 이후의 입력을 보존한다.
@@ -125,6 +130,7 @@ export function useRecruitmentDraft(
             const remaining = diff(next, merged);
             const remote = diff(saved, next);
             return {
+              id: prev.id,
               saved: next,
               draft: merged,
               version: latest.version,
@@ -145,7 +151,7 @@ export function useRecruitmentDraft(
             );
           } else onSaved();
         },
-        onError: () => {
+        onError: (error) => {
           pending.current = false;
           // 충돌 후 재조회까지 실패해도 나중에 편집한 다른 항목을 재시도에 포함하지 않는다.
           setState((prev) => ({
@@ -154,6 +160,7 @@ export function useRecruitmentDraft(
               diff(prev.saved, prev.draft).includes(k),
             ),
           }));
+          if (guard.handleError(error, notify)) return;
           notify('모집 정보 수정에 실패했어요. 다시 시도해주세요.');
         },
       },
@@ -164,7 +171,8 @@ export function useRecruitmentDraft(
     draft,
     edit,
     submit,
-    canSave: !!changed.length && !isPending,
+    resume: guard.resume,
+    canSave: !guard.resume && !!changed.length && !isPending,
     saveLabel: partial
       ? selected[0] === 'period'
         ? '모집 기간만 저장'

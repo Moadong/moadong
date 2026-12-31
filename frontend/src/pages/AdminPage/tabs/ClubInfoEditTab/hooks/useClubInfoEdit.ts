@@ -34,6 +34,7 @@ const useClubInfoEdit = () => {
     hasConflict,
     isPending,
     conflict,
+    resume,
     setSubpageOpen,
   } = useClubInfoDraft();
   const socialLinks = {
@@ -110,6 +111,7 @@ const useClubInfoEdit = () => {
     saveLabel,
     isPending,
     conflict,
+    resume,
     setSubpageOpen,
   };
 };

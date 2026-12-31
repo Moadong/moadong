@@ -1,12 +1,22 @@
+import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { adminClubId, signInAdmin } from '@/mocks/adminSession';
 import '@testing-library/jest-dom';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import fetchMock from 'jest-fetch-mock';
 import { ThemeProvider } from 'styled-components';
 import { theme } from '@/styles/theme';
 import ClubInfoEditTab from './ClubInfoEditTab';
+
+beforeEach(signInAdmin);
 
 jest.mock(
   '@/assets/images/icons/input_clear_button_icon.svg',
@@ -34,7 +44,7 @@ function openEditor(width: number, division?: string | null) {
   jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
   render(<div id='modal-root' />);
   let club = {
-    id: 'club',
+    id: adminClubId,
     version: 3,
     logo: 'logo.png',
     cover: 'cover.png',
@@ -77,7 +87,9 @@ function openEditor(width: number, division?: string | null) {
         expect.stringContaining('성공'),
       ),
     );
-    expect(writes).toEqual([{ version: 3, changes }]);
+    expect(writes).toEqual([
+      { expectedClubId: adminClubId, version: 3, changes },
+    ]);
   }
   function conflict(latest: Partial<typeof club>) {
     const latestClub = { ...club, ...latest, version: 4 };
@@ -144,7 +156,9 @@ it('모바일 자유태그 단독 저장은 미저장 분류를 제외하고 선
   await user.type(screen.getAllByPlaceholderText('태그추가')[0], '사진');
   await user.click(screen.getByRole('button', { name: '저장하기' }));
   await waitFor(() =>
-    expect(writes).toEqual([{ version: 3, changes: { tags: ['사진'] } }]),
+    expect(writes).toEqual([
+      { expectedClubId: adminClubId, version: 3, changes: { tags: ['사진'] } },
+    ]),
   );
   await waitFor(() =>
     expect(screen.getByRole('button', { name: '저장하기' })).toBeEnabled(),
@@ -189,7 +203,7 @@ describe.each([390, 1280])('%ipx 분류 선택 취소와 동시 수정', (width)
         body: JSON.stringify({
           data: {
             club: {
-              id: 'club',
+              id: adminClubId,
               version: 4,
               division: '중동',
               name: '사진',
@@ -242,6 +256,7 @@ describe.each([390, 1280])('%ipx 분류 선택 취소와 동시 수정', (width)
     await user.click(saveButton());
     await waitFor(() =>
       expect(writes[1]).toEqual({
+        expectedClubId: adminClubId,
         version: 4,
         changes: { introduction: '내 소개' },
       }),
@@ -265,8 +280,49 @@ it('자유태그만 재시도한 뒤에도 미저장 분류를 취소할 수 있
   );
   await waitFor(() => expect(cancel()).toBeEnabled());
   expect(writes).toEqual(
-    [3, 4].map((version) => ({ version, changes: { tags: ['사진'] } })),
+    [3, 4].map((version) => ({
+      expectedClubId: adminClubId,
+      version,
+      changes: { tags: ['사진'] },
+    })),
   );
   await user.click(cancel());
   expect(saveButton()).toBeDisabled();
 });
+
+it.each([390, 1280])(
+  '#2715 %ipx 계정 전환 시 저장을 막고 원래 계정을 확인한 뒤에만 초안을 재개한다',
+  async (width) => {
+    const { user, writes, save } = openEditor(width);
+    await user.type(intro(), '원래 초안');
+    const changeSession = (token: string) => {
+      const key = STORAGE_KEYS.ACCESS_TOKEN;
+      const oldValue = localStorage.getItem(key);
+      localStorage.setItem(key, token);
+      fireEvent(
+        window,
+        new StorageEvent('storage', { key, oldValue, newValue: token }),
+      );
+    };
+    changeSession('other');
+    expect(saveButton()).toBeDisabled();
+    const check = screen.getByRole('button', { name: '계정 확인' });
+    const verify = (clubId: string) =>
+      fetchMock.mockResponseOnce(JSON.stringify({ data: { clubId } }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    verify('bbbbbbbbbbbbbbbbbbbbbbbb');
+    await user.click(check);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/일치하지/);
+    expect(saveButton()).toBeDisabled();
+    changeSession('back');
+    verify(adminClubId);
+    await user.click(check);
+    await waitFor(() =>
+      expect(screen.queryByText('계정 확인이 필요해요')).toBeNull(),
+    );
+    expect(intro()).toHaveValue('원래 초안');
+    expect(writes).toHaveLength(0);
+    await save({ introduction: '원래 초안' });
+  },
+);

@@ -1,5 +1,6 @@
 import Button from '@/components/common/Button/Button';
 import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
+import ClubSessionDialog from '@/components/common/ClubSessionDialog/ClubSessionDialog';
 import InputField from '@/components/common/InputField/InputField';
 import {
   CLUB_INTRODUCTION_MAX,
@@ -46,6 +47,7 @@ const ClubInfoEditTab = () => {
     setSocialLinks,
     snsErrors,
     conflict,
+    resume,
     isPending,
     saveLabel,
     setSubpageOpen,
@@ -56,7 +58,11 @@ const ClubInfoEditTab = () => {
     isDirty,
   } = useClubInfoEdit();
 
-  const conflictDialog = conflict && <ClubConflictDialog {...conflict} />;
+  const conflictDialog = resume ? (
+    <ClubSessionDialog resume={resume} />
+  ) : (
+    conflict && <ClubConflictDialog {...conflict} />
+  );
 
   if (isMobile || isTablet) {
     return (

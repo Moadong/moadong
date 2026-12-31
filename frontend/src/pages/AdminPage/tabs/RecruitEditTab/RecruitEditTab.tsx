@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { setYear } from 'date-fns';
 import Button from '@/components/common/Button/Button';
 import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
+import ClubSessionDialog from '@/components/common/ClubSessionDialog/ClubSessionDialog';
 import InputField from '@/components/common/InputField/InputField';
 import Toast from '@/components/common/Toast/Toast';
 import ToggleButton from '@/components/common/ToggleButton/ToggleButton';
@@ -34,7 +35,7 @@ function RecruitEditor({ clubDetail }: { clubDetail: ClubDetail }) {
   const trackEvent = useMixpanelTrack();
   useTrackPageView(PAGE_VIEW.RECRUITMENT_INFO_EDIT_PAGE);
   const [toastMessage, setToastMessage] = useState('');
-  const { draft, edit, submit, canSave, saveLabel, dialog } =
+  const { draft, edit, submit, canSave, saveLabel, dialog, resume } =
     useRecruitmentDraft(clubDetail, setToastMessage);
   const {
     period: { start: recruitmentStart, end: recruitmentEnd },
@@ -94,7 +95,11 @@ function RecruitEditor({ clubDetail }: { clubDetail: ClubDetail }) {
 
   return (
     <>
-      {dialog && <ClubConflictDialog {...dialog} />}
+      {resume ? (
+        <ClubSessionDialog resume={resume} />
+      ) : (
+        dialog && <ClubConflictDialog {...dialog} />
+      )}
       {isMobile || isTablet ? (
         <RecruitEditTabMobile
           recruitmentStart={recruitmentStart}

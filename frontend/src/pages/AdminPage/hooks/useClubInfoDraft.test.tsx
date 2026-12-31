@@ -5,9 +5,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import fetchMock from 'jest-fetch-mock';
 import { queryKeys } from '@/constants/queryKeys';
 import { clubQueries, useGetClubDetail } from '@/hooks/Queries/useClub';
+import { adminClubId, signInAdmin } from '@/mocks/adminSession';
 import useClubInfoEdit from '@/pages/AdminPage/tabs/ClubInfoEditTab/hooks/useClubInfoEdit';
 import useClubIntroEdit from '@/pages/AdminPage/tabs/ClubIntroEditTab/hooks/useClubIntroEdit';
 import useClubInfoDraft from './useClubInfoDraft';
+
+beforeEach(signInAdmin);
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,
@@ -19,10 +22,10 @@ jest.mock('@/feedbackPrompt/feedbackPromptController', () => ({
 jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => jest.fn());
 jest.mock('@/hooks/Mixpanel/useTrackPageView', () => jest.fn());
 
-const detailUrl = 'https://test.invalid/api/club/club';
+const detailUrl = 'https://test.invalid/api/club/' + adminClubId;
 const saveUrl = 'https://test.invalid/api/club/info';
 const original = {
-  id: 'club',
+  id: adminClubId,
   version: 12,
   name: '사진',
   category: '취미교양',
@@ -48,7 +51,7 @@ const original = {
 
 // 두 편집자가 같은 응답을 조회한 시점부터 시작한다. 백그라운드 GET은 테스트가 제어한다.
 function ClubOutlet() {
-  const { data } = useGetClubDetail('club', { enabled: false });
+  const { data } = useGetClubDetail(adminClubId, { enabled: false });
   return <Outlet context={data} />;
 }
 
@@ -56,7 +59,7 @@ function openEditor<T>(hook: () => T, club: unknown = original) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  client.setQueryData(queryKeys.club.detail('club'), club);
+  client.setQueryData(queryKeys.club.detail(adminClubId), club);
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -161,7 +164,11 @@ describe('#2675 동시 편집', () => {
     await save(client, editor.current.handleUpdateClub);
     expect(server.writes[1]).toEqual({
       method: 'PATCH',
-      body: { version: 13, changes: { name: '새 이름' } },
+      body: {
+        expectedClubId: adminClubId,
+        version: 13,
+        changes: { name: '새 이름' },
+      },
       status: 200,
     });
     expect(server.read()).toMatchObject({
@@ -192,6 +199,7 @@ describe('#2675 동시 편집', () => {
     expect(server.writes[1]).toEqual({
       method: 'PATCH',
       body: {
+        expectedClubId: adminClubId,
         version: 13,
         changes: { description: { introDescription: mine } },
       },
@@ -234,7 +242,7 @@ function expectPatch(changes: unknown) {
   }).toEqual({
     method: 'PATCH',
     version: 12,
-    keys: ['changes', 'version'],
+    keys: ['changes', 'expectedClubId', 'version'],
   });
   expect(body.changes).toEqual(changes);
 }
@@ -334,7 +342,10 @@ describe('#2675 저장 범위', () => {
     const updated = { ...original, version: 13, name: '변경된 이름' };
     fetchMock.mockResponseOnce(async () => json({ data: { club: updated } }));
     await act(async () => {
-      await client.fetchQuery({ ...clubQueries.detail('club'), staleTime: 0 });
+      await client.fetchQuery({
+        ...clubQueries.detail(adminClubId),
+        staleTime: 0,
+      });
     });
     await save(client, editor.current.handleUpdateClub);
     expectPatch({ description: { introDescription: '내 초안' } });
@@ -382,6 +393,7 @@ describe('#2675 저장 기준과 충돌 해결', () => {
     expect(fetchMock.mock.calls[1][0]).toBe(detailUrl);
     await save(client, editor.current.handleUpdateClub);
     expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({
+      expectedClubId: adminClubId,
       version: 12,
       changes: { name: '새 이름' },
     });
@@ -410,8 +422,8 @@ describe('#2675 저장 기준과 충돌 해결', () => {
     expect(
       fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body))),
     ).toEqual([
-      { version: 0, changes: { name: '첫 이름' } },
-      { version: 1, changes: { name: '두 번째' } },
+      { expectedClubId: adminClubId, version: 0, changes: { name: '첫 이름' } },
+      { expectedClubId: adminClubId, version: 1, changes: { name: '두 번째' } },
     ]);
     expect(editor.current.isDirty).toBe(false);
   });
@@ -452,6 +464,7 @@ describe('#2675 저장 기준과 충돌 해결', () => {
     server.read().description.benefits = '새 혜택';
     await save(client, editor.current.handleUpdateClub);
     expect(server.writes[1].body).toEqual({
+      expectedClubId: adminClubId,
       version: 13,
       changes: { description: { benefits: '내 혜택' } },
     });
@@ -460,6 +473,7 @@ describe('#2675 저장 기준과 충돌 해결', () => {
     expect(server.writes).toHaveLength(2);
     await save(client, editor.current.handleUpdateClub);
     expect(server.writes[2].body).toEqual({
+      expectedClubId: adminClubId,
       version: 14,
       changes: { description: { benefits: '내 혜택' } },
     });
@@ -500,10 +514,12 @@ it('충돌 후 다른 동아리 응답이 오면 캐시와 편집값을 교체�
       json({ data: { club: { ...original, id: 'other', version: 13 } } }),
     );
   await save(client, editor.current.handleUpdateClub);
-  expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
-    id: 'club',
-    version: 12,
-  });
+  expect(client.getQueryData(queryKeys.club.detail(adminClubId))).toMatchObject(
+    {
+      id: adminClubId,
+      version: 12,
+    },
+  );
   expect(editor.current.clubName).toBe('내 초안');
 });
 
@@ -515,6 +531,7 @@ it('모바일 태그 단독 저장 충돌 후 수동 재시도에도 미저장 �
   expect(editor.current.saveLabel).toBe('자유태그만 저장');
   await save(client, editor.current.handleUpdateClub);
   expect(server.writes[1].body).toEqual({
+    expectedClubId: adminClubId,
     version: 13,
     changes: { tags: ['태그'] },
   });
@@ -523,6 +540,7 @@ it('모바일 태그 단독 저장 충돌 후 수동 재시도에도 미저장 �
   expect(editor.current.isDirty).toBe(true);
   await save(client, editor.current.handleUpdateClub);
   expect(server.writes[2].body).toEqual({
+    expectedClubId: adminClubId,
     version: 14,
     changes: { name: '미저장 이름' },
   });
@@ -536,6 +554,7 @@ it('수상 단독 저장이 충돌해도 미저장 소개는 분리하고 최신
   expect(editor.current.saveLabel).toBe('수상 내역만 저장');
   await save(client, editor.current.handleUpdateClub);
   expect(server.writes[1].body).toEqual({
+    expectedClubId: adminClubId,
     version: 13,
     changes: { description: { awards: [] } },
   });
@@ -551,7 +570,7 @@ it('모바일 링크 화면을 열어 둔 동안 도착한 새 응답으로 조�
   const { editor, client } = openEditor(useClubInfoEdit);
   act(() => editor.current.setSubpageOpen(true));
   act(() => {
-    client.setQueryData(queryKeys.club.detail('club'), {
+    client.setQueryData(queryKeys.club.detail(adminClubId), {
       ...original,
       version: 13,
       name: '재조회',
@@ -593,6 +612,7 @@ it('링크 충돌 후 재조회까지 실패해도 링크만 재시도하며 이
   expect(editor.current.saveLabel).toBe('인스타그램만 저장');
   await save(client, editor.current.handleUpdateClub);
   expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({
+    expectedClubId: adminClubId,
     version: 12,
     changes: { socialLinks: { instagram: null } },
   });
@@ -621,6 +641,7 @@ describe('자유태그 입력 칸과 저장값', () => {
       act(() => editor.current.setClubName('새 이름'));
       await save(client, editor.current.handleUpdateClub);
       expect(server.writes[0].body).toEqual({
+        expectedClubId: adminClubId,
         version: 12,
         changes: { name: '새 이름' },
       });
@@ -672,6 +693,7 @@ it('두 링크의 재시도 중 하나를 원복하면 남은 플랫폼만 표�
   expect(editor.current.saveLabel).toBe('유튜브만 저장');
   await save(client, editor.current.handleUpdateClub);
   expect(server.writes[1].body).toEqual({
+    expectedClubId: adminClubId,
     version: 13,
     changes: { socialLinks: { youtube } },
   });
@@ -687,7 +709,11 @@ it('링크 외 여러 항목을 부분 저장하면 재시도할 항목의 이�
   await save(client, () => editor.current.submit('저장 실패', fields));
   expect(editor.current.saveLabel).toBe('동아리명·분과만 저장');
   await save(client, () => editor.current.submit('저장 실패'));
-  expect(server.writes[1].body).toEqual({ version: 13, changes: fields });
+  expect(server.writes[1].body).toEqual({
+    expectedClubId: adminClubId,
+    version: 13,
+    changes: fields,
+  });
   expect(editor.current.draft.introduction).toBe('미저장 소개');
 });
 
@@ -724,6 +750,7 @@ it('충돌창에서 수상과 FAQ를 표시용으로 변환해도 재저장은 �
   expect(server.writes).toHaveLength(1);
   await save(client, submit);
   expect(server.writes[1].body).toEqual({
+    expectedClubId: adminClubId,
     version: 13,
     changes: { description: { awards } },
   });

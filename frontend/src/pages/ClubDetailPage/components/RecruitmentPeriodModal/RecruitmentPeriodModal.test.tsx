@@ -1,3 +1,4 @@
+import { adminClubId, signInAdmin } from '@/mocks/adminSession';
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -14,6 +15,8 @@ import {
 import { theme } from '@/styles/theme';
 import type { ClubDetail } from '@/types/club';
 import RecruitmentPeriodModal from './RecruitmentPeriodModal';
+
+beforeEach(signInAdmin);
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,
@@ -277,5 +280,41 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
         13,
       ),
     );
+  });
+});
+
+describe('#2715 모집 기간 저장 대상', () => {
+  it('기간 연장은 모달을 열 때 조회한 동아리와 기간 한 쌍만 보낸다', async () => {
+    const id = adminClubId;
+    const writes: unknown[] = [];
+    fetchMock.mockResponse(async (request) => {
+      if (request.url.endsWith('/auth/user/find/club'))
+        return recruitmentJsonResponse({ data: { clubId: id } });
+      if (request.method !== 'PATCH') return recruitmentJsonResponse({}, 405);
+      writes.push(await request.json());
+      return recruitmentJsonResponse({
+        data: {
+          club: {
+            ...recruitmentClubMock,
+            id,
+            version: 13,
+            recruitmentEnd: extendedRecruitmentEnd,
+          },
+        },
+      });
+    });
+    const save = openModal({ id });
+    extendPeriod();
+    await save();
+    expect(writes).toEqual([
+      {
+        expectedClubId: id,
+        version: 12,
+        changes: {
+          recruitmentStart: '2030-10-01T00:00:00.000Z',
+          recruitmentEnd: '2030-10-13T09:00:00.000Z',
+        },
+      },
+    ]);
   });
 });

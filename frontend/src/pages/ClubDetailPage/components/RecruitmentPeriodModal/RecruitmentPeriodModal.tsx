@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { addDays, format, setYear } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
+import ClubSessionDialog from '@/components/common/ClubSessionDialog/ClubSessionDialog';
 import InputField from '@/components/common/InputField/InputField';
 import Modal from '@/components/common/Modal/Modal';
 import ToggleButton from '@/components/common/ToggleButton/ToggleButton';
@@ -12,6 +13,7 @@ import {
 import { ADMIN_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useUpdateClubDescription } from '@/hooks/Queries/useClub';
+import useClubSaveGuard from '@/hooks/useClubSaveGuard';
 import { ClubDetail } from '@/types/club';
 import {
   Period,
@@ -31,6 +33,7 @@ const formatShort = (date: Date | null) =>
 
 interface RecruitmentPeriodModalProps {
   isOpen: boolean;
+  adminVerified?: boolean;
   onClose: () => void;
   clubDetail: ClubDetail;
   onSuccess: () => void;
@@ -46,12 +49,14 @@ type Proposal = {
 };
 
 function PeriodEditor({
+  adminVerified = true,
   onClose,
   clubDetail,
   onSuccess,
 }: RecruitmentPeriodModalProps) {
   // 기간 연장의 기준은 모달을 연 시점에 고정한다.
   const [base, setBase] = useState<RecruitmentDetail>(clubDetail);
+  const guard = useClubSaveGuard(base.id, adminVerified);
   const [retry, setRetry] = useState<Proposal | null>(null);
   const [conflict, setConflict] = useState<'open' | 'dismissed' | null>(null);
   const pending = useRef(false);
@@ -145,7 +150,7 @@ function PeriodEditor({
   };
 
   function save(proposal: Proposal) {
-    if (pending.current || isPending) return;
+    if (!guard.current() || pending.current || isPending) return;
     if (!validVersion(base.version)) {
       alert('모집 정보를 다시 조회해주세요.');
       return;
@@ -157,10 +162,15 @@ function PeriodEditor({
     }
     pending.current = true;
     updateClubDescription(
-      { id: base.id, version: base.version, changes: periodChanges(period) },
+      {
+        expectedClubId: base.id,
+        version: base.version,
+        changes: periodChanges(period),
+      },
       {
         onSuccess: ({ kind, club }) => {
           pending.current = false;
+          if (!guard.current()) return;
           if (kind === 'conflict') {
             const latest = readPeriod(club);
             if (samePeriod(latest, period)) {
@@ -182,8 +192,9 @@ function PeriodEditor({
           onClose();
           onSuccess();
         },
-        onError: () => {
+        onError: (error) => {
           pending.current = false;
+          if (guard.handleError(error, alert)) return;
           alert('모집 기간 변경에 실패했어요. 다시 시도해주세요.');
         },
       },
@@ -223,6 +234,7 @@ function PeriodEditor({
     save({ period: { start: currentStart, end: newEnd }, actionType, days });
   };
 
+  if (guard.resume) return <ClubSessionDialog resume={guard.resume} />;
   if (conflict === 'open' && retry) {
     return (
       <ClubConflictDialog
