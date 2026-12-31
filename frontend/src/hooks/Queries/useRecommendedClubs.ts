@@ -2,7 +2,7 @@ import { useGetCardList } from '@/hooks/Queries/useClub';
 import { Club, RecruitmentStatus } from '@/types/club';
 
 /** 모집중·상시모집을 앞에 세운다. 나머지는 서버 순서 유지 */
-const RECRUITING: RecruitmentStatus[] = ['OPEN', 'ALWAYS'];
+export const RECRUITING: RecruitmentStatus[] = ['OPEN', 'ALWAYS'];
 // 같은 모집 우선순위 안에서만 시작점을 바꾼다. 평화축제는 서버 순서를 유지한다.
 const rotate = (group: Club[], start: number) => {
   const offset = Math.floor(group.length * start);

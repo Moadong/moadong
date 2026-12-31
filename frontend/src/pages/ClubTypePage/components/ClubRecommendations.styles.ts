@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import ClubStateBox from '@/components/ClubStateBox/ClubStateBox';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
@@ -7,7 +7,7 @@ import { setTypography, typography } from '@/styles/theme/typography';
 export const List = styled.ul`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -18,17 +18,15 @@ export const Card = styled(Link)`
   grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px 14px 14px;
+  padding: 12px;
   border: 1px solid ${colors.gray[300]};
-  border-radius: 16px;
+  border-radius: 18px;
   background: ${colors.base.white};
-  color: ${colors.gray[600]};
   text-decoration: none;
 
   &:hover,
   &:focus-visible {
     border-color: ${colors.gray[600]};
-    color: ${colors.gray[950]};
   }
 
   &:active {
@@ -47,7 +45,7 @@ export const Logo = styled.img`
 export const Info = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 `;
 
 export const Name = styled.strong`
@@ -106,13 +104,42 @@ export const All = styled(Retry)`
   text-underline-offset: 3px;
 `;
 
-export const Heading = styled.div`
-  display: grid;
+export const Meta = styled.div`
+  display: flex;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
+  gap: 4px;
+  color: ${colors.gray[750]};
+  ${setTypography(typography.button.button2)};
 `;
 
+/** 공통 모집 상태 배지에서 문구만 쓴다. 카드마다 오렌지 버튼이 있어 색 배지까지 두면 시선이 나뉜다. */
 export const Status = styled(ClubStateBox)`
+  && {
+    width: auto;
+    height: auto;
+    background: none;
+    color: ${colors.gray[750]};
+    ${({ state }) =>
+      state !== 'CLOSED' &&
+      css`
+        /* color-mix를 지원하지 않는 브라우저에서는 검은색으로 표시한다. */
+        color: ${colors.gray[950]};
+        color: color-mix(
+          in srgb,
+          ${colors.accent[2][950]} 65%,
+          ${colors.base.black}
+        );
+      `}
+    ${setTypography(typography.button.button2)};
+  }
+`;
+
+/** 카드 전체가 링크라서 버튼 모양만 갖춘다 */
+export const Go = styled.span`
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: ${colors.primary[900]};
   color: ${colors.gray[950]};
+  white-space: nowrap;
+  ${setTypography(typography.button.button1)};
 `;

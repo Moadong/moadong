@@ -35,7 +35,8 @@ const ClubTypePage = () => {
   const friendType = CLUB_TYPE_ORDER.find(
     (id) => id === searchParams.get('friend'),
   );
-  const mainId = parsed ? rankClubTypes(parsed)[0] : friendType;
+  const ranking = parsed ? rankClubTypes(parsed) : null;
+  const mainId = ranking?.[0] ?? friendType;
   if (mainId) {
     const handleRetry = () => {
       if (parsed)
@@ -56,7 +57,7 @@ const ClubTypePage = () => {
 
     return (
       <ClubTypeResult
-        mainId={mainId}
+        categories={ranking ?? [mainId]}
         ownLines={
           parsed ? resultReasons(parsed, mainId, searchParams.get('v')) : null
         }

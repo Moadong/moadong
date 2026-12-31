@@ -14,6 +14,12 @@ jest.mock(
   '@/assets/images/logos/default_profile_image.svg',
   () => 'default.svg',
 );
+jest.mock('@/assets/images/clubType/crew.webp', () => 'crew.webp');
+jest.mock('@/assets/images/clubType/otter.webp', () => 'otter.webp');
+jest.mock('@/assets/images/clubType/peacock.webp', () => 'peacock.webp');
+jest.mock('@/assets/images/clubType/penguin.webp', () => 'penguin.webp');
+jest.mock('@/assets/images/clubType/retriever.webp', () => 'retriever.webp');
+jest.mock('@/assets/images/clubType/squirrel.webp', () => 'squirrel.webp');
 const mockList = jest.fn();
 jest.mock('@/hooks/Queries/useClub', () => ({
   useGetCardList: (args: unknown) => mockList(args),
@@ -126,7 +132,7 @@ describe('ClubTypePage 문항 넘기기', () => {
     // 마지막 칸을 칠한 뒤 잠깐 있다가 이동한다
     await waitFor(() =>
       expect(screen.getByTestId('search')).toHaveTextContent(
-        '?a=0000000000&v=2',
+        '?a=0000000000&v=3',
       ),
     );
   });
@@ -161,6 +167,9 @@ describe('ClubTypePage 결과', () => {
       },
     });
     renderPage('/club-type?friend=공연');
+    expect(mockList).toHaveBeenCalledWith(
+      expect.objectContaining({ category: '공연' }),
+    );
     await user.click(option(/다른 동아리/));
     await user.click(screen.getAllByRole('link')[3]);
     expect(mockTrack).toHaveBeenCalledWith(
@@ -207,6 +216,7 @@ describe('ClubTypePage 결과', () => {
           {
             id: 'a',
             name: 'A B',
+            category: '운동',
             logo: '',
             introduction: '함께하는 첫 활동',
             recruitmentStatus: 'OPEN',
@@ -220,7 +230,7 @@ describe('ClubTypePage 결과', () => {
       'default.svg',
     );
     expect(mockList).toHaveBeenCalledWith(
-      expect.objectContaining({ category: '운동' }),
+      expect.objectContaining({ category: 'all' }),
     );
     expect(screen.getByRole('link', { name: /A B/ })).toHaveAttribute(
       'href',
@@ -236,6 +246,7 @@ describe('ClubTypePage 결과', () => {
         type: '운동',
         club_id: 'a',
         club_name: 'A B',
+        club_category: '운동',
         result_view: 'own',
         position: 1,
         recruitment_status: 'OPEN',
@@ -248,7 +259,13 @@ describe('ClubTypePage 결과', () => {
       isError: true,
       data: {
         clubs: [
-          { id: '1', name: '이전 추천', logo: '', recruitmentStatus: 'OPEN' },
+          {
+            id: '1',
+            name: '이전 추천',
+            category: '운동',
+            logo: '',
+            recruitmentStatus: 'OPEN',
+          },
         ],
       },
     });
@@ -365,11 +382,118 @@ describe('동아리 탐색과 공유', () => {
   beforeEach(() => {
     mockTrack.mockClear();
   });
+  it('펭귄형도 점수순 세 분과에서 한 곳씩 추천하고 더 보기에서도 순서를 지킨다', async () => {
+    const clubs = [
+      '공연',
+      '학술',
+      '봉사',
+      '운동',
+      '종교',
+      '공연',
+      '봉사',
+      '운동',
+    ].map((category, i) => ({
+      id: String(i),
+      name: '동아리' + i,
+      category,
+      recruitmentStatus: i < 5 ? 'CLOSED' : 'OPEN',
+    }));
+    mockList.mockReturnValue({ data: { clubs } });
+    renderPage('/club-type?a=3333333333&v=3');
+    const names = () =>
+      screen
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')?.slice(-1));
+    expect(screen.getByRole('heading', { name: /펭귄형/ })).toBeInTheDocument();
+    expect(names()).toEqual(['6', '7', '5']);
+    await userEvent.click(option(/다른 동아리/));
+    expect(names()).toEqual(['6', '7', '5', '2', '3', '0']);
+    await userEvent.click(screen.getAllByRole('link')[1]);
+    expect(mockTrack).toHaveBeenCalledWith(
+      USER_EVENT.RECOMMENDED_CLUB_CLICKED,
+      expect.objectContaining({
+        type: '봉사',
+        club_category: '운동',
+        position: 2,
+      }),
+    );
+  });
+
+  it('상위 세 분과에서 한 곳씩 고른 뒤 모집 중인 동아리를 위에 둔다', () => {
+    const clubs = [
+      ['봉사', 'CLOSED'],
+      ['취미교양', 'CLOSED'],
+      ['운동', 'ALWAYS'],
+      ['공연', 'OPEN'],
+      ['학술', 'OPEN'],
+    ].map(([category, recruitmentStatus], i) => ({
+      id: String(i),
+      name: category,
+      category,
+      recruitmentStatus,
+    }));
+    mockList.mockReturnValue({ data: { clubs } });
+    // 점수순: 봉사 > 운동 > 공연
+    renderPage('/club-type?a=3333333333&v=3');
+    expect(
+      screen
+        .getAllByRole('link')
+        .map((link) => decodeURI(link.getAttribute('href')!)),
+    ).toEqual(['/clubDetail/@운동', '/clubDetail/@공연', '/clubDetail/@봉사']);
+  });
+
+  it('유형에 맞는 캐릭터와 이름을 보여 주고 카드마다 상세로 가는 버튼을 둔다', () => {
+    mockList.mockReturnValue({
+      data: {
+        clubs: [
+          {
+            id: '1',
+            name: '바구니',
+            category: '운동',
+            recruitmentStatus: 'OPEN',
+          },
+        ],
+      },
+    });
+    renderPage('/club-type?a=3333333333&v=3');
+    expect(screen.getByRole('img', { name: /펭귄/ })).toHaveAttribute(
+      'src',
+      'penguin.webp',
+    );
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: '옆자리부터 챙기는 다정한 펭귄형',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /바구니/ })).toHaveTextContent(
+      '보러 가기',
+    );
+  });
+
+  it('상위 분과에 동아리가 없으면 다음 순위 분과를 먼저 보여 준다', () => {
+    const clubs = ['운동', '운동', '취미교양', '봉사', '종교'].map(
+      (category, i) => ({
+        id: String(i),
+        name: category + i,
+        category,
+        recruitmentStatus: 'OPEN',
+      }),
+    );
+    mockList.mockReturnValue({ data: { clubs } });
+    renderPage(result);
+    const cards = screen.getAllByRole('link');
+    expect(cards[0]).toHaveTextContent('봉사3');
+    expect(cards[1]).toHaveTextContent('운동');
+    expect(cards[2]).toHaveTextContent('취미교양2');
+  });
+
   it('모집 중인 동아리를 먼저 보여 주고 중복 없이 더 보거나 전체를 펼친다', async () => {
     const user = userEvent.setup();
     const clubs = Array.from({ length: 10 }, (_, i) => ({
       id: String(i),
       name: '동아리' + i,
+      category: '공연',
       recruitmentStatus: i < 7 ? 'CLOSED' : 'OPEN',
     }));
     mockList.mockReturnValue({ data: { clubs } });
@@ -387,7 +511,7 @@ describe('동아리 탐색과 공유', () => {
     expect(names()).toHaveLength(6);
     expect(screen.getAllByRole('link')[3]).toHaveFocus();
     expect(names().slice(0, 3)).toEqual(first);
-    await user.click(option(/공연 동아리 전체/));
+    await user.click(option(/추천 동아리 전체/));
     expect(new Set(names()).size).toBe(10);
     expect(screen.getAllByRole('link')[6]).toHaveFocus();
     expect(mockTrack.mock.calls).toEqual([
@@ -415,6 +539,13 @@ describe('동아리 탐색과 공유', () => {
       ],
     ]);
     expect(screen.queryByRole('button', { name: /다른 동아리/ })).toBeNull();
+  });
+
+  it('새 동아리 프로필에는 개편된 첫 활동 보기에 맞는 근거를 보여 준다', () => {
+    renderPage('/club-type?a=0002102121&v=3');
+    expect(screen.getByText('나의 동아리 프로필')).toBeInTheDocument();
+    expect(screen.getByText(/생각보다 즐거우면/)).toBeInTheDocument();
+    expect(screen.queryByText(/손발이 맞는 순간/)).toBeNull();
   });
 
   it('v=2 링크는 성향 한 줄과 직접 선택한 근거 한 줄을 보여 준다', () => {

@@ -1,57 +1,41 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useShare from '@/hooks/useShare';
-import { colors } from '@/styles/theme/colors';
 import { Club } from '@/types/club';
 import isInAppWebView from '@/utils/isInAppWebView';
+import { CLUB_TYPE_IMAGES } from '../constants/clubTypeImages';
 import { QUIZ_ID } from '../constants/quizId';
 import { CLUB_TYPE_TITLE, CLUB_TYPES, ClubTypeId } from '../data/clubTypeData';
 import { saveClubTypeImage } from '../utils/saveClubTypeImage';
 import ClubRecommendations from './ClubRecommendations';
-import ClubTypeAnimal from './ClubTypeAnimal';
 import * as Styled from './ClubTypeResult.styles';
 
-/** clubTags.ts의 분과 색 매핑과 같은 secondary 인덱스 */
-const ACCENT: Record<ClubTypeId, string> = {
-  봉사: colors.secondary[1].main,
-  취미교양: colors.secondary[3].main,
-  학술: colors.secondary[4].main,
-  운동: colors.secondary[5].main,
-  공연: colors.secondary[6].main,
-};
+const ShareIcon = () => (
+  <Styled.Icon viewBox='0 0 24 24' aria-hidden>
+    <path d='M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6' />
+  </Styled.Icon>
+);
 
-const TypeProfile = ({ id, lines }: { id: ClubTypeId; lines: string[] }) => {
-  const type = CLUB_TYPES[id];
-  return (
-    <>
-      <Styled.Portrait>
-        <ClubTypeAnimal id={id} size={176} />
-      </Styled.Portrait>
-      <Styled.ResultName>{type.name}</Styled.ResultName>
-      {lines.map((line) => (
-        <Styled.ResultLine key={line}>{line}</Styled.ResultLine>
-      ))}
-      <Styled.Tags>
-        {type.tags.map((tag) => (
-          <Styled.Hashtag key={tag} $accent={ACCENT[id]}>
-            #{tag}
-          </Styled.Hashtag>
-        ))}
-      </Styled.Tags>
-    </>
-  );
-};
+const SaveIcon = () => (
+  <Styled.Icon viewBox='0 0 24 24' aria-hidden>
+    <path d='M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16' />
+  </Styled.Icon>
+);
 
 interface ClubTypeResultProps {
-  mainId: ClubTypeId;
+  categories: ClubTypeId[];
   /** 본인 결과 설명. 친구 링크는 유형별 공통 소개를 쓴다. */
   ownLines: string[] | null;
   onRetry: () => void;
 }
 
-const ClubTypeResult = ({ mainId, ownLines, onRetry }: ClubTypeResultProps) => {
-  const cardRef = useRef<HTMLElement>(null);
+const ClubTypeResult = ({
+  categories,
+  ownLines,
+  onRetry,
+}: ClubTypeResultProps) => {
+  const mainId = categories[0];
   const [imageState, setImageState] = useState<'idle' | 'saving' | 'error'>(
     'idle',
   );
@@ -59,16 +43,16 @@ const ClubTypeResult = ({ mainId, ownLines, onRetry }: ClubTypeResultProps) => {
   const trackEvent = useMixpanelTrack();
   const isFriend = !ownLines;
   const main = CLUB_TYPES[mainId];
-  const accent = ACCENT[mainId];
+  // 이름의 마지막 단어가 유형명이고 앞부분은 수식어다
+  const split = main.name.lastIndexOf(' ');
 
   const handleSave = async () => {
-    const svg = cardRef.current?.querySelector('svg');
-    if (!svg || imageState === 'saving') return;
+    if (imageState === 'saving') return;
     const properties = { quiz: QUIZ_ID, type: mainId };
     trackEvent(USER_EVENT.QUIZ_IMAGE_SAVE_BUTTON_CLICKED, properties);
     setImageState('saving');
     try {
-      await saveClubTypeImage(svg, main);
+      await saveClubTypeImage(CLUB_TYPE_IMAGES[mainId], main);
       trackEvent(USER_EVENT.QUIZ_IMAGE_DOWNLOAD_REQUESTED, properties);
       setImageState('idle');
     } catch {
@@ -98,6 +82,7 @@ const ClubTypeResult = ({ mainId, ownLines, onRetry }: ClubTypeResultProps) => {
       type: mainId,
       club_id: club.id,
       club_name: club.name,
+      club_category: club.category,
       result_view: isFriend ? 'friend' : 'own',
       position,
       recruitment_status: club.recruitmentStatus,
@@ -106,50 +91,77 @@ const ClubTypeResult = ({ mainId, ownLines, onRetry }: ClubTypeResultProps) => {
 
   return (
     <Styled.Page>
-      <Styled.Eyebrow>
-        {isFriend ? '친구의 동아리 캐릭터는' : '나의 동아리 캐릭터는'}
-      </Styled.Eyebrow>
-      <Styled.ResultCard ref={cardRef} $accent={accent}>
-        <TypeProfile id={mainId} lines={ownLines ?? main.description} />
-      </Styled.ResultCard>
+      <Styled.Header>
+        <Styled.Eyebrow>
+          {isFriend ? '친구의 동아리 캐릭터는' : '나의 동아리 프로필'}
+        </Styled.Eyebrow>
+        {!isFriend && (
+          <Styled.Actions>
+            {/* 앱에는 파일 다운로드 처리가 없어 눌러도 저장되지 않는다 */}
+            {!isInAppWebView() && (
+              <Styled.IconButton
+                type='button'
+                aria-label={
+                  imageState === 'saving'
+                    ? '이미지 만드는 중'
+                    : '결과 이미지 저장'
+                }
+                onClick={handleSave}
+                disabled={imageState === 'saving'}
+              >
+                <SaveIcon />
+              </Styled.IconButton>
+            )}
+            <Styled.IconButton
+              type='button'
+              aria-label='결과 공유하기'
+              onClick={handleShareClick}
+            >
+              <ShareIcon />
+              공유
+            </Styled.IconButton>
+          </Styled.Actions>
+        )}
+      </Styled.Header>
+      {imageState === 'error' && (
+        <Styled.ResultLine role='alert'>
+          이미지를 저장하지 못했어요. 다시 시도해 주세요.
+        </Styled.ResultLine>
+      )}
+
+      <Styled.Profile>
+        <Styled.Portrait
+          src={CLUB_TYPE_IMAGES[mainId]}
+          alt={`${main.name.slice(split + 1)} 캐릭터`}
+          width={152}
+          height={152}
+        />
+        <Styled.ResultName>
+          <Styled.Modifier>{main.name.slice(0, split)}</Styled.Modifier>{' '}
+          <Styled.TypeName>{main.name.slice(split + 1)}</Styled.TypeName>
+        </Styled.ResultName>
+        {(ownLines ?? main.description).map((line) => (
+          <Styled.ProfileLine key={line}>{line}</Styled.ProfileLine>
+        ))}
+      </Styled.Profile>
 
       {isFriend && (
         <Styled.PrimaryButton type='button' onClick={onRetry}>
           나도 테스트하기
         </Styled.PrimaryButton>
       )}
-      {!isFriend && (
-        <Styled.Actions>
-          <Styled.PrimaryButton type='button' onClick={handleShareClick}>
-            결과 공유하기
-          </Styled.PrimaryButton>
-          {/* 앱에는 파일 다운로드 처리가 없어 눌러도 저장되지 않는다 */}
-          {!isInAppWebView() && (
-            <Styled.SecondaryButton
-              type='button'
-              onClick={handleSave}
-              disabled={imageState === 'saving'}
-            >
-              {imageState === 'saving'
-                ? '이미지 만드는 중'
-                : '결과 이미지 저장'}
-            </Styled.SecondaryButton>
-          )}
-          {imageState === 'error' && (
-            <Styled.ResultLine role='alert'>
-              이미지를 저장하지 못했어요. 다시 시도해 주세요.
-            </Styled.ResultLine>
-          )}
-        </Styled.Actions>
-      )}
       <Styled.Section>
         <Styled.SectionTitle>
-          우리 학교엔 어떤 동아리가 있을까?
+          {isFriend
+            ? '우리 학교엔 어떤 동아리가 있을까?'
+            : '나와 어울리는 우리 학교 동아리'}
         </Styled.SectionTitle>
-        <Styled.ResultLine>{main.discoveryPrompt}</Styled.ResultLine>
+        {isFriend && (
+          <Styled.ResultLine>{main.discoveryPrompt}</Styled.ResultLine>
+        )}
         <ClubRecommendations
           key={mainId}
-          category={mainId}
+          categories={categories}
           onClubClick={trackClubClick}
           onExpand={(action, visibleCount, totalCount) =>
             trackEvent(USER_EVENT.QUIZ_RECOMMENDATIONS_EXPANDED, {

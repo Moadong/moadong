@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import ChevronRight from '@/assets/images/icons/chevron_right_small.svg?react';
 import defaultLogo from '@/assets/images/logos/default_profile_image.svg';
-import useRecommendedClubs from '@/hooks/Queries/useRecommendedClubs';
+import useRecommendedClubs, {
+  RECRUITING,
+} from '@/hooks/Queries/useRecommendedClubs';
 import { useCategoryStore } from '@/store/useCategoryStore';
 import { useSearchStore } from '@/store/useSearchStore';
 import { Club } from '@/types/club';
@@ -19,8 +20,29 @@ const resetMainFilters = () => {
   useCategoryStore.getState().setSelectedCategory('all');
 };
 
+const isRecruiting = (club: Club) =>
+  RECRUITING.includes(club.recruitmentStatus);
+
+// 상위 세 분과에서 한 곳씩 뽑고, 그 안에서는 지금 지원할 수 있는 동아리를 위에 둔다.
+const interleaveClubs = (clubs: Club[], ranking: ClubTypeId[]) => {
+  const groups = ranking
+    .map((category) => clubs.filter((club) => club.category === category))
+    .filter((group) => group.length > 0)
+    .slice(0, PAGE_SIZE);
+  const ordered: Club[] = [];
+  const rounds = Math.max(0, ...groups.map((group) => group.length));
+  for (let i = 0; i < rounds; i++) {
+    const round = groups.flatMap((group) => group[i] ?? []);
+    ordered.push(
+      ...round.filter(isRecruiting),
+      ...round.filter((club) => !isRecruiting(club)),
+    );
+  }
+  return ordered;
+};
+
 interface Props {
-  category: ClubTypeId;
+  categories: ClubTypeId[];
   onClubClick: (club: Club, position: number) => void;
   onExpand: (
     action: 'more' | 'all',
@@ -29,16 +51,20 @@ interface Props {
   ) => void;
 }
 
-const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
+const ClubRecommendations = ({ categories, onClubClick, onExpand }: Props) => {
   const focusIndex = useRef<number | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const start = location.state?.recommendationStart ?? initialStart;
   const limit = location.state?.recommendationLimit ?? PAGE_SIZE;
-  const { clubs, isPending, isError, refetch } = useRecommendedClubs(
-    category,
-    start,
-  );
+  const singleCategory = categories.length === 1;
+  const {
+    clubs: source,
+    isPending,
+    isError,
+    refetch,
+  } = useRecommendedClubs(singleCategory ? categories[0] : 'all', start);
+  const clubs = singleCategory ? source : interleaveClubs(source, categories);
   const visible = clubs.slice(0, limit);
   const remaining = clubs.length - visible.length;
 
@@ -113,15 +139,16 @@ const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
                 }}
               />
               <Styled.Info>
-                <Styled.Heading>
-                  <Styled.Name>{club.name}</Styled.Name>
+                <Styled.Meta>
+                  {club.category && <span>{club.category} ·</span>}
                   <Styled.Status state={club.recruitmentStatus} />
-                </Styled.Heading>
+                </Styled.Meta>
+                <Styled.Name>{club.name}</Styled.Name>
                 <Styled.Intro>
                   {club.introduction?.trim() || '동아리 자세히 보기'}
                 </Styled.Intro>
               </Styled.Info>
-              <ChevronRight aria-hidden width={9} height={16} />
+              <Styled.Go>보러 가기</Styled.Go>
             </Styled.Card>
           </li>
         ))}
@@ -139,7 +166,8 @@ const ClubRecommendations = ({ category, onClubClick, onExpand }: Props) => {
           </Styled.Retry>
           {remaining > PAGE_SIZE && (
             <Styled.All type='button' onClick={() => expand('all')}>
-              {category} 동아리 전체 보기 ({clubs.length})
+              {singleCategory ? categories[0] : '추천'} 동아리 전체 보기 (
+              {clubs.length})
             </Styled.All>
           )}
         </Styled.More>
