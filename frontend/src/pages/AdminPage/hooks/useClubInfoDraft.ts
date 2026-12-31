@@ -197,8 +197,9 @@ export default function useClubInfoDraft() {
     saveLabel: retryLabel ?? '저장하기',
     retryingAwards: retryFields.includes('awards'),
     hasConflict: !!field,
+    isLocked: guard.isLocked,
     resume: guard.resume,
-    isPending: isPending || !!guard.resume,
+    isPending: isPending || guard.isLocked,
     conflict,
     setSubpageOpen,
   };

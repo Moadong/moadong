@@ -34,6 +34,7 @@ const useClubInfoEdit = () => {
     hasConflict,
     isPending,
     conflict,
+    isLocked,
     resume,
     setSubpageOpen,
   } = useClubInfoDraft();
@@ -111,6 +112,7 @@ const useClubInfoEdit = () => {
     saveLabel,
     isPending,
     conflict,
+    isLocked,
     resume,
     setSubpageOpen,
   };

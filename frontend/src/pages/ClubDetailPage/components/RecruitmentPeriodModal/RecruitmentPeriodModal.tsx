@@ -234,7 +234,7 @@ function PeriodEditor({
     save({ period: { start: currentStart, end: newEnd }, actionType, days });
   };
 
-  if (guard.resume) return <ClubSessionDialog resume={guard.resume} />;
+  if (guard.isLocked) return <ClubSessionDialog resume={guard.resume} />;
   if (conflict === 'open' && retry) {
     return (
       <ClubConflictDialog

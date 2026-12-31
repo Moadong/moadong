@@ -47,6 +47,7 @@ const ClubInfoEditTab = () => {
     setSocialLinks,
     snsErrors,
     conflict,
+    isLocked,
     resume,
     isPending,
     saveLabel,
@@ -58,7 +59,7 @@ const ClubInfoEditTab = () => {
     isDirty,
   } = useClubInfoEdit();
 
-  const conflictDialog = resume ? (
+  const conflictDialog = isLocked ? (
     <ClubSessionDialog resume={resume} />
   ) : (
     conflict && <ClubConflictDialog {...conflict} />

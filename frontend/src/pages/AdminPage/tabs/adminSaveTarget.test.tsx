@@ -396,10 +396,12 @@ it('#2715 계정을 다시 확인해도 모바일 태그만 재시도하고 다�
   const { result, save } = editor(useClubInfoDraft);
   act(() => result.current.edit({ introduction: '보류' }));
   await save(() => result.current.submit('실패', { tags: ['새 태그'] }));
+  expect(result.current.isLocked).toBe(true);
   const api = serve();
   await act(async () => {
-    expect(await result.current.resume?.()).toBe(true);
+    expect(await result.current.resume()).toBe(true);
   });
+  expect(result.current.isLocked).toBe(false);
   await save(() => result.current.submit('실패'));
   expect(api.patches.map((p) => p.body)).toEqual([
     { expectedClubId: A, version: 12, changes: { tags: ['새 태그'] } },

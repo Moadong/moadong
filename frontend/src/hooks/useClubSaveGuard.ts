@@ -15,7 +15,7 @@ import { useAdminClubStore } from '@/store/useAdminClubStore';
 const message =
   '로그인 계정을 확인할 때까지 저장을 중단했어요. 편집하던 계정으로 로그인해 주세요.';
 
-export default function useClubSaveGuard(id?: string, adminVerified = true) {
+export default function useClubSaveGuard(id?: string, isAdminVerified = true) {
   const client = useQueryClient();
   const revision = useSyncExternalStore(subscribeSession, sessionRevision);
   const [editing, setEditing] = useState(revision);
@@ -23,7 +23,7 @@ export default function useClubSaveGuard(id?: string, adminVerified = true) {
   const owner = useAdminClubStore((state) => state.clubId);
   const blocked =
     locked ||
-    !adminVerified ||
+    !isAdminVerified ||
     editing !== revision ||
     !id ||
     id !== owner ||
@@ -68,5 +68,5 @@ export default function useClubSaveGuard(id?: string, adminVerified = true) {
     return true;
   }
 
-  return { current, handleError, resume: blocked && id ? resume : null };
+  return { current, handleError, isLocked: blocked && !!id, resume };
 }

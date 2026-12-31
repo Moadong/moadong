@@ -171,8 +171,9 @@ export function useRecruitmentDraft(
     draft,
     edit,
     submit,
+    isLocked: guard.isLocked,
     resume: guard.resume,
-    canSave: !guard.resume && !!changed.length && !isPending,
+    canSave: !guard.isLocked && !!changed.length && !isPending,
     saveLabel: partial
       ? selected[0] === 'period'
         ? '모집 기간만 저장'

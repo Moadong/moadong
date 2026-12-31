@@ -35,7 +35,7 @@ function RecruitEditor({ clubDetail }: { clubDetail: ClubDetail }) {
   const trackEvent = useMixpanelTrack();
   useTrackPageView(PAGE_VIEW.RECRUITMENT_INFO_EDIT_PAGE);
   const [toastMessage, setToastMessage] = useState('');
-  const { draft, edit, submit, canSave, saveLabel, dialog, resume } =
+  const { draft, edit, submit, canSave, saveLabel, dialog, isLocked, resume } =
     useRecruitmentDraft(clubDetail, setToastMessage);
   const {
     period: { start: recruitmentStart, end: recruitmentEnd },
@@ -95,7 +95,7 @@ function RecruitEditor({ clubDetail }: { clubDetail: ClubDetail }) {
 
   return (
     <>
-      {resume ? (
+      {isLocked ? (
         <ClubSessionDialog resume={resume} />
       ) : (
         dialog && <ClubConflictDialog {...dialog} />

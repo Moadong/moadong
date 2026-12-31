@@ -24,8 +24,8 @@ const ClubIntroEditTab = () => {
   useTrackPageView(PAGE_VIEW.CLUB_INTRO_EDIT_PAGE);
 
   const editor = useClubIntroEdit();
-  const { conflict, resume } = editor;
-  const conflictDialog = resume ? (
+  const { conflict, isLocked, resume } = editor;
+  const conflictDialog = isLocked ? (
     <ClubSessionDialog resume={resume} />
   ) : (
     conflict && <ClubConflictDialog {...conflict} />
