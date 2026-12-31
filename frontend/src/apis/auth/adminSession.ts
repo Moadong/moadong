@@ -89,11 +89,23 @@ export function sessionRevision() {
   return revision;
 }
 
-export function assertSession(expected: number) {
+// 이미 처리된 저장 결과는 같은 세션의 일시적인 확인 실패 때문에 버리지 않는다.
+// 새 요청을 보내는 경계에서는 반드시 currentSessionToken과 assertSession을 사용한다.
+export function assertSessionRevision(expected: number) {
   if (sessionRevision() !== expected) throw new AdminSessionChanged();
+}
+
+export function assertSession(expected: number) {
+  assertSessionRevision(expected);
   if (status !== 'ready' || localStorage.getItem(key) !== token)
     throw new AuthCheckUnavailable();
 }
+// 비동기 검사 뒤 다른 로그인이 완료될 수 있으므로 세션을 바꾸는 호출과 같은 작업에서 검사한다.
+export function hasStartingToken(expected: number, previous: string | null) {
+  assertSession(expected);
+  return token === previous;
+}
+
 export function verifiedOwner() {
   sessionRevision();
   return owner;

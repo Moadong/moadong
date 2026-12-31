@@ -8,6 +8,7 @@ import {
   AuthCheckUnavailable,
   confirmOwner,
   currentSessionToken,
+  hasStartingToken,
   rotateToken,
   sessionRevision,
   startSession,
@@ -27,12 +28,6 @@ async function refreshCurrent(
   const replaced = async () =>
     (await currentSessionToken(revision)) !== previous;
   if (await replaced()) return revision;
-  if (navigator.locks) {
-    // Web Lock을 넘겨받아도 다른 탭의 저장소 변경이 아직 보이지 않을 수 있다.
-    // 다음 작업에서 다시 확인해 이미 갱신했거나 계정이 바뀐 경우 전송을 중단한다.
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    if (await replaced()) return revision;
-  }
   let fresh: string;
   try {
     fresh = await refreshAccessToken();
@@ -40,6 +35,7 @@ async function refreshCurrent(
     if (await replaced()) return revision;
     if (error instanceof NetworkError || error instanceof AuthCheckUnavailable)
       throw error;
+    if (!hasStartingToken(revision, previous)) return revision;
     startSession(null);
     throw new Error('REFRESH_FAILED: ' + (error as Error).message);
   }
@@ -50,6 +46,7 @@ async function refreshCurrent(
     verifiedOwner() ?? expectedClubId ?? useAdminClubStore.getState().clubId;
   if (!owner) {
     // 소유자가 불명확한 갱신은 새 세션이다. 이전 토큰으로 시작한 계정 조회 결과를 버린다.
+    if (!hasStartingToken(revision, previous)) return revision;
     startSession(fresh);
     return sessionRevision();
   }
@@ -61,6 +58,7 @@ async function refreshCurrent(
     throw error;
   }
   if (await replaced()) return revision;
+  if (!hasStartingToken(revision, previous)) return revision;
   if (!valid) throw new AdminSessionChanged();
   confirmOwner(revision, owner);
   rotateToken(revision, fresh);

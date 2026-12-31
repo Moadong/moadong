@@ -9,11 +9,30 @@ const DEFAULT_TIMEOUT_MS = 10_000;
  * - 네트워크 연결 자체가 실패(TypeError)한 경우도 NetworkError로 변환해
  *   에러 바운더리/Sentry가 일관되게 처리할 수 있게 한다.
  */
-export const fetchWithTimeout = async (
+export const fetchWithTimeout = (
   input: RequestInfo | URL,
   init: RequestInit = {},
-  timeoutMs: number = DEFAULT_TIMEOUT_MS,
-): Promise<Response> => {
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+) => fetchAndReadWithTimeout(input, init, timeoutMs, (response) => response);
+
+// 갱신 잠금을 잡고 읽는 응답은 본문 소비가 끝날 때까지 같은 취소 신호를 유지한다.
+export const fetchJsonWithTimeout = <T>(
+  input: RequestInfo | URL,
+  init: RequestInit,
+) =>
+  fetchAndReadWithTimeout(input, init, DEFAULT_TIMEOUT_MS, async (response) => {
+    const body: T | null = response.ok
+      ? await response.json().catch(() => null)
+      : null;
+    return { response, body };
+  });
+
+async function fetchAndReadWithTimeout<T>(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  timeoutMs: number,
+  read: (response: Response) => T | Promise<T>,
+): Promise<T> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -29,7 +48,8 @@ export const fetchWithTimeout = async (
   }
 
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    return await read(response);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       // 호출부의 의도된 취소는 타임아웃이 아니므로 원본 에러를 그대로 전파한다.
@@ -49,4 +69,4 @@ export const fetchWithTimeout = async (
     clearTimeout(timeoutId);
     externalSignal?.removeEventListener('abort', onExternalAbort);
   }
-};
+}

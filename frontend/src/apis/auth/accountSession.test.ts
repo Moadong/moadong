@@ -1,5 +1,6 @@
 import { allowPersonalInformation, changePassword } from '@/apis/auth';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import * as session from './adminSession';
 import {
   AdminSessionChanged,
   sessionRevision,
@@ -110,3 +111,81 @@ it('같은 소유자 확인을 거친 갱신은 비밀번호 변경을 한 번 �
     request.mock.calls.filter(([, init]) => init.method === 'PUT'),
   ).toHaveLength(2);
 });
+
+it.each([401, 403])(
+  '이전 갱신의 %i 처리 직전 완료된 새 로그인을 삭제하지 않는다',
+  async (status) => {
+    const read = session.currentSessionToken;
+    let rejected = false;
+    const spy = jest
+      .spyOn(session, 'currentSessionToken')
+      .mockImplementation(async (revision) => {
+        const value = await read(revision);
+        if (rejected) {
+          rejected = false;
+          // 이전 토큰을 읽은 뒤 비동기 검사 결과가 호출부에 돌아가기 전에 로그인 완료
+          startSession('new-login', owner);
+        }
+        return value;
+      });
+    try {
+      request
+        .mockResolvedValueOnce(reply({}, 401))
+        .mockImplementationOnce(async () => {
+          rejected = true;
+          return reply({}, status);
+        });
+      await expect(secureFetch('/expired')).rejects.toThrow();
+      expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('new-login');
+    } finally {
+      spy.mockRestore();
+    }
+  },
+);
+
+it.each(['refresh', 'find/club'])(
+  '%s 응답 본문이 멈추면 제한 시간에 취소하고 세션과 다음 요청을 보호한다',
+  async (path) => {
+    jest.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const lock = jest.fn((_name: string, run: () => Promise<unknown>) => run());
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: lock },
+    });
+    try {
+      request.mockImplementation(async (url: string, init: RequestInit) => {
+        if (url.endsWith(path)) {
+          signal = init.signal!;
+          const result = reply({});
+          result.json = () =>
+            new Promise((_, reject) =>
+              signal!.addEventListener('abort', () =>
+                reject(new DOMException('timeout', 'AbortError')),
+              ),
+            );
+          return result;
+        }
+        if (url.endsWith('/refresh')) return reply({ accessToken: 'fresh' });
+        return reply({}, 401);
+      });
+      const result = secureFetch('/expired').catch((error) => error);
+      await jest.advanceTimersByTimeAsync(10020);
+      expect(signal?.aborted).toBe(true);
+      expect(await result).toBeInstanceOf(Error);
+      expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('A');
+      request
+        .mockResolvedValueOnce(reply({}, 401))
+        .mockResolvedValueOnce(reply({ accessToken: 'fresh' }))
+        .mockResolvedValueOnce(reply({ clubId: owner }))
+        .mockResolvedValueOnce(reply({}));
+      const retry = secureFetch('/retry');
+      await jest.advanceTimersByTimeAsync(20);
+      expect((await retry).status).toBe(200);
+      expect(lock).toHaveBeenCalledTimes(2);
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+      jest.useRealTimers();
+    }
+  },
+);
