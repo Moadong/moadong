@@ -22,7 +22,7 @@ Frontend CI는 Jest 다음에 TAP 판정과 Chrome 준비 절차를 검사한다
 
 ```sh
 node --test scripts/blocking-dialog-report.test.mjs
-bash scripts/check-dialog-chrome.test.sh
+bash scripts/blocking-dialog-chrome.test.sh
 ```
 
 - Chrome 실행 실패, 테스트 실패, 취소, 건너뜀, TODO가 있으면 실패한다.

@@ -29,7 +29,7 @@ for scenario in present install not-executable broken missing version-error; do
     version-error) printf '%s\n' '#!/bin/sh' 'exit 3' > "$target"; chmod +x "$target" ;;
   esac
   status=0
-  output=$(bash check-dialog-chrome.sh "$target" 2>"$tmp/stderr") || status=$?
+  output=$(bash blocking-dialog-chrome.sh "$target" 2>"$tmp/stderr") || status=$?
   case "$scenario" in
     present) expected=version; code=0 ;;
     install|not-executable) expected=$'install\nversion'; code=0 ;;
