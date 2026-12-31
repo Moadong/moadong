@@ -1,4 +1,7 @@
-import { INSIGHT_RESULT_VERSION } from '../constants/resultVersion';
+import {
+  INSIGHT_RESULT_VERSION,
+  PROFILE_RESULT_VERSION,
+} from '../constants/resultVersion';
 import {
   CLUB_TYPE_ORDER,
   CLUB_TYPE_QUESTIONS,
@@ -70,8 +73,8 @@ export const parseAnswers = (raw: string | null): number[] | null =>
   raw && ANSWERS_PATTERN.test(raw) ? [...raw].map(Number) : null;
 
 /**
- * 단독 득점과 뒤 문항을 우선한다. `INSIGHT_RESULT_VERSION`은 성향과 첫 근거를 보여 주고,
- * 버전이 없는 주소는 당시 보기 문구(legacyReason)를 우선해 근거 두 개를 복원한다.
+ * 단독 득점과 뒤 문항을 우선한다. 주소를 만들 당시의 보기로 근거를 복원한다.
+ * 버전이 없는 주소는 근거 두 줄, 이후 버전은 성향과 첫 근거를 보여 준다.
  */
 export const resultReasons = (
   answers: number[],
@@ -85,7 +88,11 @@ export const resultReasons = (
     .sort((a, b) => (b.points[type] ?? 0) - (a.points[type] ?? 0))
     .slice(0, 2);
 
-  if (version === INSIGHT_RESULT_VERSION)
+  if (version === PROFILE_RESULT_VERSION)
     return [CLUB_TYPES[type].insight, reasons[0].reason];
-  return reasons.map((option) => option.legacyReason ?? option.reason);
+  if (version === INSIGHT_RESULT_VERSION)
+    return [CLUB_TYPES[type].insight, reasons[0].v2Reason ?? reasons[0].reason];
+  return reasons.map(
+    (option) => option.legacyReason ?? option.v2Reason ?? option.reason,
+  );
 };

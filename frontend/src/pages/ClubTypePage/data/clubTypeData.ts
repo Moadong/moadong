@@ -21,6 +21,8 @@ export interface ClubTypeQuestion {
     reason: string;
     /** 보기 문구가 달랐던 기존 ?a= 링크에서만 사용하는 근거 */
     legacyReason?: string;
+    /** 문항 개편 전 v=2 링크의 근거. 별도 legacyReason이 없으면 무버전 링크에도 쓴다. */
+    v2Reason?: string;
     points: Partial<Record<ClubTypeId, number>>;
   }[];
 }
@@ -55,8 +57,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
         points: { 봉사: 2 },
       },
       {
-        label: '학교 구경 가는 무리에 슬쩍 합류하기',
-        reason: 'OT에서 학교 구경을 나선 무리에 자연스럽게 합류해요.',
+        label: '옆자리 동기한테 같이 캠퍼스 한 바퀴 돌자고 하기',
+        reason: '처음 만난 동기와는 같이 걸으면서 친해지는 게 편해요.',
+        v2Reason: 'OT에서 학교 구경을 나선 무리에 자연스럽게 합류해요.',
         points: { 운동: 2 },
       },
     ],
@@ -81,8 +84,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
         points: { 공연: 2 },
       },
       {
-        label: '조용히 묻어가다 PPT 꾸밀 때 끼기',
-        reason: '조별과제에서 조용히 있다가도 PPT를 꾸밀 때는 손이 가요.',
+        label: '조용히 묻어가기',
+        reason: '조별과제 단톡방이 조용하면 일단 다른 사람들 얘기를 기다려요.',
+        v2Reason: '조별과제에서 조용히 있다가도 PPT를 꾸밀 때는 손이 가요.',
         points: { 취미교양: 2 },
       },
     ],
@@ -92,8 +96,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
     text: '축제 날, 친구가 한 시간 늦는대요. 그동안 나는?',
     options: [
       {
-        label: '사람들 웃음소리 나는 곳에 가서 같이 끼기',
-        reason: '축제에서 웃음소리가 들리면 그 자리에 끼고 싶어져요.',
+        label: '무대에 올라가서 춤추기',
+        reason: '축제에서 무대에 설 기회가 생기면 직접 춤을 추고 싶어요.',
+        v2Reason: '축제에서 웃음소리가 들리면 그 자리에 끼고 싶어져요.',
         points: { 공연: 2 },
       },
       {
@@ -134,8 +139,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
         points: { 공연: 1, 취미교양: 1 },
       },
       {
-        label: '친구가 물어본 것부터 같이 풀어 보기',
-        reason: '시험 기간에도 친구가 물어본 문제를 같이 풀어 봐요.',
+        label: '별표 쳐 두고 다음에 보기',
+        reason: '공부하다 막히면 표시해 두고 나중에 다시 봐요.',
+        v2Reason: '시험 기간에도 친구가 물어본 문제를 같이 풀어 봐요.',
         points: { 봉사: 2 },
       },
     ],
@@ -168,33 +174,38 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
   },
   {
     // 같은 경험에서 재미를 느끼는 지점
-    text: 'MT에서 다 같이 게임할 때 제일 재밌는 순간은?',
+    text: 'MT에서 제일 재밌는 순간은?',
     options: [
       {
-        label: '내 차례에 다들 웃음이 터졌을 때',
-        reason: 'MT에서 내 차례에 다들 웃음이 터지는 순간이 가장 즐거워요.',
+        label: '다 같이 술게임할 때',
+        reason:
+          'MT에서는 다 같이 술게임을 하며 분위기가 달아오를 때가 즐거워요.',
+        v2Reason: 'MT에서 내 차례에 다들 웃음이 터지는 순간이 가장 즐거워요.',
         points: { 공연: 2 },
       },
       {
-        label: '마지막 한 판에 우리 팀이 역전했을 때',
-        reason: 'MT 게임에서 마지막 한 판에 역전할 때 제일 신나요.',
+        label: '팀 대항전에서 우리 팀이 역전할 때',
+        reason: 'MT에서 우리 팀이 역전하는 순간이 제일 짜릿해요.',
+        v2Reason: 'MT 게임에서 마지막 한 판에 역전할 때 제일 신나요.',
         points: { 운동: 2 },
       },
       {
-        label: '몇 판 만에 나만의 요령을 찾았을 때',
-        reason: 'MT 게임에서 나만의 요령을 발견하면 재미가 붙어요.',
+        label: '새벽까지 둘러앉아 진솔한 얘기 나눌 때',
+        reason: 'MT에서 속마음을 털어놓고 얘기하다 보면 어느새 새벽이에요.',
+        v2Reason: 'MT 게임에서 나만의 요령을 발견하면 재미가 붙어요.',
         points: { 학술: 1, 취미교양: 1 },
       },
       {
-        label: '내 힌트 덕에 친구가 처음 성공했을 때',
-        reason: 'MT에서 내 힌트로 친구가 처음 성공한 순간이 기억에 남아요.',
+        label: '어색했던 친구랑 어느새 친해졌을 때',
+        reason: 'MT에서 처음엔 어색했던 친구와 가까워지는 순간이 좋아요.',
+        v2Reason: 'MT에서 내 힌트로 친구가 처음 성공한 순간이 기억에 남아요.',
         points: { 봉사: 2 },
       },
     ],
   },
   {
     // 낯선 모임에 관심을 갖게 하는 단서
-    text: '처음 보는 모임의 모집 글에서 눈길이 가는 말은?',
+    text: '어떤 동아리 소개가 제일 끌려요?',
     options: [
       {
         label: '매주 한 가지 궁금증을 끝까지 파봐요',
@@ -224,35 +235,39 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
     text: '처음 만난 네 명이 한 팀이 됐어요. 지금 나는?',
     options: [
       {
-        label: '우리 팀 이름을 지어 놓고 다들 설득 중',
-        reason: '처음 만난 팀에서도 이름을 짓고 다들 설득하는 역할을 맡아요.',
+        label: '우리 팀 이름부터 짓고 있어요',
+        reason: '처음 만난 팀에서도 팀 이름을 짓는 일에 먼저 나서요.',
+        v2Reason: '처음 만난 팀에서도 이름을 짓고 다들 설득하는 역할을 맡아요.',
         points: { 공연: 2 },
       },
       {
-        label: '일단 다 같이 한 번 맞춰 보자고 하는 중',
+        label: '“우리 한번 맞춰 보자”고 해요',
         reason: '처음 만난 팀과도 일단 합을 맞춰 보며 감을 잡아요.',
         legacyReason: '다들 망설이면 먼저 시도해 보는 편이에요.',
         points: { 운동: 2 },
       },
       {
-        label: '다른 팀은 어떻게 하나 슬쩍 구경 중',
-        reason: '팀이 꾸려지면 다른 팀은 어떻게 하는지 궁금해져요.',
+        label: '다른 팀은 뭘 하는지 궁금해요',
+        reason: '다른 팀은 어떻게 시작하는지 궁금해요.',
+        v2Reason: '팀이 꾸려지면 다른 팀은 어떻게 하는지 궁금해져요.',
         points: { 취미교양: 2 },
       },
       {
-        label: '아직 말 못 한 사람한테 의견 물어보는 중',
-        reason: '처음 만난 팀에서 아직 말 못 한 사람에게 의견을 물어요.',
+        label: '아직 말이 없는 팀원이 신경 쓰여요',
+        reason: '처음 만난 팀에서 아직 말이 없는 사람이 눈에 들어와요.',
+        v2Reason: '처음 만난 팀에서 아직 말 못 한 사람에게 의견을 물어요.',
         points: { 봉사: 2 },
       },
     ],
   },
   {
     // 처음 간 자리에서 다시 만나고 싶어지는 계기
-    text: '첫 모임, 또 오고 싶을 때는?',
+    text: '동아리 첫 활동에서 ‘또 와야겠다’ 싶을 때는?',
     options: [
       {
-        label: '내 덕에 긴장이 풀렸다는 말을 들었을 때',
-        reason: '내 덕분에 긴장이 풀렸다는 말을 들으면 또 만나고 싶어져요.',
+        label: '나를 잘 챙겨 주는 부원이 있었을 때',
+        reason: '첫 활동에서 나를 챙겨 준 부원이 있으면 또 가고 싶어져요.',
+        v2Reason: '내 덕분에 긴장이 풀렸다는 말을 들으면 또 만나고 싶어져요.',
         points: { 봉사: 2 },
       },
       {
@@ -261,8 +276,9 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
         points: { 학술: 2 },
       },
       {
-        label: '몇 번 만에 다 같이 손발이 딱 맞았을 때',
-        reason: '여러 번 시도하다 다 같이 손발이 맞는 순간이 좋아요.',
+        label: '활동이 생각보다 즐거웠을 때',
+        reason: '첫 활동이 생각보다 즐거우면 벌써 다음 활동이 기다려져요.',
+        v2Reason: '여러 번 시도하다 다 같이 손발이 맞는 순간이 좋아요.',
         legacyReason:
           '첫 모임이 끝날 때 다 같이 한 번 더 하자는 말이 반가워요.',
         points: { 운동: 2 },
@@ -276,7 +292,7 @@ export const CLUB_TYPE_QUESTIONS: ClubTypeQuestion[] = [
   },
   {
     // 한 학기를 함께한 뒤 남았으면 하는 기억
-    text: '종강 날 사진첩을 보다가 친구한테 보낼 사진은?',
+    text: '종강 날 갤러리를 보다가 친구한테 보낼 사진은?',
     options: [
       {
         label: '내가 한마디 던져서 다들 웃다가 흔들린 사진',
