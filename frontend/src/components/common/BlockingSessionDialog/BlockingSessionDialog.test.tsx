@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import BlockingSessionDialog from './BlockingSessionDialog';
 
 // jsdom이 dialog API를 제공하는 경우에도 구형 웹뷰 경로를 검사한다.
@@ -103,5 +103,55 @@ it.each(['먼저 연 안내', '나중에 연 안내'])(
     expect(portals).toHaveAttribute('aria-hidden', 'false');
     expect(portals).toHaveAttribute('inert');
     expect(input).toHaveFocus();
+  },
+);
+
+it.each([false, true])(
+  'Esc를 배경으로 넘기지 않고 한글 조합 중에는 기본 동작을 허용한다 (조합 %s)',
+  (isComposing) => {
+    const { close } = setup();
+    const background = jest.fn();
+    document.addEventListener('keydown', background);
+    try {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        isComposing,
+      });
+      fireEvent(screen.getByRole('button'), event);
+      expect(background).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(!isComposing);
+    } finally {
+      document.removeEventListener('keydown', background);
+      close();
+    }
+  },
+);
+
+it('비활성화된 재시도 버튼에 포커스가 남아 있어도 Tab은 차단 안내로 이동한다', () => {
+  setup();
+  const button = screen.getByRole('button');
+  button.setAttribute('disabled', '');
+  expect(button).toHaveFocus();
+  expect(fireEvent.keyDown(button, { key: 'Tab' })).toBe(false);
+  expect(screen.getByRole('dialog')).toHaveFocus();
+});
+
+it.each(['keyup', 'blur', '다음 Esc'])(
+  '안내가 닫힌 뒤 %s에서 반복 입력 보호를 해제한다',
+  (end) => {
+    const { close, input } = setup();
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'Escape' });
+    close();
+    const repeat = () =>
+      fireEvent.keyDown(input, { key: 'Escape', repeat: true });
+    fireEvent.keyUp(input, { key: 'Shift' });
+    const blocked = !repeat();
+    if (end === 'blur') fireEvent.blur(window);
+    else if (end === 'keyup') fireEvent.keyUp(input, { key: 'Escape' });
+    else expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
+    expect(blocked).toBe(true);
+    expect(repeat()).toBe(true);
   },
 );
