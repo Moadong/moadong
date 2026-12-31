@@ -1,5 +1,9 @@
 import { useMutation, type UseMutationOptions } from '@tanstack/react-query';
-import { assertSession, sessionRevision } from '@/apis/auth/adminSession';
+import {
+  assertSession,
+  currentSessionToken,
+  sessionRevision,
+} from '@/apis/auth/adminSession';
 import { useAdminSession } from '@/hooks/useAdminSession';
 
 // 오프라인 대기 후 재개할 때도 편집을 시작한 세션으로만 실행한다.
@@ -17,7 +21,8 @@ export function useAdminMutation<Data, Variables = void, Context = unknown>(
     // 이전 계정의 낙관적 변경 복구나 목록 갱신이 새 캐시를 덮지 않게 한다.
     onMutate:
       onMutate &&
-      ((...args) => {
+      (async (...args) => {
+        await currentSessionToken(revision);
         assertSession(revision);
         return onMutate(...args);
       }),
@@ -31,6 +36,7 @@ export function useAdminMutation<Data, Variables = void, Context = unknown>(
       if (revision === sessionRevision()) return options.onSettled?.(...args);
     },
     mutationFn: async (variables) => {
+      await currentSessionToken(revision);
       assertSession(revision);
       const result = await options.mutationFn(variables);
       assertSession(revision);

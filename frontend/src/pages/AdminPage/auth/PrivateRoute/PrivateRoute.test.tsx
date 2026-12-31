@@ -1,4 +1,5 @@
-import { Link, MemoryRouter } from 'react-router-dom';
+import '@testing-library/jest-dom';
+import { Link, MemoryRouter, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { sessionRevision, startSession } from '@/apis/auth/adminSession';
@@ -66,4 +67,28 @@ it('편집 계정 복구 후 새 세션으로 다른 관리자 메뉴에 진입�
   await screen.findByText('편집-' + sessionRevision());
   fireEvent.click(screen.getByText('이동'));
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('계정 변경 후 다른 메뉴에서 뒤로 가도 잠긴 편집기를 다시 열지 않는다', async () => {
+  function Back() {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate(-1)}>뒤로</button>;
+  }
+  startSession('A');
+  render(
+    <MemoryRouter initialEntries={['/admin/club-intro']}>
+      <Back />
+      <PrivateRoute>
+        <Link to='/admin/account-edit'>메뉴 이동</Link>
+      </PrivateRoute>
+    </MemoryRouter>,
+  );
+  await screen.findByText('메뉴 이동');
+  act(() => startSession('B'));
+  fireEvent.click(screen.getByText('메뉴 이동'));
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('뒤로'));
+  expect(screen.queryByText('메뉴 이동')).toBeNull();
+  expect(screen.getByRole('alert')).toHaveTextContent('계정이 변경됐어요');
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/admin/login');
 });

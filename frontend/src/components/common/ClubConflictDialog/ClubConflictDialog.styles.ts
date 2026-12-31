@@ -44,12 +44,12 @@ export const Actions = styled.footer`
   gap: 8px;
 `;
 
-export const Choice = styled(Button)<{ $choice: 'latest' | 'mine' }>`
+export const Action = styled(Button)<{ $primary?: boolean }>`
   flex: 1;
   --button-padding: 0 4px;
   --button-background: ${colors.gray[100]};
-  color: ${({ $choice }) =>
-    $choice === 'mine' ? colors.primary[800] : colors.gray[700]};
+  color: ${({ $primary }) =>
+    $primary ? colors.primary[800] : colors.gray[700]};
   ${setTypography(typography.button.button1)};
 
   @media (hover: hover) {

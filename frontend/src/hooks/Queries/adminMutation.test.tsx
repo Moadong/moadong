@@ -98,3 +98,52 @@ it('초안 복구가 대기 중인 작업에 새 인증 세션을 부여하지 �
     client.clear();
   }
 });
+
+it.each([true, false])(
+  '다른 탭 갱신 검증 전에는 작업을 실행하지 않는다 (낙관적 변경 %s)',
+  async (optimistic) => {
+    const client = new QueryClient();
+    const token = (n: number) =>
+      'mock.' + btoa(JSON.stringify({ sub: 'A', n })) + '.mock';
+    const id = 'a'.repeat(24);
+    startSession(token(1), id);
+    const send = jest.fn().mockResolvedValue('ok');
+    const prepare = jest.fn();
+    const { result } = renderHook(
+      () =>
+        useAdminMutation<string>({
+          mutationFn: send,
+          onMutate: optimistic ? prepare : undefined,
+        }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    const original = global.fetch;
+    let finish!: (res: Response) => void;
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((r) => {
+          finish = r;
+        }),
+    );
+    try {
+      localStorage.setItem('adminTokenRotation', 'next');
+      localStorage.setItem('accessToken', token(2));
+      const pending = result.current.mutateAsync().catch(() => false);
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      expect(send).not.toHaveBeenCalled();
+      expect(prepare).not.toHaveBeenCalled();
+      finish(new Response(JSON.stringify({ data: { clubId: id } })));
+      expect(await pending).toBe('ok');
+      expect(prepare).toHaveBeenCalledTimes(optimistic ? 1 : 0);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = original;
+      client.clear();
+      startSession(null);
+    }
+  },
+);

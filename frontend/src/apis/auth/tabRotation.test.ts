@@ -2,6 +2,7 @@ import { waitFor } from '@testing-library/react';
 import { allowPersonalInformation } from '@/apis/auth';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import {
+  AdminSessionChanged,
   assertSession,
   AuthCheckUnavailable,
   retryRotation,
@@ -42,22 +43,38 @@ function change(value: string | null, rotation = true, marker = 'round2') {
 }
 const response = (clubId: string) =>
   new Response(JSON.stringify({ data: { clubId } }));
-it('다른 탭의 갱신을 확인하는 동안 제출을 막고 검증 후 원래 세션을 유지한다', async () => {
-  const rev = sessionRevision();
-  let resolve!: (r: Response) => void;
-  request.mockReturnValueOnce(
-    new Promise<Response>((r) => {
-      resolve = r;
-    }),
-  );
-  change(next);
-  await expect(allowPersonalInformation(rev)).rejects.toThrow();
-  await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
-  expect(request.mock.calls[0][1].method).toBe('POST');
-  resolve(response(id));
-  await waitFor(() => expect(() => assertSession(rev)).not.toThrow());
-  expect(verifiedOwner()).toBe(id);
-});
+it.each(['이벤트 전', '검증 중'])(
+  '다른 탭 갱신 %s 제출은 검증을 기다린 뒤 새 토큰으로 한 번만 전송한다',
+  async (phase) => {
+    const rev = sessionRevision();
+    let resolve!: (r: Response) => void;
+    request.mockReturnValueOnce(
+      new Promise<Response>((r) => {
+        resolve = r;
+      }),
+    );
+    request.mockResolvedValueOnce(response(id));
+    if (phase === '이벤트 전') {
+      localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'round2');
+      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, next);
+    } else change(next);
+    const pending = allowPersonalInformation(rev).then(
+      () => true,
+      () => false,
+    );
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    expect(request.mock.calls[0][1].method).toBe('POST');
+    resolve(response(id));
+    expect(await pending).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1][1].method).toBe('PUT');
+    expect(
+      new Headers(request.mock.calls[1][1].headers).get('Authorization'),
+    ).toBe('Bearer ' + next);
+    assertSession(rev);
+    expect(verifiedOwner()).toBe(id);
+  },
+);
 it.each([null, jwt('B', 1)])(
   '검증 응답보다 새 로그인 또는 로그아웃이 빠르면 복구하지 않는다 (%#)',
   async (value) => {
@@ -70,9 +87,12 @@ it.each([null, jwt('B', 1)])(
     );
     change(next);
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    const pending = allowPersonalInformation(rev).catch((error) => error);
     change(value, false);
     resolve(response(id));
     await new Promise((r) => setTimeout(r, 0));
+    expect(await pending).toBeInstanceOf(AdminSessionChanged);
+    expect(request).toHaveBeenCalledTimes(1);
     expect(() => assertSession(rev)).toThrow();
     expect(verifiedOwner()).toBeUndefined();
     expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe(value);
@@ -276,4 +296,53 @@ it('이전 갱신의 소유자 확인이 늦게 거절돼도 다른 탭의 최�
   finish(new Response(null, { status: 403 }));
   expect(await result).toBe(true);
   expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe(next);
+});
+
+it('대기 중 새 갱신이 시작되면 마지막 검증까지 기다린 뒤 한 번만 전송한다', async () => {
+  const last = jwt('A', 3);
+  let first!: (r: Response) => void;
+  let second!: (r: Response) => void;
+  request
+    .mockReturnValueOnce(
+      new Promise<Response>((r) => {
+        first = r;
+      }),
+    )
+    .mockReturnValueOnce(
+      new Promise<Response>((r) => {
+        second = r;
+      }),
+    )
+    .mockResolvedValueOnce(response(id));
+  change(next);
+  const pending = allowPersonalInformation(sessionRevision()).then(
+    () => true,
+    () => false,
+  );
+  change(last, true, 'round3');
+  first(response(id));
+  await new Promise((r) => setTimeout(r, 0));
+  expect(request).toHaveBeenCalledTimes(2);
+  second(response(id));
+  expect(await pending).toBe(true);
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(
+    new Headers(request.mock.calls[2][1].headers).get('Authorization'),
+  ).toBe('Bearer ' + last);
+});
+
+it('검증 실패로 중단한 제출은 수동 재확인 성공 후에도 재전송하지 않는다', async () => {
+  request
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(response(id));
+  change(next);
+  await expect(
+    allowPersonalInformation(sessionRevision()),
+  ).rejects.toBeInstanceOf(AuthCheckUnavailable);
+  await retryRotation();
+  expect(rotationStatus()).toBe('ready');
+  expect(request.mock.calls.map(([, init]) => init.method)).toEqual([
+    'POST',
+    'POST',
+  ]);
 });

@@ -1,8 +1,13 @@
+import { captureException } from '@sentry/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { getApplication } from '@/apis/application';
 import { getClubIdByToken } from '@/apis/auth';
-import { startSession } from '@/apis/auth/adminSession';
+import {
+  AuthCheckUnavailable,
+  retryRotation,
+  startSession,
+} from '@/apis/auth/adminSession';
 import { queryKeys } from '@/constants/queryKeys';
 import { queryClient } from '@/queryClient';
 import { useGetApplication } from './useApplication';
@@ -74,4 +79,42 @@ it('관리자가 양식을 수정하면 공개 지원서도 다시 조회 대상
   queryClient.setQueryData(key, { title: 'before' });
   await queryClient.invalidateQueries({ queryKey: queryKeys.application.all });
   expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+});
+
+it('다른 탭 검증 실패 안내 중 조회를 반복하거나 Sentry에 중복 보고하지 않는다', async () => {
+  const original = global.fetch;
+  const token = (n: number) =>
+    'mock.' + btoa(JSON.stringify({ sub: 'A', n })) + '.mock';
+  startSession(token(1), 'a'.repeat(24));
+  try {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 503 }));
+    localStorage.setItem('adminTokenRotation', 'round2');
+    localStorage.setItem('accessToken', token(2));
+    await retryRotation();
+    const queryFn = jest.fn().mockRejectedValue(new AuthCheckUnavailable());
+    await expect(
+      queryClient.fetchQuery({
+        queryKey: ['auth', 'pending'],
+        queryFn,
+        retry: queryClient.getDefaultOptions().queries?.retry,
+        retryDelay: 0,
+      }),
+    ).rejects.toBeInstanceOf(AuthCheckUnavailable);
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    expect(captureException).not.toHaveBeenCalled();
+    await expect(
+      queryClient.fetchQuery({
+        queryKey: ['public'],
+        queryFn: async () => {
+          throw new Error('network');
+        },
+      }),
+    ).rejects.toThrow('network');
+    expect(captureException).toHaveBeenCalledTimes(1);
+  } finally {
+    global.fetch = original;
+    startSession(null);
+  }
 });

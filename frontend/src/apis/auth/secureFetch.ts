@@ -1,6 +1,5 @@
 import { refreshAccessToken } from '@/apis/auth/refreshAccessToken';
 import { fetchWithTimeout } from '@/apis/utils/fetchWithTimeout';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { NetworkError } from '@/errors';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
 import {
@@ -72,8 +71,7 @@ export const secureFetch = async (
 ): Promise<Response> => {
   const { expectedClubId, expectedRevision, ...init } = options;
   const revision = expectedRevision ?? sessionRevision();
-  assertSession(revision);
-  const accessToken = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+  const accessToken = await currentSessionToken(revision);
   const send = (token: string | null, active = revision) => {
     assertSession(active);
     const headers = new Headers(init.headers);

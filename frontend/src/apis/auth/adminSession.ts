@@ -164,11 +164,18 @@ export function retryRotation() {
   if (next !== token || status !== 'ready') replaceSession(next);
 }
 
-// Web Lock이 storage 이벤트보다 먼저 넘어올 수도 있다.
 export async function currentSessionToken(expected: number) {
   if (sessionRevision() !== expected) throw new AdminSessionChanged();
   if (status === 'unavailable') throw new AuthCheckUnavailable();
+  // 다른 탭이 잠금을 풀면 storage 이벤트보다 먼저 이 탭이 잠금을 얻을 수 있다.
+  // 메모리와 저장소의 토큰이 다르면 진행 중인 소유자 검증을 공유한다.
   if (localStorage.getItem(key) !== token) await retryRotation();
+  // 기다리는 사이 다음 갱신이 시작됐다면 이전 응답으로 전송을 결정하지 않는다.
+  while (candidate && revision === expected && status === 'checking') {
+    const pending = candidate;
+    await pending.done;
+    if (candidate === pending) break;
+  }
   assertSession(expected);
   return token;
 }

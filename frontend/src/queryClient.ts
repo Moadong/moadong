@@ -2,17 +2,28 @@ import * as Sentry from '@sentry/react';
 import { QueryCache, QueryClient } from '@tanstack/react-query';
 import {
   AdminSessionChanged,
+  AuthCheckUnavailable,
+  rotationStatus,
   subscribeSession,
 } from '@/apis/auth/adminSession';
 import { queryKeys } from '@/constants/queryKeys';
 import { HttpError } from '@/errors';
+
+// 다른 탭 갱신의 확인 실패는 재확인 안내에서 직접 처리한다.
+function handledSessionError(error: unknown) {
+  return (
+    error instanceof AdminSessionChanged ||
+    (error instanceof AuthCheckUnavailable &&
+      rotationStatus() === 'unavailable')
+  );
+}
 
 export const queryClient = new QueryClient({
   // 쿼리 에러는 기본적으로 바운더리로 전파되지 않으므로(throwOnError: false),
   // 전역 캐시 레벨에서 Sentry로 리포팅한다. 사용자에게 안내되는 4xx는 노이즈라 제외.
   queryCache: new QueryCache({
     onError: (error) => {
-      if (error instanceof AdminSessionChanged) return;
+      if (handledSessionError(error)) return;
       if (error instanceof HttpError && error.isClientError()) return;
       Sentry.captureException(error);
     },
@@ -22,7 +33,7 @@ export const queryClient = new QueryClient({
       staleTime: 60 * 1000,
       // 4xx는 재시도해도 결과가 같으므로 제외하고, 5xx·네트워크 오류만 최대 2회 재시도.
       retry: (failureCount, error) => {
-        if (error instanceof AdminSessionChanged) return false;
+        if (handledSessionError(error)) return false;
         if (error instanceof HttpError && error.isClientError()) return false;
         return failureCount < 2;
       },

@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useAdminSession';
 import useAuth from '@/hooks/useAuth';
 import RotationNotice from './RotationNotice';
+import SessionChangedNotice from './SessionChangedNotice';
 
 const draftPaths = [
   '/admin/club-info',
@@ -16,13 +17,8 @@ const draftPaths = [
   '/admin/recruit-edit',
 ];
 
-const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
-  const { isLoading, isAuthenticated, authenticatedRevision, resumeSession } =
-    useAuth();
-  const current = useSyncExternalStore(subscribeSession, sessionRevision);
-  const { pathname } = useLocation();
+function useLockedDraftPath(pathname: string, changed: boolean) {
   const [draftPath, setDraftPath] = useState<string | null>(null);
-  const changed = authenticatedRevision !== current;
   // 잠긴 화면을 떠난 뒤 뒤로 가더라도 이전 편집기를 새로 열지 않는다.
   const activeDraft =
     draftPaths.includes(pathname) && (!changed || draftPath === pathname)
@@ -30,18 +26,22 @@ const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
       : null;
   if (draftPath !== activeDraft) setDraftPath(activeDraft);
 
+  return activeDraft;
+}
+
+const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isLoading, isAuthenticated, authenticatedRevision, resumeSession } =
+    useAuth();
+  const current = useSyncExternalStore(subscribeSession, sessionRevision);
+  const { pathname } = useLocation();
+  const changed = authenticatedRevision !== current;
+  const activeDraft = useLockedDraftPath(pathname, changed);
+
   if (isLoading) return <Spinner />;
   if (!isAuthenticated) return <Navigate to='/admin/login' replace />;
 
   // 이미 편집 중인 세 화면은 자체 저장 잠금과 계정 재확인으로 초안을 보존한다.
-  if (changed && !activeDraft) {
-    return (
-      <div role='alert'>
-        계정이 변경됐어요. 다시 로그인해 주세요.{' '}
-        <a href='/admin/login'>계정 다시 확인하기</a>
-      </div>
-    );
-  }
+  if (changed && !activeDraft) return <SessionChangedNotice />;
   return (
     <AdminSessionContext.Provider value={authenticatedRevision}>
       <ResumeSessionContext.Provider value={resumeSession}>
