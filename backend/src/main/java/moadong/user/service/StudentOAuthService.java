@@ -22,6 +22,8 @@ import moadong.user.entity.StudentUser;
 import moadong.user.entity.enums.SocialProvider;
 import moadong.user.payload.response.RefreshResponse;
 import moadong.user.payload.response.StudentLoginResponse;
+import moadong.user.payload.response.StudentAppSession;
+import org.springframework.transaction.annotation.Transactional;
 import moadong.user.repository.StudentUserRepository;
 import moadong.user.util.CookieMaker;
 import moadong.user.util.NicknameGenerator;
@@ -61,6 +63,12 @@ public class StudentOAuthService {
     private static final String APPLE_TOKEN_URL = "https://appleid.apple.com/auth/token";
 
     public StudentLoginResponse loginWithKakao(String code, String redirectUri, HttpServletResponse response) {
+        StudentAppSession session = loginWithKakao(code, redirectUri);
+        setRefreshCookie(response, session.refreshToken());
+        return new StudentLoginResponse(session.accessToken(), session.isNewUser());
+    }
+
+    StudentAppSession loginWithKakao(String code, String redirectUri) {
         String kakaoAccessToken = exchangeKakaoToken(code, redirectUri);
         Map<String, Object> userInfo = fetchKakaoUserInfo(kakaoAccessToken);
 
@@ -74,10 +82,16 @@ public class StudentOAuthService {
                     return buildStudentUser(SocialProvider.KAKAO, socialId);
                 });
 
-        return issueTokens(student, isNew[0], response);
+        return issueTokens(student, isNew[0]);
     }
 
     public StudentLoginResponse loginWithGoogle(String code, String redirectUri, HttpServletResponse response) {
+        StudentAppSession session = loginWithGoogle(code, redirectUri);
+        setRefreshCookie(response, session.refreshToken());
+        return new StudentLoginResponse(session.accessToken(), session.isNewUser());
+    }
+
+    StudentAppSession loginWithGoogle(String code, String redirectUri) {
         String googleAccessToken = exchangeGoogleToken(code, redirectUri);
         Map<String, Object> userInfo = fetchGoogleUserInfo(googleAccessToken);
 
@@ -91,10 +105,16 @@ public class StudentOAuthService {
                     return buildStudentUser(SocialProvider.GOOGLE, socialId);
                 });
 
-        return issueTokens(student, isNew[0], response);
+        return issueTokens(student, isNew[0]);
     }
 
     public StudentLoginResponse loginWithApple(String code, String redirectUri, HttpServletResponse response) {
+        StudentAppSession session = loginWithApple(code, redirectUri);
+        setRefreshCookie(response, session.refreshToken());
+        return new StudentLoginResponse(session.accessToken(), session.isNewUser());
+    }
+
+    StudentAppSession loginWithApple(String code, String redirectUri) {
         String clientSecret = buildAppleClientSecret();
         String socialId = exchangeAppleTokenAndGetSub(code, redirectUri, clientSecret);
 
@@ -106,7 +126,7 @@ public class StudentOAuthService {
                     return buildStudentUser(SocialProvider.APPLE, socialId);
                 });
 
-        return issueTokens(student, isNew[0], response);
+        return issueTokens(student, isNew[0]);
     }
 
     private String buildAppleClientSecret() {
@@ -265,6 +285,7 @@ public class StudentOAuthService {
                 .build();
     }
 
+    @Transactional
     public void logout(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
@@ -275,7 +296,20 @@ public class StudentOAuthService {
         studentUserRepository.save(student);
     }
 
+    @Transactional
     public RefreshResponse refreshAccessToken(String refreshToken, HttpServletResponse response) {
+        StudentAppSession session = refreshSession(refreshToken);
+        setRefreshCookie(response, session.refreshToken());
+        return new RefreshResponse(session.accessToken());
+    }
+
+    private void setRefreshCookie(HttpServletResponse response, String token) {
+        ResponseCookie cookie = cookieMaker.makeStudentRefreshTokenCookie(token);
+        response.addHeader("Set-Cookie", cookie.toString());
+    }
+
+    @Transactional
+    public StudentAppSession refreshSession(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
@@ -291,13 +325,10 @@ public class StudentOAuthService {
         student.replaceRefreshToken(refreshToken, newRefreshToken);
         studentUserRepository.save(student);
 
-        ResponseCookie cookie = cookieMaker.makeStudentRefreshTokenCookie(newRefreshToken.getToken());
-        response.addHeader("Set-Cookie", cookie.toString());
-
-        return new RefreshResponse(newAccessToken);
+        return new StudentAppSession(newAccessToken, newRefreshToken.getToken(), false);
     }
 
-    private StudentLoginResponse issueTokens(StudentUser student, boolean isNewUser, HttpServletResponse response) {
+    private StudentAppSession issueTokens(StudentUser student, boolean isNewUser) {
         if (student.getId() == null) {
             student = studentUserRepository.save(student);
         }
@@ -308,10 +339,7 @@ public class StudentOAuthService {
         student.addRefreshToken(refreshToken);
         studentUserRepository.save(student);
 
-        ResponseCookie cookie = cookieMaker.makeStudentRefreshTokenCookie(refreshToken.getToken());
-        response.addHeader("Set-Cookie", cookie.toString());
-
-        return new StudentLoginResponse(accessToken, isNewUser);
+        return new StudentAppSession(accessToken, refreshToken.getToken(), isNewUser);
     }
 
     private String asString(Object value) {
