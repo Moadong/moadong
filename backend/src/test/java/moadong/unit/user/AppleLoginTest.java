@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -26,6 +27,7 @@ import java.security.interfaces.RSAPublicKey;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
+import moadong.global.config.properties.JwtProperties;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.global.util.JwtProvider;
@@ -46,8 +48,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseCookie;
 import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
@@ -61,7 +63,10 @@ class AppleLoginTest {
     private static final KeyPair CLIENT_KEY = Keys.keyPairFor(SignatureAlgorithm.ES256);
     private final StudentUserRepository users = mock(StudentUserRepository.class);
     private final JwtProvider jwt = mock(JwtProvider.class);
-    private final CookieMaker cookies = mock(CookieMaker.class);
+    private final JwtProperties properties = new JwtProperties(null, null,
+            new JwtProperties.RefreshToken(new JwtProperties.Expiration(0, 2)));
+    private final MockHttpServletRequest request = new MockHttpServletRequest();
+    private final CookieMaker cookies = spy(new CookieMaker(properties, request));
     private final MockHttpServletResponse response = new MockHttpServletResponse();
     private final RestTemplate http = new RestTemplate();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(http).ignoreExpectOrder(true).build();
@@ -69,6 +74,7 @@ class AppleLoginTest {
 
     @BeforeEach
     void setup() {
+        request.setServerName("zepelown.store");
         String pem = "-----BEGIN PRIVATE KEY-----\n"
                 + Base64.getMimeEncoder().encodeToString(CLIENT_KEY.getPrivate().getEncoded())
                 + "\n-----END PRIVATE KEY-----";
@@ -124,12 +130,13 @@ class AppleLoginTest {
         when(users.save(any(StudentUser.class))).thenReturn(existing);
         when(jwt.generateAccessToken("local-id")).thenReturn("local-access");
         when(jwt.generateRefreshToken("local-id")).thenReturn(new RefreshToken("local-refresh", new Date()));
-        when(cookies.makeRefreshTokenCookie("local-refresh"))
-                .thenReturn(ResponseCookie.from("refreshToken", "local-refresh").httpOnly(true).build());
         var login = service.loginWithApple("test-code", REDIRECT, response);
         assertThat(login.isNewUser()).isEqualTo(newStudent);
         assertThat(login.accessToken()).isEqualTo("local-access");
-        assertThat(response.getHeader("Set-Cookie")).contains("refreshToken=local-refresh");
+        assertThat(response.getHeader("Set-Cookie"))
+                .contains("refreshToken=local-refresh", "Path=/auth/student/oauth", "Max-Age=7200",
+                        "HttpOnly", "Secure", "SameSite=None")
+                .doesNotContain("Domain=");
         verify(users, times(newStudent ? 2 : 1)).save(any(StudentUser.class));
         server.verify();
     }

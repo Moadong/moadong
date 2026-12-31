@@ -1,0 +1,75 @@
+package moadong.unit.user;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.Date;
+import java.util.Optional;
+import moadong.global.config.properties.JwtProperties;
+import moadong.global.util.JwtProvider;
+import moadong.user.controller.StudentOAuthController;
+import moadong.user.entity.RefreshToken;
+import moadong.user.entity.StudentUser;
+import moadong.user.repository.StudentUserRepository;
+import moadong.user.service.StudentOAuthService;
+import moadong.user.util.CookieMaker;
+import moadong.util.annotations.UnitTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+@UnitTest
+class StudentOAuthCookieTest {
+    private final JwtProperties properties = new JwtProperties(null, null,
+            new JwtProperties.RefreshToken(new JwtProperties.Expiration(0, 2)));
+    private final MockHttpServletRequest request = new MockHttpServletRequest();
+    private final CookieMaker cookies = new CookieMaker(properties, request);
+
+    @Test
+    void 학생_재발급과_로그아웃은_개발_API의_같은_범위에서_쿠키를_교체하고_지운다() {
+        request.setServerName("zepelown.store");
+        var users = mock(StudentUserRepository.class);
+        var jwt = mock(JwtProvider.class);
+        var service = new StudentOAuthService(null, users, jwt, cookies, null, null, null, null);
+        var controller = new StudentOAuthController(service, cookies);
+        var student = StudentUser.builder().id("student").build();
+        student.addRefreshToken(new RefreshToken("before", new Date()));
+        when(users.findByRefreshTokens_Token("before")).thenReturn(Optional.of(student));
+        when(jwt.generateRefreshToken("student")).thenReturn(new RefreshToken("after", new Date()));
+
+        var renewed = new MockHttpServletResponse();
+        controller.refresh("before", renewed);
+        assertThat(renewed.getHeader("Set-Cookie"))
+                .contains("refreshToken=after;", "Max-Age=7200", "Path=/auth/student/oauth",
+                        "Secure", "HttpOnly", "SameSite=None")
+                .doesNotContain("Domain=");
+
+        when(users.findByRefreshTokens_Token("after")).thenReturn(Optional.of(student));
+        var expired = new MockHttpServletResponse();
+        controller.logout("after", expired);
+        assertThat(expired.getHeader("Set-Cookie"))
+                .contains("refreshToken=;", "Max-Age=0", "Path=/auth/student/oauth",
+                        "Secure", "HttpOnly", "SameSite=None")
+                .doesNotContain("Domain=");
+        assertThat(student.getRefreshTokens()).isEmpty();
+    }
+
+    @Test
+    void 운영_학생_쿠키는_기존_도메인과_경로를_유지한다() {
+        request.setServerName("api.moadong.com");
+        assertThat(cookies.makeStudentRefreshTokenCookie("student").toString())
+                .contains("refreshToken=student; Path=/; Domain=.moadong.com;", "Max-Age=7200");
+        assertThat(cookies.makeExpiredStudentRefreshTokenCookie().toString())
+                .contains("refreshToken=; Path=/; Domain=.moadong.com;", "Max-Age=0");
+    }
+
+    @Test
+    void 관리자_쿠키는_기존_도메인과_경로를_유지한다() {
+        request.setServerName("zepelown.store");
+        assertThat(cookies.makeRefreshTokenCookie("admin").toString())
+                .contains("refreshToken=admin; Path=/; Domain=.moadong.com;", "Max-Age=7200");
+        assertThat(cookies.makeExpiredRefreshTokenCookie().toString())
+                .contains("refreshToken=; Path=/; Domain=.moadong.com;", "Max-Age=0");
+    }
+}
