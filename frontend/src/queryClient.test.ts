@@ -52,3 +52,22 @@ it('계정 전환 시 관리자 조회와 캐시만 제거하고 지연 응답�
     expect(queryClient.getQueryData(k)).toBeUndefined();
   expect(queryClient.getQueryData(queryKeys.club.all)).toBe('public');
 });
+
+it('다른 탭의 학생 로그아웃은 프로필과 우체통 캐시만 지운다', () => {
+  const student = [
+    queryKeys.studentProfile.profile(),
+    queryKeys.feedback.sent(),
+  ];
+  const kept = [queryKeys.club.all, queryKeys.auth.adminClubId('admin')];
+  for (const key of [...student, ...kept])
+    queryClient.setQueryData(key, 'data');
+  window.dispatchEvent(
+    new StorageEvent('storage', {
+      key: 'studentLoginAccessToken',
+      oldValue: 'student',
+    }),
+  );
+  for (const key of student)
+    expect(queryClient.getQueryData(key)).toBeUndefined();
+  for (const key of kept) expect(queryClient.getQueryData(key)).toBe('data');
+});

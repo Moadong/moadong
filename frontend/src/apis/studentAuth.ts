@@ -6,6 +6,12 @@ import {
 } from '@/constants/oauthClient';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { createUuid } from '@/utils/createUuid';
+import { inStudentApp, logoutApp } from './auth/appSession';
+import {
+  setStudentSession,
+  studentLoginToken,
+  withStudentCookieLock,
+} from './auth/studentSession';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
 
@@ -61,38 +67,62 @@ export const getStudentOAuthUrl = (provider: OAuthProvider): string => {
 export const exchangeStudentOAuthCode = async (
   provider: OAuthProvider,
   code: string,
-): Promise<OAuthCallbackResponse> => {
-  const response = await fetchWithTimeout(
-    `${API_BASE_URL}/auth/student/oauth/${provider}/callback`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, redirectUri: STUDENT_OAUTH_REDIRECT_URI }),
-      credentials: 'include',
-    },
-  );
-  const data = await handleResponse<OAuthCallbackResponse>(
-    response,
-    '소셜 로그인에 실패했습니다.',
-  );
-  if (!data?.accessToken) {
-    throw new Error('accessToken이 없습니다.');
-  }
-  return data;
-};
+): Promise<OAuthCallbackResponse> =>
+  withStudentCookieLock(async () => {
+    const response = await fetchWithTimeout(
+      `${API_BASE_URL}/auth/student/oauth/${provider}/callback`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, redirectUri: STUDENT_OAUTH_REDIRECT_URI }),
+        credentials: 'include',
+      },
+    );
+    const data = await handleResponse<OAuthCallbackResponse>(
+      response,
+      '소셜 로그인에 실패했습니다.',
+    );
+    if (!data?.accessToken) {
+      throw new Error('accessToken이 없습니다.');
+    }
+    setStudentSession(data.accessToken);
+    return data;
+  });
 
 export const logoutStudentOAuth = async (): Promise<void> => {
-  const accessToken = localStorage.getItem(
-    STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-  );
-  if (!accessToken) return;
+  if (inStudentApp()) return logoutApp();
+  if (!studentLoginToken()) return;
+  // 대기 중인 갱신이 세션을 복원하지 못하게 먼저 로컬 로그인을 끝낸다.
+  setStudentSession(null);
+  await withStudentCookieLock(async () => {
+    if (studentLoginToken()) return;
+    const response = await fetchWithTimeout(
+      `${API_BASE_URL}/auth/student/oauth/logout`,
+      {
+        method: 'POST',
+        cache: 'no-store',
+        credentials: 'include',
+      },
+    );
+    await handleResponse(response, '로그아웃에 실패했습니다.');
+  });
+};
 
+export async function completeAppLogin(state: string, code: string) {
   const response = await fetchWithTimeout(
-    `${API_BASE_URL}/auth/student/oauth/logout`,
+    `${API_BASE_URL}/auth/student/oauth/app/complete`,
     {
-      method: 'GET',
-      credentials: 'include',
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        state,
+        code,
+        redirectUri: STUDENT_OAUTH_REDIRECT_URI,
+      }),
     },
   );
-  await handleResponse(response, '로그아웃에 실패했습니다.');
-};
+  const result = await handleResponse<{ ticket: string }>(response);
+  if (!result?.ticket) throw new Error('앱 로그인 요청이 만료됐어요.');
+  return result.ticket;
+}

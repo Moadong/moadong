@@ -158,3 +158,70 @@ describe('exchangeStudentOAuthCode', () => {
     expect(result.isNewUser).toBe(false);
   });
 });
+
+describe('logoutStudentOAuth', () => {
+  const key = STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN;
+
+  beforeEach(() => {
+    localStorage.setItem(key, 'student');
+    localStorage.setItem(STORAGE_KEYS.STUDENT_ACCESS_TOKEN, 'anonymous');
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'admin');
+  });
+
+  it('로그아웃은 쿠키를 보내고 학생 로그인 정보만 지운다', async () => {
+    const { logoutStudentOAuth } = await import('./studentAuth');
+    await logoutStudentOAuth();
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:3000/auth/student/oauth/logout');
+    expect(request.credentials).toBe('include');
+    expect(request.method).toBe('POST');
+    expect(request.cache).toBe('no-store');
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEYS.STUDENT_ACCESS_TOKEN)).toBe(
+      'anonymous',
+    );
+    expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('admin');
+    await logoutStudentOAuth();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('서버 로그아웃이 실패해도 로컬 세션을 지우고 오류를 전달한다', async () => {
+    const { logoutStudentOAuth } = await import('./studentAuth');
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    await expect(logoutStudentOAuth()).rejects.toThrow();
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('진행 중인 갱신 쿠키가 도착한 뒤 로그아웃하고 기존 요청은 재시도하지 않는다', async () => {
+    const { logoutStudentOAuth } = await import('./studentAuth');
+    const { studentFetch } = await import('./auth/studentFetch');
+    let release!: (value: Response) => void;
+    const response = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    let started!: () => void;
+    const refreshing = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockImplementationOnce(() => {
+        started();
+        return response;
+      });
+    const request = studentFetch('/api/student/profile');
+    const rejected = expect(request).rejects.toThrow();
+    await refreshing;
+    const logout = logoutStudentOAuth();
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    release(jsonResponse({ data: { accessToken: 'renewed' } }));
+    await Promise.all([logout, rejected]);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      '/api/student/profile',
+      'http://localhost:3000/auth/student/oauth/refresh',
+      'http://localhost:3000/auth/student/oauth/logout',
+    ]);
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+});

@@ -1,5 +1,9 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  studentLoginToken,
+  subscribeStudentSession,
+} from '@/apis/auth/studentSession';
 import { logoutStudentOAuth } from '@/apis/studentAuth';
 import MobileMainIcon from '@/assets/images/logos/moadong_mobile_logo.svg';
 import DesktopMainIcon from '@/assets/images/moadong_name_logo.svg';
@@ -8,7 +12,6 @@ import InstallQrPopover from '@/components/common/InstallQrPopover/InstallQrPopo
 import SearchBox from '@/components/common/SearchBox/SearchBox';
 import Toast from '@/components/common/Toast/Toast';
 import { USER_EVENT } from '@/constants/eventName';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import useHeaderNavigation from '@/hooks/Header/useHeaderNavigation';
 import useHeaderVisibility from '@/hooks/Header/useHeaderVisibility';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
@@ -38,10 +41,11 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
     handlePromotionClick,
   } = useHeaderNavigation();
 
-  const [isStudentLoggedIn, setIsStudentLoggedIn] = useState(
-    () => !!localStorage.getItem(STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN),
+  const isStudentLoggedIn = useSyncExternalStore(
+    subscribeStudentSession,
+    () => !!studentLoginToken(),
   );
-  const [showLogoutToast, setShowLogoutToast] = useState(false);
+  const [logoutMessage, setLogoutMessage] = useState('');
 
   const isAdminPage = location.pathname.startsWith('/admin');
   const isAdminLoginPage = location.pathname.startsWith('/admin/login');
@@ -75,14 +79,13 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
   const handleLogoutClick = async () => {
     try {
       await logoutStudentOAuth();
+      setLogoutMessage('로그아웃되었습니다.');
     } catch {
-      // BE 실패해도 로컬 토큰 제거
-    } finally {
-      localStorage.removeItem(STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN);
-      setIsStudentLoggedIn(false);
-      setShowLogoutToast(true);
-      navigate('/', { replace: true });
+      setLogoutMessage(
+        '이 브라우저에서 로그아웃했어요. 서버 로그아웃은 확인하지 못했어요.',
+      );
     }
+    navigate('/', { replace: true });
   };
 
   if (!isVisible) {
@@ -161,9 +164,9 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
         </Styled.Container>
       </Styled.Header>
       <Toast
-        isOpen={showLogoutToast}
-        onClose={() => setShowLogoutToast(false)}
-        message='로그아웃되었습니다.'
+        isOpen={!!logoutMessage}
+        onClose={() => setLogoutMessage('')}
+        message={logoutMessage}
       />
     </>
   );

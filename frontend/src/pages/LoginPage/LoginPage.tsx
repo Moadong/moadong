@@ -10,6 +10,7 @@ const LoginPage = () => {
   const navigate = useNavigate();
 
   const handleSocialLogin = (provider: OAuthProvider) => {
+    sessionStorage.removeItem(STORAGE_KEYS.STUDENT_APP_STATE);
     sessionStorage.setItem(STORAGE_KEYS.STUDENT_OAUTH_PROVIDER, provider);
     window.location.href = getStudentOAuthUrl(provider);
   };

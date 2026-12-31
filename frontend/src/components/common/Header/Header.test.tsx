@@ -92,3 +92,13 @@ describe('Header 앱 다운로드 버튼', () => {
     expect(screen.queryByText('앱 다운로드')).not.toBeInTheDocument();
   });
 });
+
+it('다른 탭에서 학생이 로그아웃하면 헤더에 즉시 반영한다', () => {
+  const key = 'studentLoginAccessToken';
+  localStorage.setItem(key, 'student');
+  renderHeader();
+  expect(screen.getByText('로그아웃')).toBeInTheDocument();
+  localStorage.removeItem(key);
+  fireEvent(window, new StorageEvent('storage', { key, oldValue: 'student' }));
+  expect(screen.queryByText('로그아웃')).not.toBeInTheDocument();
+});
