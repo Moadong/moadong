@@ -14,10 +14,10 @@ import moadong.user.util.CookieMaker;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -59,7 +59,8 @@ public class StudentOAuthController {
         return Response.ok(result);
     }
 
-    @GetMapping("/logout")
+    // 구버전 웹의 POST 전환을 확인한 뒤 GET을 제거한다 (#2187).
+    @RequestMapping(value = "/logout", method = {RequestMethod.GET, RequestMethod.POST})
     @Operation(summary = "학생 로그아웃", description = "클라이언트의 refresh token을 제거합니다.")
     public ResponseEntity<?> logout(
             @CookieValue(value = CookieMaker.REFRESH_TOKEN_COOKIE_NAME, required = false) String refreshToken,

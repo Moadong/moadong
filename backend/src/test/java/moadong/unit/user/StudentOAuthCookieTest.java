@@ -2,8 +2,13 @@ package moadong.unit.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.util.Date;
 import java.util.Optional;
 import moadong.global.config.properties.JwtProperties;
@@ -18,8 +23,10 @@ import moadong.util.annotations.UnitTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @UnitTest
 class StudentOAuthCookieTest {
@@ -27,6 +34,29 @@ class StudentOAuthCookieTest {
             new JwtProperties.RefreshToken(new JwtProperties.Expiration(0, 2)));
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final CookieMaker cookies = new CookieMaker(properties, request);
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "POST"})
+    void 학생_로그아웃은_기존_웹과_새_웹_모두_요청한_세션만_지운다(String method) throws Exception {
+        request.setServerName("zepelown.store");
+        var users = mock(StudentUserRepository.class);
+        var student = StudentUser.builder().id("student").build();
+        student.addRefreshToken(new RefreshToken("current", new Date()));
+        student.addRefreshToken(new RefreshToken("other", new Date()));
+        when(users.findByRefreshTokens_Token("current")).thenReturn(Optional.of(student));
+        var service = new StudentOAuthService(null, users, null, cookies, null, null, null, null);
+        var mvc = MockMvcBuilders.standaloneSetup(new StudentOAuthController(service, cookies)).build();
+
+        mvc.perform(request(HttpMethod.valueOf(method), "/auth/student/oauth/logout")
+                        .cookie(new Cookie("refreshToken", "current")))
+                .andExpect(status().isOk())
+                .andExpect(cookie().value("refreshToken", ""))
+                .andExpect(cookie().maxAge("refreshToken", 0))
+                .andExpect(cookie().path("refreshToken", "/auth/student/oauth"));
+
+        assertThat(student.getRefreshTokens()).extracting(RefreshToken::getToken).containsExactly("other");
+        verify(users).save(student);
+    }
 
     @Test
     void 학생_재발급과_로그아웃은_개발_API의_같은_범위에서_쿠키를_교체하고_지운다() {
