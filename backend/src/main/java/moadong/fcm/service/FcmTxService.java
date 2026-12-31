@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.Set;
+import moadong.user.repository.StudentUserRepository;
 
 @Slf4j
 @Service
@@ -28,6 +29,7 @@ public class FcmTxService {
 
     private final FcmTokenRepository fcmTokenRepository;
     private final StudentFcmTokenRepository studentFcmTokenRepository;
+    private final StudentUserRepository studentUserRepository;
 
     @Transactional
     public void deleteUnregisteredFcmToken(String token) {
@@ -48,6 +50,12 @@ public class FcmTxService {
     @Transactional
     public void deleteUnregisteredStudentFcmToken(String token) {
         studentFcmTokenRepository.findByToken(token).ifPresent(t -> {
+            studentUserRepository.findByStudentId(t.getStudentId())
+                    .filter(binding -> token.equals(binding.getCurrentFcmToken()))
+                    .ifPresent(binding -> {
+                        binding.disconnectDevice(t.getClubIds());
+                        studentUserRepository.save(binding);
+                    });
             studentFcmTokenRepository.delete(t);
             log.info("Deleted unregistered student FCM token {}", mask(token));
         });

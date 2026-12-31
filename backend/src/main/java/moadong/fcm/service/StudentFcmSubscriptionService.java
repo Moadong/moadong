@@ -31,6 +31,18 @@ public class StudentFcmSubscriptionService {
         }
     }
 
+    public void disconnect(String studentId, String token, List<String> clubs) {
+        for (String clubId : clubs) {
+            unsubscribeFromClub(studentId, token, clubId);
+        }
+    }
+
+    public void restore(String studentId, String token, List<String> clubs) {
+        for (String clubId : clubs) {
+            subscribeToClub(studentId, token, clubId);
+        }
+    }
+
     private void subscribeToClub(String studentId, String token, String clubId) {
         String topic = fcmTopicResolver.resolveTopic(clubId);
         try {

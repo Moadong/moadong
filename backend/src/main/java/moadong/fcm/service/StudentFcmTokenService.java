@@ -18,7 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import moadong.global.RegexConstants;
+import moadong.user.entity.enums.UserStatus;
 import java.util.Optional;
 import java.util.Set;
 
@@ -39,6 +42,11 @@ public class StudentFcmTokenService {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
 
+        // 기존 익명 앱이 로그인 계정에 연결된 기기를 가져가지 못하게 한다.
+        studentFcmTokenRepository.findByToken(newFcmToken)
+                .filter(device -> !studentId.equals(device.getStudentId()))
+                .filter(device -> !device.getStudentId().matches(RegexConstants.UUID_V4))
+                .ifPresent(device -> { throw new RestApiException(ErrorCode.FCMTOKEN_CONFLICT); });
         StudentUser studentUser = upsertStudentUser(studentId);
 
         StudentFcmToken byStudent = studentFcmTokenRepository.findByStudentId(studentId).orElse(null);
@@ -58,7 +66,81 @@ public class StudentFcmTokenService {
         studentUser.updateCurrentFcmToken(saved.getToken());
         studentUserRepository.save(studentUser);
 
-        return new StudentFcmTokenRotateResponse(saved.getToken(), replaced, saved.getTimestamp());
+        return new StudentFcmTokenRotateResponse(saved.getToken(), replaced, saved.getTimestamp(), false);
+    }
+
+    @Transactional
+    public StudentFcmTokenRotateResponse registerAccountDevice(String accountId, String phone, String previousSubject) {
+        requireAccount(accountId);
+        StudentFcmToken current = studentFcmTokenRepository.findByStudentId(accountId).orElse(null);
+        if (current != null && phone.equals(current.getToken())) {
+            return new StudentFcmTokenRotateResponse(phone, false, current.getTimestamp(), false);
+        }
+
+        StudentFcmToken incoming = studentFcmTokenRepository.findByToken(phone).orElse(null);
+        if (incoming != null && (previousSubject == null || !previousSubject.matches(RegexConstants.UUID_V4)
+                || !previousSubject.equals(incoming.getStudentId()))) {
+            throw new RestApiException(ErrorCode.FCMTOKEN_CONFLICT);
+        }
+
+        // 답장 푸시는 studentId로 기기를 찾으므로 소셜 프로필과 별도로 기존 매핑을 유지한다.
+        StudentUser binding = upsertStudentUser(accountId);
+        Set<String> clubs = new LinkedHashSet<>(current == null ? binding.getDisconnectedClubIds() : current.getClubIds());
+        if (incoming != null) {
+            clubs.addAll(incoming.getClubIds());
+            studentUserRepository.findByStudentId(previousSubject)
+                    .filter(old -> phone.equals(old.getCurrentFcmToken()))
+                    .ifPresent(old -> {
+                        old.updateCurrentFcmToken(null);
+                        studentUserRepository.save(old);
+                    });
+        }
+
+        List<String> merged = new ArrayList<>(clubs);
+        StudentFcmToken target;
+        if (current != null) {
+            studentFcmSubscriptionService.transferSubscriptions(accountId, current.getToken(), phone, merged);
+            if (incoming != null) studentFcmTokenRepository.delete(incoming);
+            current.replaceToken(phone);
+            target = current;
+        } else {
+            studentFcmSubscriptionService.restore(accountId, phone, merged);
+            target = incoming == null ? StudentFcmToken.builder().token(phone).build() : incoming;
+            target.updateStudentId(accountId);
+            target.updateTimestamp();
+        }
+        if (incoming != null) {
+            List<String> removed = incoming.getPendingClubIds().stream().filter(id -> !clubs.contains(id)).toList();
+            studentFcmSubscriptionService.disconnect(accountId, phone, removed);
+        }
+        target.updateClubIds(merged);
+        studentFcmTokenRepository.save(target);
+        binding.clearDisconnectedClubs();
+        binding.updateCurrentFcmToken(phone);
+        studentUserRepository.save(binding);
+        return new StudentFcmTokenRotateResponse(phone, current != null, target.getTimestamp(), incoming != null);
+    }
+
+    @Transactional
+    public void disconnectDevice(String accountId, String phone) {
+        requireAccount(accountId);
+        studentFcmTokenRepository.findByStudentId(accountId)
+                .filter(device -> device.getToken().equals(phone))
+                .ifPresent(device -> {
+                    StudentUser binding = upsertStudentUser(accountId);
+                    binding.disconnectDevice(device.getClubIds());
+                    studentUserRepository.save(binding);
+                    Set<String> topics = new HashSet<>(device.getClubIds());
+                    topics.addAll(device.getPendingClubIds());
+                    studentFcmSubscriptionService.disconnect(accountId, phone, List.copyOf(topics));
+                    studentFcmTokenRepository.delete(device);
+                });
+    }
+
+    private void requireAccount(String accountId) {
+        studentUserRepository.findById(accountId)
+                .filter(user -> user.getProvider() != null && user.getStatus() == UserStatus.ACTIVE)
+                .orElseThrow(() -> new RestApiException(ErrorCode.TOKEN_INVALID));
     }
 
     @Transactional(readOnly = true)
@@ -67,9 +149,10 @@ public class StudentFcmTokenService {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
 
-        Optional<StudentFcmToken> token = studentFcmTokenRepository.findByStudentId(studentId);
-//                .orElseThrow(() -> new RestApiException(ErrorCode.FCMTOKEN_NOT_FOUND));
-        return token.map(studentFcmToken -> new ClubSubscribeListResponse(studentFcmToken.getClubIds())).orElseGet(() -> new ClubSubscribeListResponse(new ArrayList<>()));
+        return studentFcmTokenRepository.findByStudentId(studentId)
+                .map(device -> new ClubSubscribeListResponse(device.getClubIds()))
+                .orElseGet(() -> new ClubSubscribeListResponse(studentUserRepository.findByStudentId(studentId)
+                        .map(StudentUser::getDisconnectedClubIds).orElseGet(List::of)));
     }
 
     // 비동기 반영이 저장된 값을 읽어야 하므로 트랜잭션으로 묶지 않고 한 번의 업데이트로 저장한다.

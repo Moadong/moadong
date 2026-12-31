@@ -64,6 +64,18 @@ public class StudentUser {
 
     private String currentFcmToken;
 
+    @Builder.Default
+    private List<String> disconnectedClubIds = new ArrayList<>();
+
+    public void disconnectDevice(List<String> clubs) {
+        disconnectedClubIds = new ArrayList<>(clubs);
+        updateCurrentFcmToken(null);
+    }
+
+    public void clearDisconnectedClubs() {
+        disconnectedClubIds = new ArrayList<>();
+    }
+
     public void updateNickname(String nickname) {
         this.nickname = nickname;
     }
