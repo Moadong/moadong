@@ -1,3 +1,4 @@
+import { adminClubId, signInAdmin } from '@/mocks/adminSession';
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -15,6 +16,8 @@ import { theme } from '@/styles/theme';
 import type { ClubDetail } from '@/types/club';
 import RecruitmentPeriodModal from './RecruitmentPeriodModal';
 
+beforeEach(signInAdmin);
+
 jest.mock('@/constants/api', () => ({
   __esModule: true,
   default: 'https://test.invalid',
@@ -25,7 +28,7 @@ jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => jest.fn());
 const NOW = new Date('2030-10-05T03:00:42.590Z');
 const confirmButton = () => screen.getByRole('button', { name: '확인' });
 
-function openModal(initial: Partial<ClubDetail> = {}) {
+function openModal(initial: Partial<ClubDetail> = {}, isAdminVerified = true) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
@@ -36,6 +39,7 @@ function openModal(initial: Partial<ClubDetail> = {}) {
       <ThemeProvider theme={theme}>
         <RecruitmentPeriodModal
           isOpen
+          isAdminVerified={isAdminVerified}
           onClose={onClose}
           onSuccess={onSuccess}
           clubDetail={
@@ -76,6 +80,14 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 describe('RecruitmentPeriodModal', () => {
+  it('#2715 관리자 권한 확인 전에는 기간 변경을 잠근다', () => {
+    openModal({}, false);
+    expect(screen.getByText('계정 확인이 필요해요')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '확인' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('조기 마감일이 지금 마감일보다 늦으면 저장할 수 없다', () => {
     openModal({ recruitmentEnd: '2030.10.06 23:59' });
 
@@ -277,5 +289,41 @@ describe('#2694 모집 기간 단독 저장과 충돌', () => {
         13,
       ),
     );
+  });
+});
+
+describe('#2715 모집 기간 저장 대상', () => {
+  it('기간 연장은 모달을 열 때 조회한 동아리와 기간 한 쌍만 보낸다', async () => {
+    const id = adminClubId;
+    const writes: unknown[] = [];
+    fetchMock.mockResponse(async (request) => {
+      if (request.url.endsWith('/auth/user/find/club'))
+        return recruitmentJsonResponse({ data: { clubId: id } });
+      if (request.method !== 'PATCH') return recruitmentJsonResponse({}, 405);
+      writes.push(await request.json());
+      return recruitmentJsonResponse({
+        data: {
+          club: {
+            ...recruitmentClubMock,
+            id,
+            version: 13,
+            recruitmentEnd: extendedRecruitmentEnd,
+          },
+        },
+      });
+    });
+    const save = openModal({ id });
+    extendPeriod();
+    await save();
+    expect(writes).toEqual([
+      {
+        expectedClubId: id,
+        version: 12,
+        changes: {
+          recruitmentStart: '2030-10-01T00:00:00.000Z',
+          recruitmentEnd: '2030-10-13T09:00:00.000Z',
+        },
+      },
+    ]);
   });
 });

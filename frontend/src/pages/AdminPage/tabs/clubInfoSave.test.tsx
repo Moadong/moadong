@@ -11,9 +11,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import fetchMock from 'jest-fetch-mock';
 import { queryKeys } from '@/constants/queryKeys';
 import { clubQueries, useGetClubDetail } from '@/hooks/Queries/useClub';
+import { adminClubId, signInAdmin } from '@/mocks/adminSession';
 import type { ClubDetail } from '@/types/club';
 import useClubInfoEdit from './ClubInfoEditTab/hooks/useClubInfoEdit';
 import useClubIntroEdit from './ClubIntroEditTab/hooks/useClubIntroEdit';
+
+beforeEach(signInAdmin);
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,
@@ -36,7 +39,7 @@ const original = {
 
 // 캐시 변경은 화면에 전달하되 GET 요청 시점은 각 테스트에서 제어한다.
 function ClubOutlet() {
-  const { data } = useGetClubDetail('club', { enabled: false });
+  const { data } = useGetClubDetail(adminClubId, { enabled: false });
   return <Outlet context={data} />;
 }
 
@@ -46,7 +49,7 @@ function setup<T>(
   client = new QueryClient(),
 ) {
   const club = {
-    id: 'club',
+    id: adminClubId,
     version: 12,
     name: '사진',
     category: '취미교양',
@@ -135,7 +138,9 @@ it('FAQ만 변경할 때 공백과 줄바꿈을 포함한 장문 네 개를 보�
   const savedFaqs = [{ question: '질문', answer: '새 답변' }];
   expect((await requestBody()).description).toEqual({ faqs: savedFaqs });
   await waitFor(() =>
-    expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
+    expect(
+      client.getQueryData(queryKeys.club.detail(adminClubId)),
+    ).toMatchObject({
       version: 13,
       description: { ...original, faqs: savedFaqs },
     }),
@@ -188,7 +193,9 @@ it('수상 내역 저장 시 수정하지 않은 null 본문과 인재상을 빈
   act(() => editor.current.handleUpdateClubWithAwards([]));
   expect((await requestBody()).description).toEqual({ awards: [] });
   await waitFor(() =>
-    expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
+    expect(
+      client.getQueryData(queryKeys.club.detail(adminClubId)),
+    ).toMatchObject({
       version: 13,
       description: { ...description, awards: [] },
     }),
@@ -226,9 +233,11 @@ it('소개 저장 직후 재조회가 끝나기 전에도 다른 탭은 축소�
   act(() => editor.current.setIntroDescription(shortened));
   act(() => editor.current.handleUpdateClub());
   await waitFor(() => expect(editor.current.isDirty).toBe(false));
-  expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
-    description: { ...original, introDescription: shortened },
-  });
+  expect(client.getQueryData(queryKeys.club.detail(adminClubId))).toMatchObject(
+    {
+      description: { ...original, introDescription: shortened },
+    },
+  );
 });
 
 it('기본 정보 저장 시 기존 description이 null이어도 빈 객체로 덮어쓰지 않는다', async () => {
@@ -262,7 +271,9 @@ it('기본 정보 저장 직후 소개 탭이 읽는 캐시에도 새 태그와 
   act(() => editor.current.handleUpdateClubWithTags(tags));
   await requestBody();
   await waitFor(() =>
-    expect(client.getQueryData(queryKeys.club.detail('club'))).toMatchObject({
+    expect(
+      client.getQueryData(queryKeys.club.detail(adminClubId)),
+    ).toMatchObject({
       tags,
       description: original,
     }),
@@ -287,7 +298,9 @@ it('인재상 본문만 교체할 때 null 태그를 전송하지 않는다', as
 });
 
 async function refetchIntro(client: QueryClient, introDescription: string) {
-  const club = client.getQueryData<ClubDetail>(queryKeys.club.detail('club'));
+  const club = client.getQueryData<ClubDetail>(
+    queryKeys.club.detail(adminClubId),
+  );
   fetchMock.mockResponseOnce(
     JSON.stringify({
       club: { ...club, description: { ...original, introDescription } },
@@ -296,7 +309,7 @@ async function refetchIntro(client: QueryClient, introDescription: string) {
   );
   await act(async () => {
     await client.fetchQuery({
-      ...clubQueries.detail('club'),
+      ...clubQueries.detail(adminClubId),
       staleTime: 0,
       retry: false,
     });
@@ -377,7 +390,9 @@ async function startPendingIntroSave() {
         JSON.stringify({
           data: {
             club: {
-              ...client.getQueryData<ClubDetail>(queryKeys.club.detail('club')),
+              ...client.getQueryData<ClubDetail>(
+                queryKeys.club.detail(adminClubId),
+              ),
               version: 13,
               description: { ...original, introDescription: sent },
             },

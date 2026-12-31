@@ -42,7 +42,7 @@ const AdminPage = () => {
         <Styled.Layout>
           <SideBar />
           <Styled.MainContent>
-            <Outlet context={clubDetail} />
+            <Outlet key={clubDetail.id} context={clubDetail} />
           </Styled.MainContent>
         </Styled.Layout>
         {!isAccountEdit && !isClubIntro && <AdminContactFloatingButton />}

@@ -72,14 +72,17 @@ export const getClubCalendarEvents = async (
 };
 
 export const updateClubDescription = async ({
+  expectedClubId,
   version,
   changes: { recruitmentStart, recruitmentEnd, recruitmentTarget },
 }: ClubDescription): Promise<SavedRecruitment> => {
-  // 서버는 인증 정보로 동아리를 찾는다. ID와 외부 지원 URL은 보내지 않는다.
+  // 저장 대상은 인증으로 결정한다. 조회 ID는 대조용이며 외부 지원 URL은 보내지 않는다.
   const response = await secureFetch(`${API_BASE_URL}/api/club/description`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
+    expectedClubId,
     body: JSON.stringify({
+      expectedClubId,
       version,
       changes: { recruitmentStart, recruitmentEnd, recruitmentTarget },
     }),
@@ -98,6 +101,7 @@ export const updateClubDetail = async (
   const response = await secureFetch(`${API_BASE_URL}/api/club/info`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
+    expectedClubId: patch.expectedClubId,
     body: JSON.stringify(patch),
   });
   const data = await handleResponse<{ club: SavedClubInfo }>(

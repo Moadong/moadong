@@ -1,3 +1,4 @@
+import { adminClubId, signInAdmin } from '@/mocks/adminSession';
 import '@testing-library/jest-dom';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,6 +16,12 @@ import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminCo
 import { theme } from '@/styles/theme';
 import ClubIntroEditTab from './ClubIntroEditTab';
 import { AWARD_BUTTON_OVERLAP } from './constants';
+
+beforeEach(signInAdmin);
+jest.mock('@/constants/api', () => ({
+  __esModule: true,
+  default: 'https://test.invalid',
+}));
 
 jest.mock(
   '@/assets/images/icons/input_clear_button_icon.svg',
@@ -66,7 +73,7 @@ function succeed(index: number) {
   callbacks.onSuccess({
     kind: 'saved',
     club: {
-      id: 'club',
+      id: adminClubId,
       version: patch.version + 1,
       description: { ...initialDescription, ...patch.changes.description },
     },
@@ -90,7 +97,7 @@ function setup(
               element={
                 <Outlet
                   context={{
-                    id: 'club',
+                    id: adminClubId,
                     version: 12,
                     description: { ...description, ...saved, awards },
                   }}
@@ -367,7 +374,7 @@ it('저장 중에는 이전 목록으로 수상 편집을 열 수 없고 충돌 
     mockUpdate.mock.calls[0][1].onSuccess({
       kind: 'conflict',
       club: {
-        id: 'club',
+        id: adminClubId,
         version: 13,
         description: {
           ...description,
@@ -1269,7 +1276,7 @@ it.each([375, 1024])(
         mockUpdate.mock.calls[0][1].onSuccess({
           kind: 'conflict',
           club: {
-            id: 'club',
+            id: adminClubId,
             version: 13,
             description: { ...description, introDescription: '다른 소개' },
           },
@@ -1282,6 +1289,7 @@ it.each([375, 1024])(
       expect(intro).toHaveValue('내 소개');
       await user.click(save);
       expect(mockUpdate.mock.calls[1][0]).toEqual({
+        expectedClubId: adminClubId,
         version: 13,
         changes: { description: { introDescription: '내 소개' } },
       });
@@ -1312,7 +1320,7 @@ it.each([null, 'UNKNOWN'])(
         mockUpdate.mock.calls[0][1].onSuccess({
           kind: 'conflict',
           club: {
-            id: 'club',
+            id: adminClubId,
             version: 13,
             description: {
               ...description,

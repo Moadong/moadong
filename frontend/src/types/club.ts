@@ -52,6 +52,7 @@ export type SavedClubInfo = Pick<
 > & { version: number };
 
 export interface ClubInfoPatch {
+  expectedClubId: ClubId;
   version: number;
   changes: Partial<
     Pick<ClubDetail, 'name' | 'category' | 'division' | 'tags' | 'introduction'>
@@ -142,7 +143,7 @@ export interface RecruitmentChanges {
 }
 
 export interface ClubDescription {
-  id: ClubId;
+  expectedClubId: ClubId;
   version: number;
   changes: RecruitmentChanges;
 }

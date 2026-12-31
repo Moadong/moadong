@@ -1,3 +1,4 @@
+import { signInAdmin } from '@/mocks/adminSession';
 import '@testing-library/jest-dom';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,6 +20,8 @@ import {
 import { theme } from '@/styles/theme';
 import type { ClubDetail } from '@/types/club';
 import RecruitEditTab from './RecruitEditTab';
+
+beforeEach(signInAdmin);
 
 jest.mock(
   '@/assets/images/icons/input_clear_button_icon.svg',

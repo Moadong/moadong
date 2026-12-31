@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { useVerifiedAdminClubId } from '@/hooks/Queries/useVerifiedAdminClubId';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
@@ -43,21 +43,34 @@ jest.mock('@/hooks/useNavigator', () => ({
 
 jest.mock('../AdminPeriodButton/AdminPeriodButton', () => ({
   __esModule: true,
-  default: () => <div>관리자 기간 변경</div>,
+  default: ({
+    onEditingChange,
+    isPeriodModalOpen,
+    isAdminVerified,
+  }: {
+    onEditingChange: (open: boolean) => void;
+    isPeriodModalOpen: boolean;
+    isAdminVerified: boolean;
+  }) =>
+    isPeriodModalOpen ? (
+      <input aria-label='기간 초안' disabled={!isAdminVerified} />
+    ) : (
+      <button onClick={() => onEditingChange(true)}>관리자 기간 변경</button>
+    ),
 }));
 
 const mockVerified = useVerifiedAdminClubId as jest.Mock;
 
-const renderButton = () =>
-  render(
-    <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={[`/clubDetail/${CLUB_ID}`]}>
-        <Routes>
-          <Route path='/clubDetail/:clubId' element={<ClubApplyButton />} />
-        </Routes>
-      </MemoryRouter>
-    </ThemeProvider>,
-  );
+const button = () => (
+  <ThemeProvider theme={theme}>
+    <MemoryRouter initialEntries={[`/clubDetail/${CLUB_ID}`]}>
+      <Routes>
+        <Route path='/clubDetail/:clubId' element={<ClubApplyButton />} />
+      </Routes>
+    </MemoryRouter>
+  </ThemeProvider>
+);
+const renderButton = () => render(button());
 
 beforeEach(() => {
   useAdminClubStore.setState({ clubId: CLUB_ID });
@@ -99,4 +112,16 @@ describe('ClubApplyButton 관리자 판정', () => {
 
     expect(screen.queryByText('관리자 기간 변경')).not.toBeInTheDocument();
   });
+});
+
+it('#2715 기간 편집 중 관리자 재검증 실패 시 기존 편집기를 잠근 채 보존한다', () => {
+  mockVerified.mockReturnValue({ data: CLUB_ID, isSuccess: true });
+  const view = renderButton();
+  fireEvent.click(screen.getByText('관리자 기간 변경'));
+  const input = screen.getByLabelText('기간 초안');
+  fireEvent.change(input, { target: { value: '3' } });
+  mockVerified.mockReturnValue({ data: 'other', isSuccess: true });
+  view.rerender(button());
+  expect(screen.getByLabelText('기간 초안')).toHaveValue('3');
+  expect(screen.getByLabelText('기간 초안')).toBeDisabled();
 });

@@ -1,5 +1,6 @@
 import Button from '@/components/common/Button/Button';
 import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
+import ClubSessionDialog from '@/components/common/ClubSessionDialog/ClubSessionDialog';
 import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import {
   ACTIVITY_DESCRIPTION_PLACEHOLDER,
@@ -23,8 +24,12 @@ const ClubIntroEditTab = () => {
   useTrackPageView(PAGE_VIEW.CLUB_INTRO_EDIT_PAGE);
 
   const editor = useClubIntroEdit();
-  const { conflict } = editor;
-  const conflictDialog = conflict && <ClubConflictDialog {...conflict} />;
+  const { conflict, isLocked, resume } = editor;
+  const conflictDialog = isLocked ? (
+    <ClubSessionDialog resume={resume} />
+  ) : (
+    conflict && <ClubConflictDialog {...conflict} />
+  );
 
   if (isMobile || isTablet) {
     return (
