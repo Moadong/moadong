@@ -38,9 +38,7 @@ const RunnerBanner = ({ onImageLoad }: RunnerBannerProps) => {
   const ensureBanner = useCallback(() => {
     if (!containerRef.current) return null;
     if (!bannerRef.current) {
-      const el = document.createElement(
-        'winner-banner',
-      ) as WinnerBannerElement;
+      const el = document.createElement('winner-banner') as WinnerBannerElement;
       containerRef.current.appendChild(el);
       bannerRef.current = el;
     }

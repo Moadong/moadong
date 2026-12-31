@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { useGetBanners } from '@/hooks/Queries/useBanner';
 import { theme } from '@/styles/theme';
@@ -38,7 +38,7 @@ jest.mock('@/hooks/useNavigator', () => ({
 
 jest.mock('./RunnerBanner', () => ({
   __esModule: true,
-  default: () => <div data-testid="runner-banner" />,
+  default: () => <div data-testid='runner-banner' />,
 }));
 
 // jsdom에서 Swiper는 슬라이드를 렌더하지 않아 슬라이드만 그대로 내보낸다

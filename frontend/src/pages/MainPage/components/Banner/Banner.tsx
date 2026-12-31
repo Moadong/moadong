@@ -145,9 +145,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
         >
           <SwiperSlide key='runner-banner'>
             <Styled.BannerItem $isClickable>
-              <RunnerBanner
-                onImageLoad={() => setIsImageLoaded(true)}
-              />
+              <RunnerBanner onImageLoad={() => setIsImageLoaded(true)} />
             </Styled.BannerItem>
           </SwiperSlide>
           {displayBanners?.map((banner, index) => (
