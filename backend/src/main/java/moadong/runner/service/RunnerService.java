@@ -134,6 +134,10 @@ public class RunnerService {
         return getWeeklyLeaderboard(weekStartMonday(LocalDate.now(KST)).minusWeeks(1), limit);
     }
 
+    public List<RunnerLeaderboardEntry> getDailyLeaderboard(LocalDate date, int limit) {
+        return aggregateLeaderboard(Criteria.where("date").is(date), limit);
+    }
+
     List<RunnerLeaderboardEntry> getWeeklyLeaderboard(LocalDate weekStart, int limit) {
         return aggregateLeaderboard(Criteria.where("date").gte(weekStart).lte(weekStart.plusDays(6)), limit);
     }
