@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'styled-components';
 import { useGetBanners } from '@/hooks/Queries/useBanner';
 import { theme } from '@/styles/theme';
@@ -35,6 +36,11 @@ jest.mock('@/hooks/useNavigator', () => ({
   default: () => jest.fn(),
 }));
 
+jest.mock('./RunnerBanner', () => ({
+  __esModule: true,
+  default: () => <div data-testid="runner-banner" />,
+}));
+
 // jsdom에서 Swiper는 슬라이드를 렌더하지 않아 슬라이드만 그대로 내보낸다
 jest.mock('swiper/react', () => ({
   Swiper: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -50,11 +56,17 @@ const mockBanners = (imageUrl: string) => {
   });
 };
 
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+
 const renderBanner = () =>
   render(
-    <ThemeProvider theme={theme}>
-      <Banner />
-    </ThemeProvider>,
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider theme={theme}>
+        <Banner />
+      </ThemeProvider>
+    </QueryClientProvider>,
   );
 
 // BannerWrapper의 첫 자식은 이미지가 로드되기 전에만 있는 스켈레톤 오버레이다
@@ -93,21 +105,10 @@ describe('Banner 이미지 오류 처리', () => {
 });
 
 describe('Banner 이동 버튼', () => {
-  it('배너가 한 장이면 숨기고 여러 장이면 보여 준다', () => {
+  it('러너 배너 포함 2장 이상이면 이동 버튼을 보여 준다', () => {
     mockBanners('/a.png');
-    const { unmount } = renderBanner();
-    expect(screen.queryByLabelText('다음 배너')).not.toBeInTheDocument();
-    unmount();
-
-    (useGetBanners as jest.Mock).mockReturnValue({
-      data: [
-        { id: 'b1', imageUrl: '/a.png', linkTo: null, alt: '배너1' },
-        { id: 'b2', imageUrl: '/b.png', linkTo: null, alt: '배너2' },
-      ],
-      isPending: false,
-      isFetched: true,
-    });
     renderBanner();
+    // 러너 배너 + 이미지 배너 1장 = 2장이므로 이동 버튼이 보인다
     expect(screen.getByLabelText('다음 배너')).toBeInTheDocument();
   });
 });

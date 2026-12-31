@@ -13,6 +13,7 @@ import { detectPlatform, getAppStoreLink } from '@/utils/appStoreLink';
 import cdnImage from '@/utils/cdnImage';
 import * as Styled from './Banner.styles';
 import BANNERS from './bannerData';
+import RunnerBanner from './RunnerBanner';
 
 interface BannerProps {
   isWebview?: boolean;
@@ -42,7 +43,8 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     : shouldUseFallback
       ? fallbackBanners
       : [];
-  const hasMultipleBanners = (displayBanners?.length ?? 0) > 1;
+  const totalSlides = (displayBanners?.length ?? 0) + 1;
+  const hasMultipleBanners = totalSlides > 1;
 
   const handlePrev = () => {
     swiperInstance?.slidePrev();
@@ -115,10 +117,6 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     );
   }
 
-  if (displayBanners?.length === 0) {
-    return null;
-  }
-
   return (
     <Styled.BannerContainer>
       <Styled.BannerWrapper>
@@ -145,6 +143,13 @@ const Banner = ({ isWebview = false }: BannerProps) => {
           }}
           speed={500}
         >
+          <SwiperSlide key='runner-banner'>
+            <Styled.BannerItem $isClickable>
+              <RunnerBanner
+                onImageLoad={() => setIsImageLoaded(true)}
+              />
+            </Styled.BannerItem>
+          </SwiperSlide>
           {displayBanners?.map((banner, index) => (
             <SwiperSlide key={banner.id}>
               <Styled.BannerItem
@@ -160,9 +165,6 @@ const Banner = ({ isWebview = false }: BannerProps) => {
                 <img
                   src={cdnImage(banner.imageUrl, 'banner')}
                   alt={banner.alt}
-                  onLoad={
-                    index === 0 ? () => setIsImageLoaded(true) : undefined
-                  }
                   onError={(e) => handleImageError(e, index, banner.imageUrl)}
                 />
               </Styled.BannerItem>
@@ -171,13 +173,13 @@ const Banner = ({ isWebview = false }: BannerProps) => {
         </Swiper>
         {(isMobile || isWebview) && (
           <Styled.NumericPagination>
-            {currentIndex + 1} / {displayBanners?.length ?? 0}
+            {currentIndex + 1} / {totalSlides}
           </Styled.NumericPagination>
         )}
 
         {!isMobile && !isWebview && hasMultipleBanners && (
           <Styled.DotPagination>
-            {displayBanners?.map((_, index) => (
+            {Array.from({ length: totalSlides }, (_, index) => (
               <Styled.Dot key={index} $active={currentIndex === index} />
             ))}
           </Styled.DotPagination>
