@@ -291,7 +291,7 @@ public class StudentOAuthService {
         student.replaceRefreshToken(refreshToken, newRefreshToken);
         studentUserRepository.save(student);
 
-        ResponseCookie cookie = cookieMaker.makeRefreshTokenCookie(newRefreshToken.getToken());
+        ResponseCookie cookie = cookieMaker.makeStudentRefreshTokenCookie(newRefreshToken.getToken());
         response.addHeader("Set-Cookie", cookie.toString());
 
         return new RefreshResponse(newAccessToken);
@@ -308,7 +308,7 @@ public class StudentOAuthService {
         student.addRefreshToken(refreshToken);
         studentUserRepository.save(student);
 
-        ResponseCookie cookie = cookieMaker.makeRefreshTokenCookie(refreshToken.getToken());
+        ResponseCookie cookie = cookieMaker.makeStudentRefreshTokenCookie(refreshToken.getToken());
         response.addHeader("Set-Cookie", cookie.toString());
 
         return new StudentLoginResponse(accessToken, isNewUser);

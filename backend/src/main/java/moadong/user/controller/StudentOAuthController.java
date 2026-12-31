@@ -65,7 +65,7 @@ public class StudentOAuthController {
             @CookieValue(value = CookieMaker.REFRESH_TOKEN_COOKIE_NAME, required = false) String refreshToken,
             HttpServletResponse response) {
         studentOAuthService.logout(refreshToken);
-        ResponseCookie cookie = cookieMaker.makeExpiredRefreshTokenCookie();
+        ResponseCookie cookie = cookieMaker.makeExpiredStudentRefreshTokenCookie();
         response.addHeader("Set-Cookie", cookie.toString());
         return Response.ok("success logout");
     }
