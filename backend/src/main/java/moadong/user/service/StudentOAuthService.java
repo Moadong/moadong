@@ -1,12 +1,20 @@
 package moadong.user.service;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
 import jakarta.servlet.http.HttpServletResponse;
+import java.security.KeyFactory;
+import java.security.PrivateKey;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.util.Base64;
+import java.util.Date;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.global.util.JwtProvider;
+import moadong.user.config.AppleLoginProperties;
 import moadong.user.config.GoogleLoginProperties;
 import moadong.user.config.KakaoLoginProperties;
 import moadong.user.entity.RefreshToken;
@@ -29,6 +37,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 @Slf4j
@@ -42,11 +51,14 @@ public class StudentOAuthService {
     private final CookieMaker cookieMaker;
     private final KakaoLoginProperties kakaoLoginProperties;
     private final GoogleLoginProperties googleLoginProperties;
+    private final AppleLoginProperties appleLoginProperties;
+    private final AppleIdTokenVerifier appleIdTokenVerifier;
 
     private static final String KAKAO_TOKEN_URL = "https://kauth.kakao.com/oauth/token";
     private static final String KAKAO_USERINFO_URL = "https://kapi.kakao.com/v2/user/me";
     private static final String GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
     private static final String GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
+    private static final String APPLE_TOKEN_URL = "https://appleid.apple.com/auth/token";
 
     public StudentLoginResponse loginWithKakao(String code, String redirectUri, HttpServletResponse response) {
         String kakaoAccessToken = exchangeKakaoToken(code, redirectUri);
@@ -80,6 +92,77 @@ public class StudentOAuthService {
                 });
 
         return issueTokens(student, isNew[0], response);
+    }
+
+    public StudentLoginResponse loginWithApple(String code, String redirectUri, HttpServletResponse response) {
+        String clientSecret = buildAppleClientSecret();
+        String socialId = exchangeAppleTokenAndGetSub(code, redirectUri, clientSecret);
+
+        boolean[] isNew = {false};
+        StudentUser student = studentUserRepository
+                .findByProviderAndSocialId(SocialProvider.APPLE, socialId)
+                .orElseGet(() -> {
+                    isNew[0] = true;
+                    return buildStudentUser(SocialProvider.APPLE, socialId);
+                });
+
+        return issueTokens(student, isNew[0], response);
+    }
+
+    private String buildAppleClientSecret() {
+        try {
+            String rawKey = appleLoginProperties.privateKey()
+                    .replace("-----BEGIN PRIVATE KEY-----", "")
+                    .replace("-----END PRIVATE KEY-----", "")
+                    .replaceAll("\\s", "");
+            byte[] keyBytes = Base64.getDecoder().decode(rawKey);
+            KeyFactory keyFactory = KeyFactory.getInstance("EC");
+            PrivateKey privateKey = keyFactory.generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
+
+            return Jwts.builder()
+                    .setHeaderParam("kid", appleLoginProperties.keyId())
+                    .setIssuer(appleLoginProperties.teamId())
+                    .setIssuedAt(new Date())
+                    .setExpiration(new Date(System.currentTimeMillis() + 300_000L))
+                    .setAudience("https://appleid.apple.com")
+                    .setSubject(appleLoginProperties.clientId())
+                    .signWith(privateKey, SignatureAlgorithm.ES256)
+                    .compact();
+        } catch (Exception e) {
+            log.error("Apple client_secret 생성 실패", e);
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
+        }
+    }
+
+    private String exchangeAppleTokenAndGetSub(String code, String redirectUri, String clientSecret) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("grant_type", "authorization_code");
+        body.add("client_id", appleLoginProperties.clientId());
+        body.add("client_secret", clientSecret);
+        body.add("redirect_uri", redirectUri);
+        body.add("code", code);
+
+        ResponseEntity<Map<String, Object>> res;
+        try {
+            res = restTemplate.exchange(APPLE_TOKEN_URL, HttpMethod.POST,
+                    new HttpEntity<>(body, headers), new ParameterizedTypeReference<>() {});
+        } catch (HttpStatusCodeException e) {
+            log.warn("Apple 토큰 교환 실패. status={}", e.getStatusCode());
+            throw new RestApiException(e.getStatusCode().is4xxClientError()
+                    ? ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED : ErrorCode.SOCIAL_OAUTH_FAILED);
+        } catch (RestClientException e) {
+            log.warn("Apple 토큰 요청 실패. type={}", e.getClass().getSimpleName());
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
+        }
+
+        String idToken = asString(res.getBody() == null ? null : res.getBody().get("id_token"));
+        if (!StringUtils.hasText(idToken)) {
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
+        }
+        return appleIdTokenVerifier.verifyAndGetSubject(idToken);
     }
 
     private String exchangeGoogleToken(String code, String redirectUri) {
