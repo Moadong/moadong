@@ -37,6 +37,7 @@ const OAUTH_PROVIDERS: Record<OAuthProvider, OAuthProviderConfig> = {
   apple: {
     authUrl: 'https://appleid.apple.com/auth/authorize',
     clientId: APPLE_CLIENT_ID,
+    // 콜백은 쿼리로 코드를 읽는다. Apple에서 이름이나 이메일을 요청하면 form_post 처리가 필요하다.
     extraParams: { response_mode: 'query' },
   },
 };
