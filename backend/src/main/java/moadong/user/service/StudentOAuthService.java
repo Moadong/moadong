@@ -1,6 +1,5 @@
 package moadong.user.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,6 +37,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 @Slf4j
@@ -52,7 +52,7 @@ public class StudentOAuthService {
     private final KakaoLoginProperties kakaoLoginProperties;
     private final GoogleLoginProperties googleLoginProperties;
     private final AppleLoginProperties appleLoginProperties;
-    private final ObjectMapper objectMapper;
+    private final AppleIdTokenVerifier appleIdTokenVerifier;
 
     private static final String KAKAO_TOKEN_URL = "https://kauth.kakao.com/oauth/token";
     private static final String KAKAO_USERINFO_URL = "https://kapi.kakao.com/v2/user/me";
@@ -134,7 +134,6 @@ public class StudentOAuthService {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private String exchangeAppleTokenAndGetSub(String code, String redirectUri, String clientSecret) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
@@ -146,38 +145,23 @@ public class StudentOAuthService {
         body.add("redirect_uri", redirectUri);
         body.add("code", code);
 
+        ResponseEntity<Map<String, Object>> res;
         try {
-            ResponseEntity<Map<String, Object>> res = restTemplate.exchange(
-                    APPLE_TOKEN_URL, HttpMethod.POST,
-                    new HttpEntity<>(body, headers),
-                    new ParameterizedTypeReference<>() {});
-            if (res.getBody() == null) {
-                throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
-            }
-
-            String idToken = asString(res.getBody().get("id_token"));
-            if (!StringUtils.hasText(idToken)) {
-                throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
-            }
-
-            String[] parts = idToken.split("\\.");
-            byte[] payloadBytes = Base64.getUrlDecoder().decode(parts[1]);
-            Map<String, Object> claims = objectMapper.readValue(payloadBytes, Map.class);
-
-            String sub = asString(claims.get("sub"));
-            if (!StringUtils.hasText(sub)) {
-                throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
-            }
-            return sub;
-        } catch (RestApiException e) {
-            throw e;
+            res = restTemplate.exchange(APPLE_TOKEN_URL, HttpMethod.POST,
+                    new HttpEntity<>(body, headers), new ParameterizedTypeReference<>() {});
         } catch (HttpStatusCodeException e) {
-            log.warn("Apple 토큰 교환 실패. status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.warn("Apple 토큰 교환 실패. status={}", e.getStatusCode());
             throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
-        } catch (Exception e) {
-            log.error("Apple id_token 파싱 실패", e);
-            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
+        } catch (RestClientException e) {
+            log.warn("Apple 토큰 요청 실패. type={}", e.getClass().getSimpleName());
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
         }
+
+        String idToken = asString(res.getBody() == null ? null : res.getBody().get("id_token"));
+        if (!StringUtils.hasText(idToken)) {
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
+        }
+        return appleIdTokenVerifier.verifyAndGetSubject(idToken);
     }
 
     private String exchangeGoogleToken(String code, String redirectUri) {
