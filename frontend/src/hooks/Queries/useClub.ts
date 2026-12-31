@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { assertSession, sessionRevision } from '@/apis/auth/adminSession';
 import {
   getClubCalendarEvents,
   getClubDetail,
@@ -114,7 +115,7 @@ export const useGetCardList = ({
 
 function assertLatestRecruitment(
   latest: ClubDetail,
-  { id, version }: ClubDescription,
+  { expectedClubId: id, version }: ClubDescription,
 ): asserts latest is ClubDetail & { version: number } {
   if (
     latest.id !== id ||
@@ -148,9 +149,12 @@ export const useUpdateClubDescription = () => {
   const trackEvent = useMixpanelTrack();
 
   return useMutation({
+    // 오프라인 초안이 저장 큐에 남아 재접속 시 다른 세션에서 자동 실행되지 않게 한다.
+    networkMode: 'always',
     retry: false,
     mutationFn: async (request: ClubDescription) => {
-      const { id, version } = request;
+      const revision = sessionRevision();
+      const { expectedClubId: id, version } = request;
       if (!id || !validVersion(version))
         throw new Error('모집 정보를 다시 조회해주세요.');
       try {
@@ -162,6 +166,7 @@ export const useUpdateClubDescription = () => {
         )
           throw new Error('모집 정보 저장 결과를 확인할 수 없습니다.');
         return {
+          revision,
           kind: 'saved' as const,
           club: {
             ...saved,
@@ -172,6 +177,7 @@ export const useUpdateClubDescription = () => {
           },
         };
       } catch (error) {
+        assertSession(revision);
         if (
           !(
             error instanceof ApiError &&
@@ -181,11 +187,13 @@ export const useUpdateClubDescription = () => {
         )
           throw error;
         const latest = await getClubDetail(id);
+        assertSession(revision);
         assertLatestRecruitment(latest, request);
-        return { kind: 'conflict' as const, club: latest };
+        return { revision, kind: 'conflict' as const, club: latest };
       }
     },
-    onSuccess: async ({ kind, club }, { version }) => {
+    onSuccess: async ({ kind, club, revision }, { version }) => {
+      assertSession(revision);
       // ID와 이름으로 각각 조회한 같은 동아리의 상세 캐시만 갱신한다.
       const filter = {
         queryKey: queryKeys.club.allDetails,
@@ -193,6 +201,7 @@ export const useUpdateClubDescription = () => {
           (query.state.data as ClubDetail | undefined)?.id === club.id,
       };
       await queryClient.cancelQueries(filter);
+      assertSession(revision);
       queryClient.setQueriesData<ClubDetail>(filter, (current) =>
         mergeClubUpdate(current, kind, club, version),
       );
@@ -210,18 +219,22 @@ export const useUpdateClubDescription = () => {
   });
 };
 
-export const useUpdateClubDetail = (clubId: string | undefined) => {
+export const useUpdateClubDetail = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    // 오프라인 초안이 저장 큐에 남아 재접속 시 다른 세션에서 자동 실행되지 않게 한다.
+    networkMode: 'always',
     retry: false,
     mutationFn: async (patch: ClubInfoPatch) => {
-      if (!clubId) throw new Error('동아리 정보를 조회해주세요.');
+      const revision = sessionRevision();
+      const clubId = patch.expectedClubId;
       try {
         const club = await updateClubDetail(patch);
         if (club.id !== clubId)
           throw new Error('저장 결과의 동아리가 다릅니다.');
-        return { kind: 'saved' as const, club };
+        return { revision, kind: 'saved' as const, club };
       } catch (error) {
+        assertSession(revision);
         if (
           !(
             error instanceof ApiError &&
@@ -232,6 +245,7 @@ export const useUpdateClubDetail = (clubId: string | undefined) => {
           throw error;
         // 재조회에 실패하거나 다른 동아리가 반환되더라도 기존 편집 캐시는 건드리지 않는다.
         const latest = await getClubDetail(clubId);
+        assertSession(revision);
         if (
           latest.id !== clubId ||
           latest.version == null ||
@@ -242,14 +256,17 @@ export const useUpdateClubDetail = (clubId: string | undefined) => {
             '최신 정보를 조회하지 못했습니다. 다시 시도해주세요.',
           );
         return {
+          revision,
           kind: 'conflict' as const,
           club: { ...latest, version: latest.version },
         };
       }
     },
-    onSuccess: async ({ kind, club }, { version }) => {
+    onSuccess: async ({ kind, club, revision }, { version }) => {
+      assertSession(revision);
       const queryKey = queryKeys.club.detail(club.id);
       await queryClient.cancelQueries({ queryKey, exact: true });
+      assertSession(revision);
       // PATCH 응답에는 편집 항목만 있다. 이미지, 모집 정보 등 상세 조회 전용 필드는 유지한다.
       queryClient.setQueryData<ClubDetail>(queryKey, (current) =>
         mergeClubUpdate(current, kind, club, version),

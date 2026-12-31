@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login } from '@/apis/auth';
+import { sessionRevision, startSession } from '@/apis/auth/adminSession';
 import moadong_name_logo from '@/assets/images/logos/moadong_name_logo.svg';
 import Button from '@/components/common/Button/Button';
 import Header from '@/components/common/Header/Header';
@@ -34,12 +35,14 @@ const LoginTab = () => {
   const handleLogin = async () => {
     if (loading) return;
     setLoading(true);
+    const revision = sessionRevision();
     try {
       const loginData = await login(userId, password);
+      if (revision !== sessionRevision()) return;
       if (!loginData) {
         throw new Error('로그인 응답이 없습니다.');
       }
-      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, loginData.accessToken);
+      startSession(loginData.accessToken, loginData.clubId);
       localStorage.setItem(
         STORAGE_KEYS.HAS_CONSENTED_PERSONAL_INFO,
         JSON.stringify(loginData.allowedPersonalInformation),
@@ -48,6 +51,7 @@ const LoginTab = () => {
       alert('로그인 성공! 관리자 페이지로 이동합니다.');
       navigate('/admin');
     } catch (error: unknown) {
+      if (revision !== sessionRevision()) return;
       console.error('로그인 실패:', error);
       let errorMessage =
         '로그인에 실패했습니다. 아이디 또는 비밀번호를 확인해주세요.';

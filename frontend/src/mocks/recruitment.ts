@@ -1,8 +1,9 @@
 // 테스트 전용. jest-fetch-mock으로 모집정보 조회와 저장 요청을 모의한다.
 import fetchMock from 'jest-fetch-mock';
+import { adminClubId } from './adminSession';
 
 export const recruitmentClubMock = {
-  id: 'club',
+  id: adminClubId,
   version: 12,
   recruitmentStart: '2030-10-01T00:00:00.000Z',
   recruitmentEnd: '2030-10-10T09:00:00.000Z',
@@ -12,7 +13,8 @@ export const recruitmentClubMock = {
 };
 export const extendedRecruitmentEnd = '2030-10-13T09:00:00.000Z';
 const saveUrl = 'https://test.invalid/api/club/description';
-export const recruitmentDetailUrl = 'https://test.invalid/api/club/club';
+export const recruitmentDetailUrl =
+  'https://test.invalid/api/club/' + adminClubId;
 
 // 상세 조회는 한국 시각의 분 단위, PATCH 응답은 UTC 시각이다.
 const koreanMinute = (iso: string) =>
@@ -83,6 +85,6 @@ export const recruitmentPatchWrite = (
   version = recruitmentClubMock.version,
 ) => ({
   method: 'PATCH',
-  body: { version, changes },
+  body: { expectedClubId: adminClubId, version, changes },
   status: 200,
 });

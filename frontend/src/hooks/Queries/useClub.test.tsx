@@ -40,7 +40,7 @@ const period = {
 };
 
 const makeDescription = (id: string): ClubDescription => ({
-  id: asClubId(id),
+  expectedClubId: asClubId(id),
   version: 12,
   changes: period,
 });
@@ -215,7 +215,7 @@ describe('동아리 상세 캐시 버전', () => {
     '소개 PATCH는 같은 기준 버전에서만 모집 원문을 이어받는다 (캐시 %i)',
     async (version) => {
       const { queryClient, wrapper } = createWrapper();
-      const { result } = renderHook(() => useUpdateClubDetail(saved.id), {
+      const { result } = renderHook(() => useUpdateClubDetail(), {
         wrapper,
       });
       const other = { ...original, version };
@@ -223,6 +223,7 @@ describe('동아리 상세 캐시 버전', () => {
       const updated = { ...info, version: 13, introduction: '수정' };
       jest.mocked(updateClubDetail).mockResolvedValueOnce(updated);
       await result.current.mutateAsync({
+        expectedClubId: saved.id,
         version: 12,
         changes: { introduction: '수정' },
       });
