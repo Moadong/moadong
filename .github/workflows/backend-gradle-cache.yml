@@ -1,0 +1,31 @@
+name: Backend Gradle Cache
+
+# 운영 태그 간에는 캐시가 공유되지 않으므로 기본 브랜치에 의존성을 준비한다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-gradle-cache.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  warm-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        id: java
+        with:
+          java-version: "17"
+          distribution: temurin
+          cache: gradle
+      - name: Populate Gradle cache without deployment secrets
+        if: steps.java.outputs.cache-hit != 'true'
+        working-directory: backend
+        run: ./gradlew bootJar

@@ -33,6 +33,7 @@ class ClubNotificationPayloadFactoryTest {
                 null,
                 ClubRecruitmentInformation.builder().build(),
                 null,
+                null,
                 null
         );
         when(fcmTopicResolver.resolveTopic("club-id")).thenReturn("club_topic");

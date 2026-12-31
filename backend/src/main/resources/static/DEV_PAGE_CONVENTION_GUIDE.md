@@ -83,7 +83,7 @@
 ### 되돌릴 수 없는 동작
 - 브라우저 기본 `confirm` 대신 `await confirmDialog({ title, message, details, confirmLabel, danger })`를 쓴다.
 - 전체 사용자에게 나가거나 전체 데이터를 바꾸는 동작은 실행 전에 대상·내용을 `details`로 보여준다. 위험 동작은 `danger: true`(취소에 포커스).
-  - 예: 전체 푸시 발송, 편지 발행, 이미지 변환 배치, 삭제
+  - 예: 전체 푸시 발송, 편지 발행, 삭제
 - 수정 중인 내용이 있는 상태에서 다른 항목을 고르거나 페이지를 떠나면 확인을 받는다(`main.js`의 `beforeunload`에 dirty 판정을 추가).
 
 ### API 호출 패턴

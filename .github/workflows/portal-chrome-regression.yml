@@ -1,0 +1,58 @@
+name: Portal Chrome Regression
+
+on:
+  pull_request:
+    branches: [develop/be]
+    paths:
+      - 'backend/src/main/resources/static/dev/**'
+      - 'backend/src/test/js/**'
+      - 'backend/src/main/java/moadong/club/**'
+      - 'backend/src/main/java/moadong/global/exception/**'
+      - 'backend/src/main/java/moadong/global/payload/**'
+      - 'frontend/.npmrc'
+      - 'frontend/.nvmrc'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - '.github/workflows/portal-chrome-regression.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-chrome-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  portal-chrome:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Test TAP result handling
+        working-directory: backend
+        run: node --test src/test/js/portal-report.test.cjs
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run portal tests in Google Chrome
+        working-directory: backend
+        shell: bash
+        run: |
+          set -eo pipefail
+          suite=src/test/js/portal-info.test.cjs
+          report="$RUNNER_TEMP/portal-chrome.tap"
+          # 실패해도 요약을 남기고, 파이프라인의 실패 상태를 판정에 포함한다.
+          status=0
+          node --test --test-reporter=tap "$suite" | tee "$report" || status=$?
+          node src/test/js/portal-report.cjs "$report" "$status" "$suite"

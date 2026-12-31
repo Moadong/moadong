@@ -7,6 +7,9 @@ interface BulkActionBarProps {
   enabled: boolean;
   onStatusChange: (status: ApplicationStatus) => void;
   onDelete: () => void;
+  /** 넘기지 않으면 내보내기 버튼을 그리지 않는다(폰 폭) */
+  onExport?: () => void;
+  exportEnabled: boolean;
   isStatusMenuOpen: boolean;
   onToggleStatusMenu: () => void;
 }
@@ -15,6 +18,8 @@ const BulkActionBar = ({
   enabled,
   onStatusChange,
   onDelete,
+  onExport,
+  exportEnabled,
   isStatusMenuOpen,
   onToggleStatusMenu,
 }: BulkActionBarProps) => {
@@ -51,6 +56,16 @@ const BulkActionBar = ({
           </Styled.StatusMenu>
         )}
       </Styled.StatusButtonWrapper>
+
+      {onExport && (
+        <Styled.ExportButton
+          $enabled={exportEnabled}
+          onClick={exportEnabled ? onExport : undefined}
+        >
+          <Styled.CsvIcon $enabled={exportEnabled} />
+          내보내기
+        </Styled.ExportButton>
+      )}
 
       <Styled.DeleteButton
         $enabled={enabled}

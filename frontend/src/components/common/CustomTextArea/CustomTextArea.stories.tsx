@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import CustomTextArea from './CustomTextArea';
 
 const meta = {
   title: 'Components/Common/CustomTextArea',
   component: CustomTextArea,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   tags: ['autodocs'],

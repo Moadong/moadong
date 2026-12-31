@@ -7,10 +7,10 @@ import moadong.club.entity.ClubDescription;
 import java.util.List;
 
 public record ClubDescriptionDto(
-    @Size(max = 500)
+    @Size(max = ClubDescription.MAX_INTRO_LENGTH)
     String introDescription,
 
-    @Size(max = 1000)
+    @Size(max = ClubDescription.MAX_ACTIVITY_LENGTH)
     String activityDescription,
 
     @Valid
@@ -19,7 +19,7 @@ public record ClubDescriptionDto(
     @Valid
     ClubIdealCandidateDto idealCandidate,
 
-    @Size(max = 1000)
+    @Size(max = ClubDescription.MAX_BENEFITS_LENGTH)
     String benefits,
 
     @Valid

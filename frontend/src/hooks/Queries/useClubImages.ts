@@ -28,8 +28,6 @@ export const useUploadFeed = () => {
       onItemStatusChange,
     }: FeedUploadParams) => {
       // 1. presigned URL 요청
-      // presign에 실은 값과 PUT의 Content-Type이 어긋나면 서명이 깨져 R2가 403을 낸다.
-      // uploadToStorage가 file.type || 'image/jpeg'를 보내므로 같은 식을 쓴다.
       const uploadRequests = files.map((file) => ({
         fileName: file.name,
         contentType: file.type || 'image/jpeg',
@@ -52,7 +50,7 @@ export const useUploadFeed = () => {
               new Error(res?.failureReason ?? 'presigned URL 생성 실패'),
             );
           }
-          return uploadToStorage(res.presignedUrl, file);
+          return uploadToStorage(res.presignedUrl, file, res.requiredHeaders);
         }),
       );
 
@@ -121,10 +119,10 @@ export const useUploadLogo = () => {
         throw new Error('로고 업로드 URL 생성 실패');
       }
 
-      const { presignedUrl, finalUrl } = uploadUrlData;
+      const { presignedUrl, finalUrl, requiredHeaders } = uploadUrlData;
 
       // 2. r2 업로드
-      await uploadToStorage(presignedUrl, file);
+      await uploadToStorage(presignedUrl, file, requiredHeaders);
 
       // 3. 완료 처리
       await logoApi.completeUpload(clubId, finalUrl);

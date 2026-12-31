@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { USER_EVENT } from '@/constants/eventName';
+import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useDevice from '@/hooks/useDevice';
 import PhotoModal from '@/pages/ClubDetailPage/components/PhotoModal/PhotoModal';
-import cdnImage from '@/utils/cdnImage';
+import cdnImage, { fallbackToOriginal } from '@/utils/cdnImage';
 import * as Styled from './ClubFeed.styles';
 
 const DESKTOP_EAGER_IMAGE_COUNT = 15;
@@ -9,11 +11,13 @@ const MOBILE_EAGER_IMAGE_COUNT = 6;
 
 interface Props {
   feed: string[];
+  clubId?: string;
   clubName?: string;
 }
 
-const ClubFeed = ({ feed, clubName = '동아리' }: Props) => {
+const ClubFeed = ({ feed, clubId, clubName = '동아리' }: Props) => {
   const { isLaptop, isDesktop } = useDevice();
+  const trackEvent = useMixpanelTrack();
 
   const loadingThreshold =
     isDesktop || isLaptop
@@ -26,6 +30,15 @@ const ClubFeed = ({ feed, clubName = '동아리' }: Props) => {
   const open = (i: number) => {
     setIndex(i);
     setIsOpen(true);
+  };
+  const handlePhotoClick = (i: number) => {
+    open(i);
+    trackEvent(USER_EVENT.CLUB_PHOTO_OPENED, {
+      club_id: clubId,
+      club_name: clubName,
+      photo_index: i,
+      photo_count: feed.length,
+    });
   };
   const close = () => setIsOpen(false);
 
@@ -51,9 +64,13 @@ const ClubFeed = ({ feed, clubName = '동아리' }: Props) => {
       <Styled.Container>
         <Styled.PhotoGrid>
           {feed.map((f, index) => (
-            <Styled.PhotoItem key={`${f}-${index}`} onClick={() => open(index)}>
+            <Styled.PhotoItem
+              key={`${f}-${index}`}
+              onClick={() => handlePhotoClick(index)}
+            >
               <Styled.PhotoImage
                 src={cdnImage(f, 'grid')}
+                onError={fallbackToOriginal(f)}
                 alt={`활동사진 ${index + 1}`}
                 loading={index < loadingThreshold ? 'eager' : 'lazy'}
               />

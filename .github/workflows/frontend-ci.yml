@@ -3,6 +3,9 @@ name: Frontend CI
 on:
   pull_request:
     branches: [main, develop-fe]
+    # GITHUB_TOKEN으로 연 PR(디자인 피드백 draft)은 opened가 승인 대기 실행으로만 생긴다.
+    # 사람이 Ready를 누르면 사람이 일으킨 이벤트라 승인 없이 돈다(위키 ADR-015).
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-ci.yml'
@@ -11,6 +14,10 @@ on:
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-ci.yml'
+
+# PR의 테스트·린트 설정 코드를 실행하므로 읽기 권한만 주고, 토큰을 .git/config에 남기지 않는다.
+permissions:
+  contents: read
 
 jobs:
   ci:
@@ -22,6 +29,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -53,7 +62,14 @@ jobs:
       - name: Tracking audit (미사용 USER_EVENT 검사)
         run: npm run audit:tracking
 
+      - name: Codex skill sync check (.codex/skills가 .claude 원본과 같은지)
+        run: |
+          node --test scripts/sync-codex-skills.test.mjs
+          npm run codex:check
+
       - name: Build
         env:
           SKIP_DYNAMIC_SITEMAP: 'true'
+          # tsbuildinfo 캐시가 없으면(예: main 대상 PR의 첫 실행) 전체 tsc가 돌아 기본 힙(약 2GB)을 넘는다.
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build

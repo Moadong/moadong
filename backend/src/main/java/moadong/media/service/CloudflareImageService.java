@@ -83,13 +83,18 @@ public class CloudflareImageService implements ClubImageService{
 			throw new RestApiException(ErrorCode.TOO_MANY_FILES);
 		}
 
-		//리스트에 대해 URL 제약 검증
+		List<String> existingFeedImages = club.getClubRecruitmentInformation().getFeedImages();
+
+		// 새로 추가된 URL만 검증한다. 검증은 용량 초과 객체를 R2에서 지우므로,
+		// 이미 저장된 사진까지 넣으면 DB가 가리키는 파일이 사라진다.
 		for (String url : newFeedImageList) {
+			if (existingFeedImages != null && existingFeedImages.contains(url)) {
+				continue;
+			}
 			validateFileConstraints(club.getId(), FileType.FEED, url);
 		}
 
 		//검증 통과 후 누락된 기존 파일만 삭제
-		List<String> existingFeedImages = club.getClubRecruitmentInformation().getFeedImages();
 		if (existingFeedImages != null && !existingFeedImages.isEmpty()) {
 			deleteFeedImages(club, existingFeedImages, newFeedImageList);
 		}

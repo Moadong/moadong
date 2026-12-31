@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import checkIcon from '@/assets/images/icons/checkBox.svg';
+import checkIcon from '@/assets/images/icons/checkBoxMobile.svg';
 import { colors } from '@/styles/theme/colors';
 import { setTypography, typography } from '@/styles/theme/typography';
 
@@ -31,7 +31,6 @@ export const Checkbox = styled.div<{ $checked: boolean }>`
   height: 24px;
   border-radius: 6px;
   border: 1px solid ${colors.gray[400]};
-  background-color: ${colors.base.white};
   cursor: pointer;
   flex-shrink: 0;
 

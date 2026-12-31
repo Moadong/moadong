@@ -13,9 +13,11 @@ import org.mockito.Mock;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 
+import java.net.SocketException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -148,6 +150,32 @@ class ClubDetailDurationServiceTest {
         );
         assertEquals(ErrorCode.STATISTICS_EVENT_RATE_LIMITED, exception.getErrorCode());
         verifyNoInteractions(clubRepository);
+    }
+
+    @Test
+    void 요청_제한_확인이_Redis_오류로_실패해도_체류_시간을_기록한다() {
+        // given
+        ClubDetailDurationService service = service();
+        when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
+                .thenThrow(new RedisSystemException("Redis exception", new SocketException("Connection reset")));
+        sessionInserted();
+        visitorDailyUpdated();
+        Club club = mock(Club.class);
+        when(club.getId()).thenReturn("club-id");
+        when(club.getName()).thenReturn("테스트동아리");
+        when(clubRepository.findById("club-id")).thenReturn(Optional.of(club));
+
+        // when
+        service.record(request(35), "127.0.0.1");
+
+        // then
+        verify(clubAnalyticsRecordService).recordDetailDuration(
+                "club-id",
+                "테스트동아리",
+                LocalDate.of(2026, 8, 6),
+                35
+        );
+        verify(mongoTemplate).upsert(any(Query.class), any(Update.class), eq("club_detail_visitor_daily"));
     }
 
     @Test

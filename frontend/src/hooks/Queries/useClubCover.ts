@@ -22,9 +22,9 @@ export const useUploadCover = () => {
         throw new Error('커버 업로드 URL 생성 실패');
       }
 
-      const { presignedUrl, finalUrl } = uploadUrlData;
+      const { presignedUrl, finalUrl, requiredHeaders } = uploadUrlData;
 
-      await uploadToStorage(presignedUrl, file);
+      await uploadToStorage(presignedUrl, file, requiredHeaders);
 
       await coverApi.completeUpload(clubId, finalUrl);
 

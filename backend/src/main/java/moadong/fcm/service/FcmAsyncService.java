@@ -6,28 +6,43 @@ import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.TopicManagementResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import moadong.fcm.entity.StudentFcmToken;
+import moadong.fcm.repository.StudentFcmTokenRepository;
 import moadong.fcm.util.FcmTopicResolver;
 import moadong.global.config.properties.FcmProperties;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FcmAsyncService {
 
+    private static final String NOT_REGISTERED_REASON = "registration-token-not-registered";
+    // 다시 보내도 결과가 같은 거부 사유
+    private static final Set<String> REJECTED_REASONS = Set.of("invalid-argument", "too-many-topics");
+    static final Duration SUBSCRIPTION_RETRY_WINDOW = Duration.ofHours(1);
+    private static final Duration RETRY_INTERVAL = Duration.ofMinutes(1);
+
     private final FcmTxService fcmTxService;
+
+    private final StudentFcmTokenRepository studentFcmTokenRepository;
 
     private final FirebaseMessaging firebaseMessaging;
 
@@ -54,15 +69,85 @@ public class FcmAsyncService {
         );
     }
 
+    /**
+     * 반영 대기 중인 동아리를 최신 구독 목록에 맞춰 FCM에 구독·해지한다.
+     * 일시적 실패는 대기 상태로 남겨 StudentFcmSubscriptionRetryScheduler가 다시 시도한다.
+     */
     @Async("fcmAsync")
-    public CompletableFuture<Void> updateStudentSubscriptions(String token, Set<String> newClubIds, Set<String> clubsToSubscribe, Set<String> clubsToUnsubscribe) {
-        return updateSubscriptionsInternal(
-                token,
-                clubsToSubscribe,
-                clubsToUnsubscribe,
-                () -> fcmTxService.deleteUnregisteredStudentFcmToken(token),
-                () -> fcmTxService.updateStudentFcmToken(token, newClubIds)
-        );
+    public void syncStudentSubscriptions(String studentFcmTokenId) {
+        StudentFcmToken studentFcmToken = studentFcmTokenRepository.findById(studentFcmTokenId).orElse(null);
+        // subscriptionRetryUntil이 없으면 이미 반영됐거나 거부되어 재시도를 멈춘 상태다.
+        if (studentFcmToken == null || studentFcmToken.getSubscriptionRetryUntil() == null) {
+            return;
+        }
+
+        String token = studentFcmToken.getToken();
+        List<String> pendingClubIds = studentFcmToken.getPendingClubIds();
+        Instant retryUntil = studentFcmToken.getSubscriptionRetryUntil();
+        if (pendingClubIds.isEmpty()) {
+            // 겹친 요청이 이미 대기를 비워 기한만 남은 문서가 재시도 대상 수를 차지하지 않게 한다.
+            studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil);
+            return;
+        }
+        if (firebaseMessaging == null) {
+            log.warn("FCM feature disabled. Skipping subscription update.");
+            studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil);
+            return;
+        }
+
+        Set<String> clubsToSubscribe = new HashSet<>(pendingClubIds);
+        clubsToSubscribe.retainAll(studentFcmToken.getClubIds());
+        Set<String> clubsToUnsubscribe = new HashSet<>(pendingClubIds);
+        clubsToUnsubscribe.removeAll(studentFcmToken.getClubIds());
+
+        List<ApiFuture<TopicManagementResponse>> futures = requestTopicChanges(token, clubsToSubscribe, clubsToUnsubscribe);
+        try {
+            Set<String> failureReasons = ApiFutures.allAsList(futures)
+                    .get(fcmProperties.timeoutSeconds(), TimeUnit.SECONDS).stream()
+                    .filter(response -> response.getFailureCount() > 0)
+                    .flatMap(response -> response.getErrors().stream())
+                    .map(TopicManagementResponse.Error::getReason)
+                    .collect(Collectors.toSet());
+
+            if (failureReasons.isEmpty()) {
+                if (!studentFcmTokenRepository.completeSubscriptionSync(studentFcmTokenId, retryUntil)) {
+                    requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
+                }
+            } else if (failureReasons.contains(NOT_REGISTERED_REASON)) {
+                fcmTxService.deleteUnregisteredStudentFcmToken(token);
+            } else if (REJECTED_REASONS.containsAll(failureReasons)) {
+                // 일시적 실패가 섞여 있으면 그 동아리가 반영될 때까지 재시도하고, 거부만 남았을 때 멈춘다.
+                log.error("FCM topic sub rejected for {}. reasons={}", mask(token), failureReasons);
+                if (!studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil)) {
+                    requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
+                }
+            } else {
+                requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
+                logRetryableFailure(token, retryUntil, failureReasons.toString());
+            }
+        } catch (ExecutionException | TimeoutException e) {
+            // 늦게 처리된 요청이 이후의 구독 변경을 뒤집을 가능성을 줄인다. 이미 전송된 요청까지 막지는 못한다.
+            futures.forEach(future -> future.cancel(true));
+            requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
+            logRetryableFailure(token, retryUntil, e.getClass().getSimpleName());
+        } catch (InterruptedException e) {
+            futures.forEach(future -> future.cancel(true));
+            requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void requeueIfChanged(String studentFcmTokenId, String token, List<String> clubIds, Instant readRetryUntil) {
+        studentFcmTokenRepository.requeueIfChanged(
+                studentFcmTokenId, token, clubIds, readRetryUntil, Instant.now().plus(SUBSCRIPTION_RETRY_WINDOW));
+    }
+
+    private void logRetryableFailure(String token, Instant retryUntil, String cause) {
+        if (Instant.now().plus(RETRY_INTERVAL).isBefore(retryUntil)) {
+            log.warn("FCM topic sub failed for {}. Will retry. cause={}", mask(token), cause);
+            return;
+        }
+        log.error("FCM topic sub failed for {}. Retry window ended. cause={}", mask(token), cause);
     }
 
     private CompletableFuture<Void> updateSubscriptionsInternal(
@@ -77,6 +162,42 @@ public class FcmAsyncService {
             return CompletableFuture.completedFuture(null);
         }
 
+        List<ApiFuture<TopicManagementResponse>> futures = requestTopicChanges(token, clubsToSubscribe, clubsToUnsubscribe);
+
+        try {
+            if (futures.isEmpty()) return CompletableFuture.completedFuture(null);
+
+            List<TopicManagementResponse> responses = ApiFutures.allAsList(futures).get(fcmProperties.timeoutSeconds(), TimeUnit.SECONDS);
+
+            for (TopicManagementResponse response : responses) {
+                if (response.getFailureCount() > 0) {
+                    boolean notRegistered = response.getErrors().stream()
+                            .anyMatch(e -> NOT_REGISTERED_REASON.equals(e.getReason()));
+
+                    if (notRegistered) {
+                        notRegisteredTokenHandler.run();
+                        return CompletableFuture.completedFuture(null);
+                    }
+
+                    log.error("FCM topic sub failed for {}. errors={}", mask(token), response.getErrors());
+                    throw new RestApiException(ErrorCode.FCMTOKEN_SUBSCRIBE_ERROR);
+                }
+            }
+
+            tokenUpdater.run();
+
+        } catch (ExecutionException | TimeoutException e) {
+            log.error("error: {}", e.getMessage());
+            throw new RuntimeException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        }
+
+        return CompletableFuture.completedFuture(null);
+    }
+
+    private List<ApiFuture<TopicManagementResponse>> requestTopicChanges(String token, Set<String> clubsToSubscribe, Set<String> clubsToUnsubscribe) {
         List<ApiFuture<TopicManagementResponse>> futures = new ArrayList<>();
 
         // 새로운 동아리 구독
@@ -95,36 +216,13 @@ public class FcmAsyncService {
             }
         }
 
-        try {
-            if (futures.isEmpty()) return CompletableFuture.completedFuture(null);
+        return futures;
+    }
 
-            List<TopicManagementResponse> responses = ApiFutures.allAsList(futures).get(fcmProperties.timeoutSeconds(), TimeUnit.SECONDS);
-
-            for (TopicManagementResponse response : responses) {
-                if (response.getFailureCount() > 0) {
-                    boolean notRegistered = response.getErrors().stream()
-                            .anyMatch(e -> "registration-token-not-registered".equals(e.getReason()));
-
-                    if (notRegistered) {
-                        notRegisteredTokenHandler.run();
-                        return CompletableFuture.completedFuture(null);
-                    }
-
-                    log.error("FCM topic sub failed for {}. errors={}", token, response.getErrors());
-                    throw new RestApiException(ErrorCode.FCMTOKEN_SUBSCRIBE_ERROR);
-                }
-            }
-
-            tokenUpdater.run();
-
-        } catch (ExecutionException | TimeoutException e) {
-            log.error("error: {}", e.getMessage());
-            throw new RuntimeException(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(e);
+    private String mask(String token) {
+        if (!StringUtils.hasText(token) || token.length() <= 10) {
+            return "***";
         }
-
-        return CompletableFuture.completedFuture(null);
+        return token.substring(0, 6) + "..." + token.substring(token.length() - 4);
     }
 }

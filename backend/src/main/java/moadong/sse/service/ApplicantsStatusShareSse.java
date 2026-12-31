@@ -18,6 +18,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
@@ -144,9 +145,12 @@ public class ApplicantsStatusShareSse implements MessageListener {
                     } catch (Exception e) {
                         log.warn("SSE 이벤트 발송 실패: {}", e.getMessage());
                         clubEmitters.remove(key);
-                        try {
-                            emitter.completeWithError(e);
-                        } catch (Exception ignore) {
+                        // IOException은 컨테이너가 onError로 정리하므로, 그 외 예외(직렬화 실패 등)일 때만 직접 닫는다
+                        if (!(e instanceof IOException)) {
+                            try {
+                                emitter.completeWithError(e);
+                            } catch (Exception ignore) {
+                            }
                         }
                     }
                 });
@@ -160,7 +164,8 @@ public class ApplicantsStatusShareSse implements MessageListener {
                     try {
                         emitter.send(SseEmitter.event().name("ping").data(""));
                     } catch (Exception e) {
-                        emitter.completeWithError(e);
+                        // send에서 난 IOException은 컨테이너가 onError로 정리하므로 completeWithError를 부르지 않는다
+                        log.debug("SSE 하트비트 전송 실패: {}", e.getMessage());
                     }
                 });
     }

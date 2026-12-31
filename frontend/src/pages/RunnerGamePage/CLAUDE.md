@@ -1,0 +1,151 @@
+# RunnerGamePage
+
+모아동 런너 — 무한 달리기 게임 페이지.
+
+> 기능 전반 문서: [`docs/features/game/runner-game.md`](../../../../docs/features/game/runner-game.md)
+
+## 파일 구조
+
+```
+RunnerGamePage/
+├── RunnerGamePage.tsx           # 페이지 컴포넌트. JSX + React 상태 연결만 담당
+├── RunnerGamePage.styles.ts     # 페이지 레이아웃 styled-components
+├── runnerCanvas.ts              # 게임 상수·타입·draw* 순수 함수·충돌 감지
+├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
+├── components/
+│   ├── RunnerLeaderboard/       # 오늘의 랭킹 목록 (카운트다운 포함)
+│   └── RunnerChampions/         # 어제의 챔피언 포디엄
+└── hooks/
+    └── useRunnerGame.ts         # 게임 루프, 점프/저장 핸들러, 로컬스토리지 상태
+```
+
+## 주요 게임 상수 (`runnerCanvas.ts`)
+
+| 상수                          | 값        | 의미                                                               |
+| ----------------------------- | --------- | ------------------------------------------------------------------ |
+| `W` / `H`                     | 800 / 458 | 캔버스 내부 해상도(px). CSS `width: 100%`로 늘어남                 |
+| `GROUND_Y`                    | 368       | 지면 Y 좌표 (H - 90)                                              |
+| `CHAR_X`                      | 85        | 캐릭터 고정 X 위치                                                 |
+| `CHAR_W` / `CHAR_H`           | 100 / 150 | 캐릭터 드로잉 크기                                                 |
+| `CAT_W` / `CAT_H`             | 55 / 36   | 고양이 장애물 내부 크기                                            |
+| `CARD_W` / `CARD_H`           | 50 / 47   | 카드 장애물 내부 크기                                              |
+| `CAT_NATURAL_RATIO`           | 97/150    | 고양이 이미지 자연 비율 (naturalHeight/naturalWidth)               |
+| `CARD_NATURAL_RATIO`          | 132/141   | 카드 이미지 자연 비율 (naturalHeight/naturalWidth)                 |
+| `MOBILE_OBS_SCALE`            | 1.4       | 모바일(`cssStretchX < 1.2`)에서 장애물 drawH 고정 스케일          |
+| `COLLISION_MARGIN`            | 0.2       | 충돌·아이템 수집 히트박스 margin (20%)                            |
+| `GRAVITY`                     | 1.1       | 중력 가속도 (px/frame²)                                            |
+| `JUMP_V`                      | -16       | 점프 초속도 (음수 = 위)                                            |
+| `INITIAL_SPEED`               | 6         | 초기 스크롤 속도 (px/frame)                                        |
+| `MAX_SPEED`                   | 15        | 최대 스크롤 속도. 점수 900에서 도달                                |
+| `OBS_SPAWN_MIN_PX` / `MAX_PX` | 350 / 950 | 장애물 간격 범위(px). 프레임 수로 환산해 속도와 무관하게 체감 유지 |
+| `SCORE_INTERVAL`              | 10        | N 프레임마다 점수 1 증가                                           |
+| `MILESTONE_FLASH_TICKS`       | 90        | 100점 단위 달성 시 플래시 지속 프레임 (속도 변화 텍스트도 동일)   |
+| `ITEM_SCORE_START`            | 800       | 속도 감소 아이템 출몰 시작 점수                                    |
+| `ITEM_W` / `ITEM_H`           | 44 / 44   | 아이템 드로잉 크기(px)                                             |
+| `ITEM_Y`                      | `GROUND_Y - CHAR_H - 60` | 아이템 Y 좌표 — 점프해야 닿는 공중 높이          |
+| `ITEM_SPAWN_BUFFER_FRAMES`    | 80        | 아이템 스폰 후 장애물 금지 프레임 수                               |
+
+## 속도 공식
+
+```
+speed = min(INITIAL_SPEED + floor(score / 100), MAX_SPEED)
+```
+
+점수 100마다 1씩 증가, 점수 900(=INITIAL_SPEED + 9 = 15)에서 MAX_SPEED에 도달한다.  
+아이템 수집 시 `speed = max(speed - 2, INITIAL_SPEED)`로 2 감소.
+
+## 가로 늘어남 보정
+
+캔버스 내부는 800×458이지만 CSS로 1180px까지 늘어난다(비율 ×1.475).  
+장애물·아이템의 `drawH`는 **스폰 시 한 번** 계산해 `Obstacle.drawH`에 저장한다(매 프레임 재계산 없음 — 모바일 떨림 방지).
+
+```
+drawH = round(obs.w × getObsDrawScale(cssStretchX) × naturalRatio)
+```
+
+- 데스크탑(`cssStretchX ≥ 1.2`): `getObsDrawScale = cssStretchX` → 화면에서 원본 비율로 보임
+- 모바일(`cssStretchX < 1.2`): `getObsDrawScale = MOBILE_OBS_SCALE(1.4)` (고정 스케일)
+
+## 속도 감소 아이템 (`item_card_A.png`)
+
+- **출몰 조건**: 점수 ≥ `ITEM_SCORE_START`(800)이고 100점 단위 마일스톤마다 1개
+- **위치**: 화면 오른쪽 끝에서 등장, Y = `GROUND_Y - CHAR_H - 60` (지면 위 공중 — 점프해야 닿는 높이)
+- **이동**: 장애물과 동일한 속도로 왼쪽으로 이동
+- **수집 판정**: `checkItemCollect` — 20% margin hitbox
+- **효과**: `state.speed = max(state.speed - 2, INITIAL_SPEED)` (2 감소)
+- **스폰 방식**: 마일스톤 도달 시 `GameState.pendingItem = true`로 플래그 설정 → 다음 자연스러운 장애물 간격에 스폰됨 (장애물 돌발 소멸 없음)
+- **스폰 후 버퍼**: `ITEM_SPAWN_BUFFER_FRAMES(80)` 프레임 동안 장애물 스폰 금지 (안전하게 점프해서 수집 가능)
+- **중복 방지**: `GameState.lastItemMilestone`으로 같은 마일스톤에 두 번 스폰되지 않도록 관리
+
+## 그리기 순서 (`useRunnerGame.ts` tick)
+
+```
+clearRect
+drawBackground      ← 하늘·별·달·구름·배경 타일
+drawItem            ← 속도 감소 아이템 (배경 위, 캐릭터 아래)
+drawObstacle        ← 장애물
+drawCharacter       ← 캐릭터
+drawNightTint       ← 어두운 오버레이 (캔버스 전체, nightFactor * 0.5 alpha)
+drawOverlay         ← idle/gameover/paused 반투명 패널 (running이면 생략)
+drawHUD             ← 점수·HI 텍스트
+drawMilestoneText   ← 100점 단위 달성 텍스트 (running일 때만)
+drawSpeedText       ← 속도 변화 텍스트 "SPEED UP +N" / "SPEED DOWN -N" (speedFlashTick > 0일 때)
+```
+
+`drawNightTint`가 배경뿐 아니라 캐릭터·장애물·아이템도 함께 어둡게 처리한다.
+
+## HUD 동작
+
+- `bestScore === 0`이면 `HI` 표시 자체를 그리지 않는다. 첫 판 게임오버 후부터 표시.
+- 게임 중 현재 점수가 이전 최고 기록을 넘으면(`isNewBest`) 점수 텍스트가 `colors.secondary[5].main`(주황) + 글로우 효과로 바뀐다. 게임오버 순간 `bestScoreRef`가 갱신되어 효과가 사라진다.
+- 100점 단위 마일스톤 달성 시 `colors.primary[900]`으로 깜빡인다.
+- 밤 모드에서는 점수·HI 텍스트 색상이 야간 색상(`HUD_SCORE_NIGHT`, `HUD_HI_NIGHT`)으로 lerp된다.
+
+## 낮/밤 사이클 (`runnerCanvas.ts`)
+
+- `SUNSET_SCORE = 100` 미만: 항상 낮(nf = 0)
+- 이후 삼각파 반복: 낮→밤 `CYCLE_HALF = 300`점, 밤→낮 300점, 계속 반복
+- `getNightFactor(score)` → 0(낮)~1(완전한 밤) 사이 값 반환
+- 배경: 원본 수평 그라데이션 위에 수직 오버레이를 `globalAlpha = nf`로 블렌딩
+- 별·픽셀아트 달: `nf`에 비례해 나타남/사라짐
+- `drawNightTint`: 캔버스 전체에 `#050B1F` 색상을 `nf * 0.5` alpha로 덮어 캐릭터·장애물까지 어둡게
+
+## 일시정지 (`useRunnerGame.ts`)
+
+- `GameStatus`는 `'idle' | 'running' | 'gameover' | 'paused'` 4가지.
+- **일시정지 트리거**: `visibilitychange`(탭 전환) + `window blur`(분할 화면에서 다른 창 클릭)
+- **재개**: 아무 키 입력 또는 캔버스 클릭/터치 (`handleJump`에서 `paused → running`)
+- **overlay**: `drawOverlay`의 `'paused'` 케이스 — "PAUSED / PRESS ANY KEY / CLICK TO RESUME"
+
+## 키보드 스크롤 차단
+
+- 게임 `running`/`paused` 중 Space·ArrowUp/Down/Left/Right·PageUp/Down 키는 `e.preventDefault()`로 페이지 스크롤 차단
+
+## 속도 변화 오버레이 (`GameState.speedFlashTick / speedFlashDelta`)
+
+- `speedFlashTick`: 남은 표시 프레임 수. `MILESTONE_FLASH_TICKS`와 동일한 90 프레임
+- `speedFlashDelta`: 양수면 속도 증가(SPEED UP), 음수면 속도 감소(SPEED DOWN)
+- 아이템 수집 또는 100점 마일스톤 속도 증가 시 세팅됨
+
+## 세션 관리 (`useRunnerGame.ts`)
+
+- 세션은 KST 자정(00:00:00)에 만료된다. 만료 시 닉네임·sessionId·bestScore·sessionExpiresAt 모두 초기화.
+- **초기화 순서 중요**: `nickname` state → `sessionId` ref → `bestScore` ref 순으로 초기화해야 한다. `getStoredNickname()`이 만료된 세션을 `clearSession()`으로 지운 뒤 `getOrCreateSessionId()`가 새 UUID를 발급하기 때문이다.
+- 닉네임 없이도 bestScore는 localStorage에 계속 누적된다. 닉네임을 설정하는 순간 현재 bestScore가 BE에 제출된다.
+- 닉네임 변경 시 PATCH가 404를 반환하면(기록 없음) 로컬만 변경하고 에러를 표시하지 않는다. 다음 게임 종료 시 새 닉네임으로 등록된다.
+
+## 로컬스토리지 키
+
+| 키                 | 용도                                                      |
+| ------------------ | --------------------------------------------------------- |
+| `bestScore`        | 개인 최고 점수. 세션 만료 시 삭제                         |
+| `runner_nickname`  | 랭킹 등록 닉네임. 세션 만료 시 삭제                       |
+| `sessionId`        | BE 닉네임 소유권 증명용 UUID. 세션 만료 시 삭제 후 재발급 |
+| `sessionExpiresAt` | 세션 만료 UTC 타임스탬프(ms). 다음 KST 자정 기준          |
+
+## BE 에러 코드
+
+| 코드    | 상태 | 의미                                                                      |
+| ------- | ---- | ------------------------------------------------------------------------- |
+| `990-1` | 409  | 이미 사용 중인 닉네임 (닉네임 설정·변경 시)                               |
+| `990-2` | 404  | sessionId가 일치하는 기록 없음 (닉네임 변경 시) — FE에서 로컬만 변경 처리 |

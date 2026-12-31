@@ -6,7 +6,9 @@
 - `formatTimeAgo.ts` - 항상 경과 시간으로 표시 ("5일 전"). 우체통 목록/상세에서 사용
 - `recruitmentDateParser.ts` - 모집 기간 파싱
 - `debounce.ts` - 디바운스 함수
-- `cdnImage.ts` - `cdn.moadong.com` 이미지를 용도별 크기의 Cloudflare 변환 URL로 바꿈. 다른 호스트는 그대로. 모달 전체보기에는 쓰지 않는다(원본 유지)
+- `getApplicantName.ts` - 지원자 답변 중 이름 질문(`NAME_QUESTION_ID`)의 답. 이름 질문은 순서를 바꿀 수 있어 `answers[0]`으로 읽으면 안 된다. 지원자 목록·상세·이름 검색·정렬에서 사용
+- `filterAndSortApplicants.ts` - 지원자 목록 상태 필터·이름 검색·이름순/최신순 정렬. `useApplicantList`가 쓰고, 훅은 API 모듈(`import.meta`)을 끌고 와 Jest로 못 불러오므로 테스트는 이 함수로 한다
+- `cdnImage.ts` - `cdn.moadong.com`·`banner.moadong.com` 이미지를 용도별 크기의 Cloudflare 변환 URL로 바꿈(변환은 이미지의 호스트 자신의 `/cdn-cgi/image/`로 요청). 메인 배너는 `banner` 용도(2360, scale-down)로 데스크톱·모바일 웹·웹뷰를 모두 맡는다. 다른 호스트는 그대로. 모달 전체보기(`modal`)는 긴 변 1840px로 줄인다. 4:3 사진까지 AVIF로 나가고, 정사각형에 가까운 큰 사진은 면적이 AVIF 한도를 넘어 WebP로 나간다. 변환이 실패하면 원본으로 돌아간다: 변환 주소의 `onerror=redirect`(Cloudflare가 원본으로 307)와, 변환 자체가 꺼진 경우를 위해 `<img onError={fallbackToOriginal(원본)}>`(지금 `src`가 이미 원본이면 더 바꾸지 않아 무한 재시도가 없고, `<img>`가 재사용돼 `src`가 바뀌어도 새 이미지가 다시 폴백한다). CSS 배경(동아리 카드 로고)은 `onerror=redirect`만 적용된다
 - `validateSocialLink.ts` - SNS 링크 유효성 검사
 - `isInAppWebView.ts` - 인앱 WebView 감지 (UA의 `MoadongApp`)
 - `isIOS.ts` - UA로 iOS 기기 판별. 스토어 링크 분기 등에 사용
@@ -14,17 +16,18 @@
 - `webviewBridge.ts` - 네이티브 앱과 통신
 - `initSDK.ts` - 외부 SDK 초기화
 - `sentryRouting.ts` - Sentry 라우트 연동에 넘기는 디코딩 location·원본 매칭 어댑터, 접속 도메인 기준 environment
+- `shouldPersistQuery.ts` - React Query 캐시 중 localStorage에 저장할 쿼리 판정(`App.tsx`의 `shouldDehydrateQuery`). 성공 상태이고 키 첫 칸이 `PERSISTED_QUERY_ROOTS`에 있을 때만 저장한다. 상세(`clubDetail`)는 루트가 달라 저장되지 않으므로, 상세 키를 `clubs` 아래로 옮기면 여기에 예외를 넣어야 한다
 
 ## 외부 서비스 통합
 
 - **Mixpanel**: 사용자 분석 및 이벤트 트래킹
 - **Sentry**: 에러 모니터링 및 성능 추적
-- **Channel.io**: 고객 지원 채팅
-- **Kakao SDK**: 카카오 공유 기능
+- **Clarity**: 세션 분석 (Microsoft Clarity)
+- **Kakao·Google OAuth**: 학생 로그인(`studentAuth.ts`, `constants/oauthClient.ts`). 카카오 인앱 브라우저 처리는 `useOpenAppFromKakao.ts`. 카카오 SDK(공유 등)는 쓰지 않는다
 - **Naver Map**: 동아리방 위치 지도 (네이버 클라우드 플랫폼)
 
-Mixpanel·Sentry·Channel.io는 `initSDK.ts`에서 초기화.
+Mixpanel·Sentry·Clarity는 `initSDK.ts`의 함수로 초기화한다(Mixpanel·Clarity는 `index.tsx`, Sentry는 `instrument.ts`가 호출).
 Sentry만 `src/instrument.ts`를 거쳐 `index.tsx`의 첫 import에서 init한다. `AppRoutes`의 `Sentry.wrapUseRoutesV7`는 init 전에 평가되면 경고 없이 원래 `useRoutes`를 돌려줘서 트랜잭션 이름이 라우트 패턴이 아닌 URL로 남기 때문이다. 연동에 넘기는 `useLocation`은 pathname을 디코딩한 버전이고, `matchRoutes`는 그 location의 원본으로 매칭하는 어댑터다(한글·`%XX`가 든 동아리명 URL 대응, 이유는 `sentryRouting.ts` 주석, 계약은 `sentryRouting.test.ts`). 모든 Sentry 이벤트에는 `webview` 태그가 붙는다. Sentry `environment`는 빌드 MODE가 아니라 접속 도메인으로 정한다(`www.moadong.com`=production, localhost=development, 그 외 Vercel 프리뷰 등=preview). 성능 트랜잭션은 전량 수집한다(`tracesSampleRate: 1.0`, 근거는 `initSDK.ts` 주석).
 슈퍼 속성 등록은 테스트할 수 있게 `registerMixpanelSuperProperties.ts`로 분리돼 있다(`initSDK.ts`는 `import.meta.env` 때문에 Jest로 테스트하지 못함).
-Mixpanel Super Property는 `initializeMixpanel()`에서 `mixpanel.register()`로 1회 등록한다 (`$os_version`, `device_locale`, `is_webview`). `is_webview`는 웹·앱 웹뷰를 구분하는 유일한 값이다(메인 `page_name`을 나누지 않음).
+Mixpanel Super Property는 `initializeMixpanel()`에서 `mixpanel.register()`로 1회 등록한다 (`$os_version`, `device_locale`, `is_webview`, `device_pixel_ratio`). `device_pixel_ratio`는 init 시점의 `window.devicePixelRatio` 한 번뿐이라 이후 확대·축소나 모니터 이동은 반영하지 않는다. `is_webview`는 웹·앱 웹뷰를 구분하는 유일한 값이다(메인 `page_name`을 나누지 않음).
 `device_locale`은 앱이 웹뷰 콘텐츠 로드 **전에** `window.deviceLocale`을 주입해야 정확하며, 주입이 없으면 `navigator.language`로 폴백한다. Naver Map은 `loadNaverMapScript.ts`로 동적 로드(SDK init 아님). 각각 환경 변수 필요 (→ [frontend/CLAUDE.md](../../CLAUDE.md) 환경 변수 참고).

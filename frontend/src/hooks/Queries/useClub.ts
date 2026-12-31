@@ -11,7 +11,9 @@ import {
   updateClubDescription,
   updateClubDetail,
 } from '@/apis/club';
+import { ADMIN_EVENT, RECRUITMENT_SAVED_BY } from '@/constants/eventName';
 import { queryKeys } from '@/constants/queryKeys';
+import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import {
   ClubCalendarEvent,
   ClubDescription,
@@ -94,35 +96,20 @@ export const useGetCardList = ({
   });
 };
 
-export const useValidateClubName = () => {
-  const queryClient = useQueryClient();
-  return async (name: string) => {
-    const { clubs } = await queryClient.ensureQueryData({
-      queryKey: queryKeys.club.suggestions(name),
-      queryFn: () => getClubList(name),
-      staleTime: 30 * 1000,
-    });
-    return clubs.some((c) => c.name === name);
-  };
-};
-
-export const useClubSuggestions = (keyword: string) => {
-  return useQuery({
-    queryKey: queryKeys.club.suggestions(keyword),
-    queryFn: () => getClubList(keyword),
-    enabled: !!keyword.trim(),
-    staleTime: 30 * 1000,
-    select: (data) => data.clubs.map((c) => c.name),
-  });
-};
-
 export const useUpdateClubDescription = () => {
   const queryClient = useQueryClient();
+  const trackEvent = useMixpanelTrack();
 
   return useMutation({
     mutationFn: (updatedData: ClubDescription) =>
       updateClubDescription(updatedData),
-    onSuccess: () => {
+    // 저장 성공 이벤트는 mutate(…, { onSuccess })가 아니라 여기서 보낸다.
+    // mutate에 넘긴 콜백은 응답 전에 다시 저장하거나 화면을 떠나면 불리지 않아 성공 수가 빠진다.
+    onSuccess: (_data, variables) => {
+      trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_SAVED, {
+        club_id: variables.id,
+        saved_by: RECRUITMENT_SAVED_BY.ADMIN,
+      });
       queryClient.invalidateQueries({
         queryKey: queryKeys.club.allDetails,
       });

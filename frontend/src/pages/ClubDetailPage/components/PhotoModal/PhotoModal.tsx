@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Swiper as SwiperType } from 'swiper';
 import { Keyboard, Navigation } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -7,7 +7,8 @@ import CloseButtonIcon from '@/assets/images/icons/close_button_icon.svg?react';
 import NextButton from '@/assets/images/icons/next_button_icon.svg';
 import PrevButton from '@/assets/images/icons/prev_button_icon.svg';
 import Modal from '@/components/common/Modal/Modal';
-import cdnImage from '@/utils/cdnImage';
+import cdnImage, { fallbackToOriginal } from '@/utils/cdnImage';
+import getAdjacentIndexes from './getAdjacentIndexes';
 import * as Styled from './PhotoModal.styles';
 
 interface PhotoModalProps {
@@ -25,6 +26,20 @@ const PhotoModal = ({ isOpen, onClose, clubName, photos }: PhotoModalProps) => {
   const { currentIndex, urls, onChangeIndex } = photos;
   const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const swiperRef = useRef<SwiperType | null>(null);
+  // Swiper가 슬라이드를 전부 마운트하므로, 본 이미지는 현재 사진과 양옆만 요청한다.
+  // 한 번 가까이 간 사진은 목록에 남겨서 되돌아올 때 <img>가 다시 마운트되며 깜빡이지 않게 한다.
+  const [visitedUrls, setVisitedUrls] = useState<Set<string>>(() => new Set());
+  const nearbyUrls = getAdjacentIndexes(currentIndex, urls.length).map(
+    (i) => urls[i],
+  );
+  const shouldLoad = (url: string) =>
+    visitedUrls.has(url) || nearbyUrls.includes(url);
+
+  // 넘긴 뒤의 양옆은 다음 렌더의 nearbyUrls가 맡으므로, 떠나는 위치의 양옆만 기록한다.
+  const handleSlideChange = (swiper: SwiperType) => {
+    setVisitedUrls((prev) => new Set([...prev, ...nearbyUrls]));
+    onChangeIndex(swiper.realIndex);
+  };
 
   // 현재 인덱스가 변경되면 해당 썸네일로 스크롤
   useEffect(() => {
@@ -58,7 +73,7 @@ const PhotoModal = ({ isOpen, onClose, clubName, photos }: PhotoModalProps) => {
               modules={[Navigation, Keyboard]}
               initialSlide={currentIndex}
               onSwiper={(swiper) => (swiperRef.current = swiper)}
-              onSlideChange={(swiper) => onChangeIndex(swiper.realIndex)}
+              onSlideChange={handleSlideChange}
               navigation={{
                 prevEl: '.swiper-button-prev-custom',
                 nextEl: '.swiper-button-next-custom',
@@ -74,7 +89,13 @@ const PhotoModal = ({ isOpen, onClose, clubName, photos }: PhotoModalProps) => {
               {urls.map((url, idx) => (
                 <SwiperSlide key={url}>
                   <Styled.SlideInner>
-                    <Styled.Image src={url} alt={`활동 사진 ${idx + 1}`} />
+                    {shouldLoad(url) && (
+                      <Styled.Image
+                        src={cdnImage(url, 'modal')}
+                        onError={fallbackToOriginal(url)}
+                        alt={`활동 사진 ${idx + 1}`}
+                      />
+                    )}
                   </Styled.SlideInner>
                 </SwiperSlide>
               ))}
@@ -83,14 +104,14 @@ const PhotoModal = ({ isOpen, onClose, clubName, photos }: PhotoModalProps) => {
               <>
                 <Styled.NavButton
                   className='swiper-button-prev-custom'
-                  position='left'
+                  $position='left'
                   aria-label='이전 사진'
                 >
                   <img src={PrevButton} alt='이전 사진' />
                 </Styled.NavButton>
                 <Styled.NavButton
                   className='swiper-button-next-custom'
-                  position='right'
+                  $position='right'
                   aria-label='다음 사진'
                 >
                   <img src={NextButton} alt='다음 사진' />
@@ -106,14 +127,18 @@ const PhotoModal = ({ isOpen, onClose, clubName, photos }: PhotoModalProps) => {
                   ref={(el) => {
                     thumbnailRefs.current[idx] = el;
                   }}
-                  isActive={idx === currentIndex}
+                  $isActive={idx === currentIndex}
                   onClick={() => {
                     if (swiperRef.current) {
                       swiperRef.current.slideToLoop(idx, 300);
                     }
                   }}
                 >
-                  <img src={cdnImage(url, 'thumbnail')} alt='썸네일' />
+                  <img
+                    src={cdnImage(url, 'thumbnail')}
+                    onError={fallbackToOriginal(url)}
+                    alt='썸네일'
+                  />
                 </Styled.Thumbnail>
               ))}
             </Styled.ThumbnailList>

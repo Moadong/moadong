@@ -7,6 +7,8 @@ plugins {
 group = 'com.example'
 version = '0.0.1-SNAPSHOT'
 
+ext['testcontainers.version'] = '1.21.4'
+
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(17)
@@ -29,7 +31,6 @@ repositories {
     }
 }
 
-
 dependencies {
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.3.0'
 	implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
@@ -40,7 +41,6 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-aop'
-	implementation 'org.springframework.boot:spring-boot-starter-amqp'
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.retry:spring-retry'
 	implementation 'com.google.cloud:spring-cloud-gcp-storage:5.8.0'
@@ -54,7 +54,9 @@ dependencies {
 
     testImplementation 'io.github.artsok:rerunner-jupiter:2.1.6'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
 	testImplementation 'org.springframework.security:spring-security-test'
+	testImplementation 'org.testcontainers:mongodb'
 	testCompileOnly 'org.projectlombok:lombok'
 	testAnnotationProcessor 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -74,6 +76,9 @@ dependencies {
 
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
+	implementation 'io.sentry:sentry-spring-boot-starter-jakarta:8.68.0'
+	implementation 'io.sentry:sentry-logback:8.68.0'
+
 	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.6.0'
 	implementation 'net.javacrumbs.shedlock:shedlock-provider-mongo:7.6.0'
 
@@ -83,10 +88,10 @@ dependencies {
 
 apply from: 'gradle/infisical.gradle'
 
-// 테스트 환경에는 RabbitMQ 브로커가 없다.
-// 리스너 컨테이너가 기동되면 SpringBootTest 컨텍스트마다 연결 타임아웃으로 약 2분씩 대기하므로 꺼둔다.
-tasks.withType(Test).configureEach {
-    systemProperty 'spring.rabbitmq.listener.simple.auto-startup', 'false'
+tasks.named('bootJar') {
+    archiveFileName = 'moadong.jar'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
 //전체 테스트

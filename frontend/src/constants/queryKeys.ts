@@ -34,6 +34,8 @@ export const queryKeys = {
     all: ['clubs'] as const,
     allDetails: ['clubDetail'] as const,
     detail: (clubParam: string) => ['clubDetail', clubParam] as const,
+    /** 공개 캘린더 키는 동아리 이름·id 어느 쪽으로도 만들어져, 관리자 화면은 이 접두사로 한꺼번에 무효화한다 */
+    allCalendarEvents: ['clubCalendarEvents'] as const,
     calendarEvents: (clubParam: string) =>
       ['clubCalendarEvents', clubParam] as const,
     list: (
@@ -42,8 +44,6 @@ export const queryKeys = {
       category: string,
       division: string,
     ) => ['clubs', keyword, recruitmentStatus, category, division] as const,
-    suggestions: (keyword: string) =>
-      ['clubs', 'suggestions', keyword] as const,
   },
   auth: {
     /** 저장된 clubId별로 나눈다. 다른 계정으로 다시 로그인하면 이전 확인 결과를 쓰지 않는다 */
@@ -76,6 +76,11 @@ export const queryKeys = {
     all: ['game'] as const,
     ranking: () => ['game', 'ranking'] as const,
   },
+  runner: {
+    all: ['runner'] as const,
+    leaderboard: () => ['runner', 'leaderboard'] as const,
+    yesterday: () => ['runner', 'yesterday'] as const,
+  },
   statistics: {
     overview: (startDate: string, endDate: string) =>
       ['statistics', 'overview', startDate, endDate] as const,
@@ -83,5 +88,9 @@ export const queryKeys = {
       ['statistics', 'trend', startDate, endDate] as const,
     searchKeywords: (startDate: string, endDate: string, limit: number) =>
       ['statistics', 'searchKeywords', startDate, endDate, limit] as const,
+  },
+  studentProfile: {
+    all: ['studentProfile'] as const,
+    profile: () => ['studentProfile', 'profile'] as const,
   },
 } as const;

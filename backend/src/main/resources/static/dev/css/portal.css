@@ -197,22 +197,6 @@ tbody tr.is-selected, tbody tr.is-selected:hover { background: var(--primary-sof
 .promotion-help { margin-top: 10px; color: var(--gray-700); font-size: 13px; }
 .promotion-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--gray-700); }
 
-/* ── 퍼널 ───────────────────────────── */
-.funnel-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-.funnel-presets button { margin: 0; }
-.funnel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; margin-top: 20px; }
-.funnel-card { padding: 20px; border: 1px solid var(--gray-300); border-radius: 14px; background: #fff; }
-.funnel-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
-.funnel-card-head h3 { margin: 0; font-size: 16px; }
-.funnel-card-head .funnel-overall { color: var(--primary); font-weight: 700; white-space: nowrap; }
-.funnel-card table { font-size: 13px; }
-.funnel-card th, .funnel-card td { padding: 8px; }
-.funnel-card td.num { text-align: right; white-space: nowrap; }
-.funnel-card td.drop { text-align: right; white-space: nowrap; color: var(--danger); }
-.funnel-bar { height: 8px; min-width: 80px; border-radius: 999px; background: var(--primary-soft); overflow: hidden; }
-.funnel-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
-.funnel-empty { margin-top: 12px; color: var(--gray-700); font-size: 14px; }
-
 /* ── 배너 ───────────────────────────── */
 .banner-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .banner-toolbar button { margin: 0; }

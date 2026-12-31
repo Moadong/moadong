@@ -25,6 +25,12 @@ public enum ErrorCode {
     CLICK_TIMESTAMP_INVALID(HttpStatus.BAD_REQUEST, "600-15", "클릭 시각이 유효하지 않습니다."),
     CLICK_GAME_ENDED(HttpStatus.GONE, "600-16", "클릭 이벤트가 종료되었습니다."),
     AI_DRAFT_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "600-17", "이번 달 AI 초안 생성 횟수(3회)를 모두 사용했습니다."),
+    AI_DRAFT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "600-18", "지금은 AI 초안을 생성할 수 없습니다. 잠시 후 다시 시도해주세요."),
+    TOO_LONG_INTRO_DESCRIPTION(HttpStatus.BAD_REQUEST, "600-19", "동아리 소개의 글자 수가 허용 범위를 초과했습니다."),
+    TOO_LONG_ACTIVITY_DESCRIPTION(HttpStatus.BAD_REQUEST, "600-20", "활동의 글자 수가 허용 범위를 초과했습니다."),
+    TOO_LONG_IDEAL_CANDIDATE_CONTENT(HttpStatus.BAD_REQUEST, "600-21", "인재상의 글자 수가 허용 범위를 초과했습니다."),
+    TOO_LONG_BENEFITS(HttpStatus.BAD_REQUEST, "600-22", "혜택의 글자 수가 허용 범위를 초과했습니다."),
+    CLUB_SAVE_TARGET_MISMATCH(HttpStatus.CONFLICT, "600-23", "편집 중인 동아리와 로그인한 계정의 동아리가 다릅니다. 계정을 확인해 주세요."),
 
     // 601xx: 파일/미디어 관련 오류
     IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "601-1", "이미지 업로드에 실패하였습니다."),
@@ -37,7 +43,6 @@ public enum ErrorCode {
     INVALID_FILE_URL(HttpStatus.BAD_REQUEST, "601-8", "올바르지 않은 파일 URL입니다."),
     FILE_DELETE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "601-9", "파일 삭제에 실패하였습니다."),
     FILE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "601-10", "파일 용량이 제한을 초과했습니다."),
-    WEBHOOK_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "601-11", "웹훅 요청이 올바르지 않습니다."),
 
     // 700xx: 사용자/권한 관련 오류
     USER_ALREADY_EXIST(HttpStatus.BAD_REQUEST, "700-1", "이미 존재하는 계정입니다."),
@@ -84,9 +89,7 @@ public enum ErrorCode {
     PROMOTION_CLUB_NOT_APPROVED(HttpStatus.FORBIDDEN, "902-2", "심사가 완료된 동아리만 홍보 게시글을 작성하거나 수정할 수 있습니다."),
 
     // 903xx: 통계/분석 오류
-    MIXPANEL_EXPORT_FAILED(HttpStatus.BAD_GATEWAY, "903-1", "Mixpanel 데이터 조회에 실패했습니다."),
     STATISTICS_DATE_RANGE_INVALID(HttpStatus.BAD_REQUEST, "903-2", "통계 조회 기간이 올바르지 않습니다."),
-    STATISTICS_BACKFILL_RANGE_TOO_LONG(HttpStatus.BAD_REQUEST, "903-3", "통계 백필 기간이 너무 깁니다."),
     STATISTICS_EVENT_INVALID(HttpStatus.BAD_REQUEST, "903-4", "통계 이벤트 요청이 올바르지 않습니다."),
     STATISTICS_EVENT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "903-5", "통계 이벤트 요청이 너무 많습니다."),
 
@@ -143,7 +146,13 @@ public enum ErrorCode {
     // 980xx: 소셜 로그인 오류
     SOCIAL_OAUTH_TOKEN_FAILED(HttpStatus.BAD_REQUEST, "980-1", "소셜 로그인 토큰 교환에 실패했습니다."),
     SOCIAL_OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "980-2", "소셜 로그인 사용자 정보 조회에 실패했습니다."),
-    STUDENT_USER_NOT_FOUND(HttpStatus.UNAUTHORIZED, "980-3", "존재하지 않는 학생 사용자입니다.")
+    STUDENT_USER_NOT_FOUND(HttpStatus.UNAUTHORIZED, "980-3", "존재하지 않는 학생 사용자입니다."),
+
+    // 990xx: 러너 게임 오류
+    RUNNER_NICKNAME_ALREADY_TAKEN(HttpStatus.CONFLICT, "990-1", "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해주세요."),
+    RUNNER_SCORE_NOT_FOUND(HttpStatus.NOT_FOUND, "990-2", "해당 닉네임의 점수를 찾을 수 없습니다."),
+    RUNNER_RUN_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "990-3", "게임 기록을 확인할 수 없습니다. 다시 플레이해주세요."),
+    RUNNER_SCORE_NOT_PLAUSIBLE(HttpStatus.BAD_REQUEST, "990-4", "플레이 시간으로 나올 수 없는 점수입니다.")
     ;
 
     private final HttpStatus httpStatus;

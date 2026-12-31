@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import Button from './Button';
 
 const meta = {
   title: 'Components/Common/Button',
   component: Button,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   tags: ['autodocs'],

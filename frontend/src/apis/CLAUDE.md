@@ -8,10 +8,16 @@ API는 `src/apis/utils/apiHelpers.ts`의 헬퍼 함수를 사용하는 일관된
 - `secureFetch()` - 인증된 요청, **401 시 토큰 자동 갱신** (`src/apis/auth/secureFetch.ts`)
 - `studentFetch()` - 익명 학생 토큰 요청 (`src/apis/auth/studentFetch.ts`). 우체통 전용
 - `getServerErrorMessage(error, fallback)` - 서버 원본 에러 문구 추출 (`src/apis/utils/getServerErrorMessage.ts`). `handleResponse`가 `error.message`를 호출부 기본 문구로 덮어쓰기 때문에 원본은 `error.data.message`에 남는다. 그걸 되꺼내는 짝. 폴백 문구는 화면마다 달라 인자로 받는다
-- `fetchWithTimeout()` - 타임아웃(기본 10s) 붙은 fetch 래퍼 (`src/apis/utils/fetchWithTimeout.ts`). 타임아웃/네트워크 실패를 `NetworkError`로 변환, 호출부 signal 병합 지원. API 호출은 raw `fetch` 대신 이걸 사용 (예외: SSE 스트림, S3 presigned 업로드)
+- `fetchWithTimeout()` - 타임아웃(기본 10s) 붙은 fetch 래퍼 (`src/apis/utils/fetchWithTimeout.ts`). 타임아웃/네트워크 실패를 `NetworkError`로 변환, 호출부 signal 병합 지원. API 호출은 raw `fetch` 대신 이걸 사용 (예외: SSE 스트림, S3 presigned 업로드, `clubDetailDuration.ts`의 체류 시간 기록 POST. 페이지를 떠나는 중에도 요청이 끝까지 가도록 `keepalive: true`를 쓴다)
 
 - 도메인별 API 함수는 이 디렉토리에 둔다 (club, auth, application, applicants). 페이지나 컴포넌트 안에 직접 분산시키지 않는다.
 - 쿼리 키는 `src/constants/queryKeys.ts`에 중앙 관리.
+
+## 이미지 업로드 (presigned PUT)
+
+- R2 PUT은 `image.ts`의 `uploadToStorage(presignedUrl, file, requiredHeaders)` 하나만 쓴다. 커버·로고·활동사진·홍보·피드백·프로필이 모두 이 함수를 거친다
+- `requiredHeaders`는 서버가 서명에 넣은 헤더라 응답 값을 그대로 넘긴다. `Content-Type`을 `file.type`으로 다시 만들면 presign 때 보낸 값과 어긋날 때 R2가 403 `SignatureDoesNotMatch`로 거절한다(#2097). 서버가 서명 헤더를 더 붙여도 프론트 코드는 바꿀 필요가 없다. 다만 새 헤더 이름은 R2 버킷 CORS `AllowedHeaders`에 있어야 preflight를 통과하고, `Content-Length`처럼 fetch가 금지한 헤더는 브라우저가 무시하고 직접 붙인다
+- R2로 바로 나가는 요청이라 `secureFetch`를 쓰지 않는다. Authorization이 붙으면 서명 검증에 걸린다
 
 ## 인증 플로우
 

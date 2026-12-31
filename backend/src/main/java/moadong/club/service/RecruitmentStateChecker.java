@@ -28,8 +28,9 @@ public class RecruitmentStateChecker {
     private final RecruitmentStateNotificationBuilder recruitmentStateNotificationBuilder;
     private final PushNotificationPort pushNotificationPort;
 
-    @Scheduled(fixedRate = 10 * 60 * 1000) // 10분마다 실행
-    @SchedulerLock(name="RecruitmentStateChecker", lockAtMostFor = "1m", lockAtLeastFor = "1s")
+    // Pod 기동 시각 편차로 인한 중복 실행을 막기 위해 cron을 사용하고, 변경 없는 짧은 실행 뒤 재진입을 막기 위해 최소 10초 락 유지
+    @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Seoul")
+    @SchedulerLock(name = "RecruitmentStateChecker", lockAtMostFor = "1m", lockAtLeastFor = "10s")
     public void performTask() {
         List<Club> clubs = clubRepository.findAll();
         for (Club club : clubs) {
@@ -40,16 +41,17 @@ public class RecruitmentStateChecker {
                 continue;
             }
             boolean changed = recruitmentStateCalculator.calculate(club, recruitmentStartDate, recruitmentEndDate);
-            if (changed) {
-                pushNotificationPort.send(
-                        recruitmentStateNotificationBuilder.build(
-                                club,
-                                club.getClubRecruitmentInformation().getClubRecruitmentStatus()
-                        )
-                );
+            if (!changed) {
+                continue;
             }
 
             clubRepository.save(club);
+            pushNotificationPort.send(
+                    recruitmentStateNotificationBuilder.build(
+                            club,
+                            club.getClubRecruitmentInformation().getClubRecruitmentStatus()
+                    )
+            );
         }
     }
 }

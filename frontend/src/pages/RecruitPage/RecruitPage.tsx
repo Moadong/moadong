@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import ChevronRightIcon from '@/assets/images/icons/chevron_right_small.svg?react';
 import { PAGE_VIEW } from '@/constants/eventName';
+import useScrollTracking from '@/hooks/Mixpanel/useScrollTracking';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import PaintIllustration from './components/PositionIllustration/PaintIllustration';
 import SpaceIllustration from './components/PositionIllustration/SpaceIllustration';
@@ -16,7 +17,6 @@ import {
   RECRUIT_STATS_CLOSING,
   RECRUIT_STATS_PERIOD,
   RECRUIT_STATS_TITLE,
-  RECRUIT_VALUES,
 } from './constants/recruit';
 import type { RecruitPositionId } from './constants/recruit';
 import * as Styled from './RecruitPage.styles';
@@ -28,6 +28,7 @@ const POSITION_ILLUSTRATIONS: Record<RecruitPositionId, ComponentType> = {
 
 const RecruitPage = () => {
   useTrackPageView(PAGE_VIEW.RECRUIT_PAGE);
+  useScrollTracking(PAGE_VIEW.RECRUIT_PAGE);
 
   return (
     <RecruitLayout>
@@ -80,22 +81,6 @@ const RecruitPage = () => {
             );
           })}
         </Styled.PositionGrid>
-      </Styled.Section>
-
-      <Styled.Section aria-labelledby='recruit-values'>
-        <Styled.SectionTitle id='recruit-values'>
-          이런 분과 함께하고 싶어요
-        </Styled.SectionTitle>
-        <Styled.ValueList>
-          {RECRUIT_VALUES.map((value) => (
-            <Styled.ValueItem key={value.title}>
-              <Styled.ValueTitle>{value.title}</Styled.ValueTitle>
-              <Styled.ValueDescription>
-                {value.description}
-              </Styled.ValueDescription>
-            </Styled.ValueItem>
-          ))}
-        </Styled.ValueList>
       </Styled.Section>
 
       <Styled.Section aria-labelledby='recruit-schedule'>

@@ -7,19 +7,25 @@ import {
   generateApplicationDraft,
   updateApplication,
 } from '@/apis/application';
+import { getServerErrorMessage } from '@/apis/utils/getServerErrorMessage';
 import Button from '@/components/common/Button/Button';
 import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import Spinner from '@/components/common/Spinner/Spinner';
-import { APPLICATION_FORM } from '@/constants/applicationForm';
+import {
+  APPLICATION_FORM,
+  NAME_QUESTION_ID,
+} from '@/constants/applicationForm';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import INITIAL_FORM_DATA from '@/constants/initialFormData';
 import { queryKeys } from '@/constants/queryKeys';
-import { ApiError } from '@/errors';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { ApiError, HttpError, NetworkError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import {
   useAiDraftQuota,
   useGetApplication,
 } from '@/hooks/Queries/useApplication';
+import useDevice from '@/hooks/useDevice';
 import LongPressReorderItem from '@/pages/AdminPage/components/LongPressReorderItem/LongPressReorderItem';
 import QuestionBuilder from '@/pages/AdminPage/components/QuestionBuilder/QuestionBuilder';
 import {
@@ -32,21 +38,22 @@ import {
   ApplicationFormData,
   ApplicationFormMode,
   Question,
-  QuestionType,
 } from '@/types/application';
 import * as Styled from './ApplicationEditTab.styles';
 import { QuestionDivider } from './ApplicationEditTab.styles';
-import { createQuestionId } from './utils/createQuestionId';
-import { pinFirstQuestion } from './utils/pinFirstQuestion';
+import ApplicationEditTabMobile from './ApplicationEditTabMobile';
+import AiDraftCoachmark from './components/AiDraftCoachmark/AiDraftCoachmark';
+import { useQuestionEditor } from './hooks/useQuestionEditor';
+import { getSaveFailureType } from './utils/getSaveFailureType';
+import { hasUserInput } from './utils/hasUserInput';
+
+const AI_DRAFT_COACHMARK_DESCRIPTION_ID = 'ai-draft-coachmark-description';
 
 const ApplicationEditTab = () => {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { applicationFormId: formId } = useParams<{
     applicationFormId?: string;
   }>();
   const { clubId } = useAdminClubId();
-  const trackEvent = useMixpanelTrack();
 
   const {
     data: existingFormData,
@@ -55,18 +62,75 @@ const ApplicationEditTab = () => {
     error,
   } = useGetApplication(clubId ?? undefined, formId ?? '');
 
-  const [formData, setFormData] =
-    useState<ApplicationFormData>(INITIAL_FORM_DATA);
-  const [applicationFormMode, setApplicationFormMode] =
-    useState<ApplicationFormMode>(ApplicationFormMode.INTERNAL);
-  const [externalApplicationUrl, setExternalApplicationUrl] = useState('');
+  if (!clubId) return <div>클럽 정보가 없습니다.</div>;
 
-  const isDraftButtonVisible =
-    !formId && applicationFormMode === ApplicationFormMode.INTERNAL;
-  const { data: draftQuota } = useAiDraftQuota(
-    clubId ?? undefined,
-    isDraftButtonVisible,
+  if (isLoading) {
+    return <div>지원서 정보를 불러오는 중...</div>;
+  }
+  // 받아 둔 지원서가 있는데 백그라운드 재조회만 실패했으면 편집 화면을 그대로 둔다.
+  // 실패 안내로 바꾸면 편집 컴포넌트가 언마운트돼 편집 중인 내용이 사라진다.
+  if (isError && !existingFormData) {
+    return <div>지원서 정보를 불러오는데 실패했습니다. {error.message}</div>;
+  }
+
+  // 편집 state는 지원서가 준비된 뒤 마운트할 때 한 번만 초깃값으로 정한다.
+  // 같은 지원서를 다시 불러와도 편집 중인 내용을 덮어쓰지 않고, 다른 지원서로 가면 새로 마운트한다.
+  return (
+    <ApplicationEditor
+      key={`${clubId}:${formId ?? 'new'}`}
+      clubId={clubId}
+      formId={formId}
+      initialFormData={existingFormData}
+    />
   );
+};
+
+const toEditableFormData = (
+  savedFormData: ApplicationFormData | undefined,
+): ApplicationFormData => {
+  if (!savedFormData) return INITIAL_FORM_DATA;
+  const questions = savedFormData.questions ?? [];
+  return {
+    ...savedFormData,
+    questions: questions.length > 0 ? questions : INITIAL_FORM_DATA.questions!,
+  };
+};
+
+interface ApplicationEditorProps {
+  clubId: string;
+  formId: string | undefined;
+  /** 수정할 저장된 지원서. 새 지원서면 undefined */
+  initialFormData: ApplicationFormData | undefined;
+}
+
+const ApplicationEditor = ({
+  clubId,
+  formId,
+  initialFormData,
+}: ApplicationEditorProps) => {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const trackEvent = useMixpanelTrack();
+  const { isMobile, isTablet } = useDevice();
+
+  const [formData, setFormData] = useState<ApplicationFormData>(() =>
+    toEditableFormData(initialFormData),
+  );
+  const [applicationFormMode, setApplicationFormMode] =
+    useState<ApplicationFormMode>(
+      initialFormData?.formMode ?? ApplicationFormMode.INTERNAL,
+    );
+  const [externalApplicationUrl, setExternalApplicationUrl] = useState(
+    initialFormData?.externalApplicationUrl ?? '',
+  );
+
+  const isMobileLayout = isMobile || isTablet;
+  // 모바일 화면에는 AI 초안 버튼이 없으므로 노출 이벤트와 잔여 횟수 조회도 하지 않는다
+  const isDraftButtonVisible =
+    !isMobileLayout &&
+    !formId &&
+    applicationFormMode === ApplicationFormMode.INTERNAL;
+  const { data: draftQuota } = useAiDraftQuota(clubId, isDraftButtonVisible);
   // 생성 성공/429로 갱신된 값을 즉시 반영 (quota 조회 전·실패 시에도 동작)
   const [remainingOverride, setRemainingOverride] = useState<number>();
   const remaining = remainingOverride ?? draftQuota?.remaining;
@@ -83,24 +147,50 @@ const ApplicationEditTab = () => {
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED);
   }, [isDraftButtonVisible, trackEvent]);
 
+  // 한 번 본 코치마크는 다시 띄우지 않으므로 마운트 때 저장값만 읽는다
+  const [isCoachmarkSeen, setIsCoachmarkSeen] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN) === 'true',
+  );
+  // 한도를 다 쓴 상태에서는 버튼이 비활성이라 안내가 의미 없고, 봤다고 기록하면 다음 달에도 못 본다.
+  // 남은 횟수를 받기 전에 띄우면 한도를 다 쓴 계정에서 잠깐 떴다 사라지므로 조회가 끝난 뒤에만 띄운다
+  const isCoachmarkVisible =
+    isDraftButtonVisible &&
+    typeof remaining === 'number' &&
+    remaining > 0 &&
+    !isCoachmarkSeen;
+  const isCoachmarkViewTracked = useRef(false);
   useEffect(() => {
-    if (!existingFormData) return;
+    if (!isCoachmarkVisible || isCoachmarkViewTracked.current) return;
+    isCoachmarkViewTracked.current = true;
+    trackEvent(ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED);
+  }, [isCoachmarkVisible, trackEvent]);
 
-    const {
-      formMode = ApplicationFormMode.INTERNAL,
-      externalApplicationUrl = '',
-      questions = [],
-    } = existingFormData;
+  const markCoachmarkSeen = () => {
+    setIsCoachmarkSeen(true);
+    try {
+      localStorage.setItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN, 'true');
+    } catch {
+      // 저장소가 가득 차 쓰기가 실패해도 닫기와 AI 생성은 이어져야 한다. 다음 방문에 한 번 더 뜨는 것뿐이다
+    }
+  };
 
-    const currentQuestions =
-      questions.length > 0 ? questions : INITIAL_FORM_DATA.questions!;
+  const handleCoachmarkDismiss = () => {
+    trackEvent(ADMIN_EVENT.AI_DRAFT_COACHMARK_DISMISSED);
+    markCoachmarkSeen();
+  };
 
-    setApplicationFormMode(formMode);
-    setExternalApplicationUrl(externalApplicationUrl);
-    setFormData({ ...existingFormData, questions: currentQuestions });
-  }, [existingFormData]);
+  // 저장 실패가 얼마나 자주, 어떤 원인으로 일어나는지 보려고 남긴다
+  const trackSaveFailed = (err: Error, isEdit: boolean) => {
+    trackEvent(ADMIN_EVENT.APPLICATION_FORM_SAVE_FAILED, {
+      is_edit: isEdit,
+      form_mode: applicationFormMode,
+      error_type: getSaveFailureType(err),
+      status: err instanceof HttpError ? err.status : undefined,
+      message: err.message,
+    });
+  };
 
-  const { mutate: createMutate, isPending: isCreating } = useMutation({
+  const { mutate: createMutate } = useMutation({
     mutationFn: (payload: ApplicationFormData) => createApplication(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.application.all });
@@ -112,11 +202,13 @@ const ApplicationEditTab = () => {
       alert('지원서가 성공적으로 생성되었습니다.');
       navigate(`/admin/application-list`);
     },
-    onError: (err: Error) =>
-      alert(`지원서 생성에 실패했습니다.: ${err.message}`),
+    onError: (err: Error) => {
+      trackSaveFailed(err, false);
+      alert(`지원서 생성에 실패했습니다.: ${err.message}`);
+    },
   });
 
-  const { mutate: updateMutate, isPending: isUpdating } = useMutation({
+  const { mutate: updateMutate } = useMutation({
     mutationFn: ({
       data,
       applicationFormId,
@@ -127,10 +219,7 @@ const ApplicationEditTab = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.application.all });
       queryClient.invalidateQueries({
-        queryKey: queryKeys.application.detail(
-          clubId ?? 'unknown',
-          formId ?? '',
-        ),
+        queryKey: queryKeys.application.detail(clubId, formId ?? ''),
       });
       trackEvent(ADMIN_EVENT.APPLICATION_FORM_SAVED, {
         is_edit: true,
@@ -140,8 +229,10 @@ const ApplicationEditTab = () => {
       alert('지원서가 성공적으로 수정되었습니다.');
       navigate('/admin/application-list');
     },
-    onError: (err: Error) =>
-      alert(`지원서 수정에 실패했습니다: ${err.message}`),
+    onError: (err: Error) => {
+      trackSaveFailed(err, true);
+      alert(`지원서 수정에 실패했습니다: ${err.message}`);
+    },
   });
 
   const { mutate: generateDraft, isPending: isGenerating } = useMutation({
@@ -151,7 +242,7 @@ const ApplicationEditTab = () => {
       const nameQuestion = { ...INITIAL_FORM_DATA.questions![0] };
       const draftQuestions = draft.questions.map((q, index) => ({
         ...q,
-        id: index + 2, // index 0은 이름 고정 질문(id 1)
+        id: index + 2, // id 1은 이름 질문(NAME_QUESTION_ID)이 쓴다
       }));
       setFormData((prev) => ({
         ...prev,
@@ -183,26 +274,32 @@ const ApplicationEditTab = () => {
       }
       trackEvent(ADMIN_EVENT.AI_DRAFT_GENERATION_FAILED, {
         status: err instanceof ApiError ? err.status : undefined,
+        error_code: err instanceof ApiError ? err.errorCode : undefined,
         message: err.message,
       });
-      alert(`지원서 초안 생성에 실패했습니다: ${err.message}`);
+      // err.message는 handleResponse가 기본 문구로 덮어써 서버 문구가 data에만 남는다.
+      // 60초 타임아웃·연결 끊김은 NetworkError 문구가 이유를 말해 주므로 그대로 보여 준다.
+      alert(
+        getServerErrorMessage(
+          err,
+          err instanceof NetworkError
+            ? err.message
+            : '지원서 초안 생성에 실패했습니다.',
+        ),
+      );
     },
   });
 
   const handleGenerateDraft = () => {
-    const hasUserInput =
-      formData.title.trim() !== '' ||
-      formData.description.trim() !== '' ||
-      (formData.questions ?? []).some(
-        (q, index) =>
-          index > 0 && (q.title.trim() !== '' || q.description.trim() !== ''),
-      );
+    // 보이는지가 아니라 본 적 있는지로 판단한다. 남은 횟수를 받기 전에 눌러도 생성 응답의 남은 횟수로 나중에 뜨지 않게 하려는 것이다
+    if (!isCoachmarkSeen) markCoachmarkSeen();
+    const hasWrittenContent = hasUserInput(formData);
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_CLICKED, {
-      has_user_input: hasUserInput,
+      has_user_input: hasWrittenContent,
       remaining,
     });
     if (
-      hasUserInput &&
+      hasWrittenContent &&
       !confirm('작성 중인 내용을 AI 초안으로 덮어씁니다. 계속할까요?')
     ) {
       trackEvent(ADMIN_EVENT.AI_DRAFT_OVERWRITE_CANCELED);
@@ -218,18 +315,7 @@ const ApplicationEditTab = () => {
     }));
   };
 
-  if (!clubId) return <div>클럽 정보가 없습니다.</div>;
-
-  if (isLoading) {
-    return <div>지원서 정보를 불러오는 중...</div>;
-  }
-  if (isError) {
-    return <div>지원서 정보를 불러오는데 실패했습니다. {error.message}</div>;
-  }
-
   const handleSubmit = async () => {
-    if (!clubId) return;
-
     const validationErrors = validateApplicationForm(
       formData,
       applicationFormMode,
@@ -268,6 +354,20 @@ const ApplicationEditTab = () => {
       createMutate(payload);
     }
   };
+
+  if (isMobileLayout) {
+    return (
+      <ApplicationEditTabMobile
+        formData={formData}
+        setFormData={setFormData}
+        applicationFormMode={applicationFormMode}
+        setApplicationFormMode={setApplicationFormMode}
+        externalApplicationUrl={externalApplicationUrl}
+        setExternalApplicationUrl={setExternalApplicationUrl}
+        onSubmit={handleSubmit}
+      />
+    );
+  }
 
   return (
     <>
@@ -312,15 +412,26 @@ const ApplicationEditTab = () => {
                     ? '이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'
                     : undefined
                 }
+                aria-describedby={
+                  isCoachmarkVisible
+                    ? AI_DRAFT_COACHMARK_DESCRIPTION_ID
+                    : undefined
+                }
               >
                 ✨ AI로 초안 생성
               </Styled.AiDraftButton>
+              {isCoachmarkVisible && (
+                <AiDraftCoachmark
+                  descriptionId={AI_DRAFT_COACHMARK_DESCRIPTION_ID}
+                  onDismiss={handleCoachmarkDismiss}
+                />
+              )}
             </Styled.AiDraftActions>
           )}
         </Styled.HeaderContainer>
         <Styled.FormTitle
           type='text'
-          maxLength={50}
+          maxLength={APPLICATION_FORM.APPLICATION_TITLE.maxLength}
           value={formData.title}
           onChange={(e) => handleFormTitleChange(e.target.value)}
           placeholder='지원서 제목을 입력하세요'
@@ -355,104 +466,19 @@ const InternalApplicationComponent = ({
   formData,
   setFormData,
 }: InternalApplicationComponentProps) => {
-  const addQuestion = () => {
-    const newQuestion: Question = {
-      id: createQuestionId(formData.questions ?? []),
-      title: '',
-      description: '',
-      type: 'SHORT_TEXT',
-      items: [],
-      options: { required: false },
-    };
-    setFormData((prev) => ({
-      ...prev,
-      questions: [...(prev.questions ?? []), newQuestion],
-    }));
-  };
+  const {
+    addQuestion,
+    handleReorder,
+    removeQuestion,
+    handleFormDescriptionChange,
+    handleTitleChange,
+    handleDescriptionChange,
+    handleItemsChange,
+    handleTypeChange,
+    handleRequiredChange,
+  } = useQuestionEditor(formData, setFormData);
 
-  // 이름 질문은 드래그 대상이 아니라 맨 앞에 고정되고, 나머지 질문만 순서가 바뀐다
-  const [nameQuestion, ...reorderableQuestions] = formData.questions ?? [];
-
-  const handleReorder = (reordered: Question[]) => {
-    setFormData((prev) => ({
-      ...prev,
-      questions: pinFirstQuestion(prev.questions ?? [], reordered),
-    }));
-  };
-
-  const removeQuestion = (id: number) => {
-    if (!formData.questions) return;
-    setFormData((prev) => ({
-      ...prev,
-      questions: prev.questions!.filter((q) => q.id !== id),
-    }));
-  };
-
-  const updateQuestionField = <K extends keyof Question>(
-    id: number,
-    key: K,
-    value: Question[K],
-  ) => {
-    if (!formData.questions) return;
-    setFormData((prev) => ({
-      ...prev,
-      questions: prev.questions!.map((q) =>
-        q.id === id ? { ...q, [key]: value } : q,
-      ),
-    }));
-  };
-
-  const handleFormDescriptionChange = (value: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      description: value,
-    }));
-  };
-
-  const handleTitleChange = (id: number) => (value: string) =>
-    updateQuestionField(id, 'title', value);
-
-  const handleDescriptionChange = (id: number) => (value: string) =>
-    updateQuestionField(id, 'description', value);
-
-  const handleItemsChange = (id: number) => (items: { value: string }[]) =>
-    updateQuestionField(id, 'items', items);
-
-  const handleTypeChange = (id: number) => (newType: QuestionType) => {
-    if (!formData.questions) return;
-    setFormData((prev) => ({
-      ...prev,
-      questions: prev.questions!.map((q) => {
-        if (q.id !== id) return q;
-        const isChoice = newType === 'CHOICE' || newType === 'MULTI_CHOICE';
-        return {
-          ...q,
-          type: newType,
-          items: isChoice
-            ? q.items && q.items.length >= 1
-              ? q.items
-              : [{ value: '' }]
-            : [],
-        };
-      }),
-    }));
-  };
-
-  const handleRequiredChange = (id: number) => (value: boolean) => {
-    if (!formData.questions) return;
-    setFormData((prev) => ({
-      ...prev,
-      questions: prev.questions!.map((q) =>
-        q.id === id ? { ...q, options: { ...q.options, required: value } } : q,
-      ),
-    }));
-  };
-
-  const renderQuestionBuilder = (
-    question: Question,
-    index: number,
-    readOnly = false,
-  ) => (
+  const renderQuestionBuilder = (question: Question, index: number) => (
     <QuestionBuilder
       id={index + 1}
       title={question.title}
@@ -460,7 +486,8 @@ const InternalApplicationComponent = ({
       options={question.options}
       items={question.items}
       type={question.type}
-      readOnly={readOnly}
+      // 이름 질문은 순서만 바꿀 수 있고 수정·삭제할 수 없다
+      readOnly={question.id === NAME_QUESTION_ID}
       onTitleChange={handleTitleChange(question.id)}
       onDescriptionChange={handleDescriptionChange(question.id)}
       onItemsChange={handleItemsChange(question.id)}
@@ -483,17 +510,15 @@ const InternalApplicationComponent = ({
         width='100%'
       />
       <Styled.QuestionContainer
-        as={Reorder.Group<Question>}
+        as={Reorder.Group<Question[]>}
         forwardedAs='div'
         axis='y'
-        values={reorderableQuestions}
+        values={formData.questions ?? []}
         onReorder={handleReorder}
       >
-        {/* 이름 질문은 수정할 수 없다 */}
-        {nameQuestion && renderQuestionBuilder(nameQuestion, 0, true)}
-        {reorderableQuestions.map((question, index) => (
+        {formData.questions?.map((question, index) => (
           <LongPressReorderItem key={question.id} value={question}>
-            {renderQuestionBuilder(question, index + 1)}
+            {renderQuestionBuilder(question, index)}
           </LongPressReorderItem>
         ))}
       </Styled.QuestionContainer>
