@@ -1,6 +1,6 @@
 import { fetchWithTimeout } from '@/apis/utils/fetchWithTimeout';
 import API_BASE_URL from '@/constants/api';
-import { AuthCheckUnavailable } from './adminSession';
+import { AuthCheckUnavailable } from './authErrors';
 
 export const refreshAccessToken = async (): Promise<string> => {
   const res = await fetchWithTimeout(`${API_BASE_URL}/auth/user/refresh`, {

@@ -1,8 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { assertSession, sessionRevision } from '@/apis/auth/adminSession';
 import { feedApi, logoApi, uploadToStorage } from '@/apis/image';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import { queryKeys } from '@/constants/queryKeys';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 
 type ItemStatus = 'pending' | 'uploading' | 'failed';
 
@@ -26,7 +28,7 @@ interface LogoUploadParams {
 export const useUploadFeed = () => {
   const trackEvent = useMixpanelTrack();
 
-  return useMutation({
+  return useAdminMutation({
     onMutate: ({ clubId, files, isRetry = false }: FeedUploadParams) => {
       const uploadInfo = {
         club_id: clubId,
@@ -47,6 +49,7 @@ export const useUploadFeed = () => {
         fileName: file.name,
         contentType: file.type || 'image/jpeg',
       }));
+      const revision = sessionRevision();
       const feedResArr = await feedApi.getUploadUrls(clubId, uploadRequests);
 
       if (!feedResArr) {
@@ -57,6 +60,7 @@ export const useUploadFeed = () => {
       // presigned URL 생성 자체가 실패한 항목은 업로드 건너뜀
       // 서버가 개수 제한에 걸리면 요청보다 짧은 배열을 돌려준다.
       // 인덱스로 매칭하므로 없는 항목도 실패로 처리해야 뒤 파일에서 터지지 않는다.
+      assertSession(revision);
       const uploadResults = await Promise.allSettled(
         files.map((file, i) => {
           const res = feedResArr[i];
@@ -113,7 +117,7 @@ export const useUploadFeed = () => {
 export const useUpdateFeed = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: async ({ clubId, urls }: FeedUpdateParams) => {
       await feedApi.updateFeeds(clubId, urls);
       return { clubId };
@@ -132,9 +136,10 @@ export const useUpdateFeed = () => {
 export const useUploadLogo = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: async ({ clubId, file }: LogoUploadParams) => {
       // 1. presigned URL 받기
+      const revision = sessionRevision();
       const uploadUrlData = await logoApi.getUploadUrl(
         clubId,
         file.name,
@@ -145,12 +150,14 @@ export const useUploadLogo = () => {
         throw new Error('로고 업로드 URL 생성 실패');
       }
 
+      assertSession(revision);
       const { presignedUrl, finalUrl, requiredHeaders } = uploadUrlData;
 
       // 2. r2 업로드
       await uploadToStorage(presignedUrl, file, requiredHeaders);
 
       // 3. 완료 처리
+      assertSession(revision);
       await logoApi.completeUpload(clubId, finalUrl);
 
       return { finalUrl, clubId };
@@ -169,7 +176,7 @@ export const useUploadLogo = () => {
 export const useDeleteLogo = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: async (clubId: string) => {
       await logoApi.delete(clubId);
       return clubId;

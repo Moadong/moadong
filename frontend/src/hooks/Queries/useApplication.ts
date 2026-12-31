@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   deleteApplication,
   duplicateApplication,
@@ -9,26 +9,28 @@ import {
   updateApplicationStatus,
 } from '@/apis/application';
 import { queryKeys } from '@/constants/queryKeys';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import { ApplicationFormStatus } from '@/types/application';
 
 export const useGetApplication = (
   clubId: string | undefined,
   applicationFormId: string | undefined,
+  scope: 'public' | 'admin' = 'admin',
 ) => {
+  const keys =
+    scope === 'public' ? queryKeys.publicApplication : queryKeys.application;
   return useQuery({
-    queryKey: queryKeys.application.detail(
-      clubId || 'unknown',
-      applicationFormId || 'unknown',
-    ),
+    queryKey: keys.detail(clubId || 'unknown', applicationFormId || 'unknown'),
     queryFn: () => getApplication(clubId!, applicationFormId!),
     enabled: !!clubId && !!applicationFormId,
   });
 };
 
-export const useGetApplicationList = () => {
+export const useGetApplicationList = (enabled = true) => {
   return useQuery({
     queryKey: queryKeys.application.all,
     queryFn: () => getAllApplicationForms(),
+    enabled,
   });
 };
 
@@ -73,7 +75,7 @@ export const useAiDraftQuota = (
 export const useDeleteApplication = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (applicationFormId: string) =>
       deleteApplication(applicationFormId),
     onSuccess: () => {
@@ -90,7 +92,7 @@ export const useDeleteApplication = () => {
 export const useDuplicateApplication = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (applicationFormId: string) =>
       duplicateApplication(applicationFormId),
     onSuccess: () => {
@@ -107,7 +109,7 @@ export const useDuplicateApplication = () => {
 export const useUpdateApplicationStatus = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: ({
       applicationFormId,
       currentStatus,

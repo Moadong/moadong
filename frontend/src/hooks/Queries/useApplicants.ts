@@ -1,7 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteApplicants, getClubApplicants } from '@/apis/applicants';
 import { updateApplicantDetail } from '@/apis/application';
+import { assertSession } from '@/apis/auth/adminSession';
 import { queryKeys } from '@/constants/queryKeys';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
+import { useAdminSession } from '@/hooks/useAdminSession';
 import { ApplicantsInfo, UpdateApplicantParams } from '@/types/applicants';
 
 export const useGetApplicants = (applicationFormId: string | undefined) => {
@@ -17,7 +20,7 @@ export const useGetApplicants = (applicationFormId: string | undefined) => {
 export const useDeleteApplicants = (applicationFormId: string) => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: ({ applicantIds }: { applicantIds: string[] }) =>
       deleteApplicants(applicantIds, applicationFormId),
     onSuccess: () => {
@@ -33,11 +36,12 @@ export const useDeleteApplicants = (applicationFormId: string) => {
 
 export const useUpdateApplicant = (applicationFormId: string | undefined) => {
   const queryClient = useQueryClient();
+  const revision = useAdminSession();
   const queryKey = applicationFormId
     ? queryKeys.applicants.detail(applicationFormId)
     : null;
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (applicant: UpdateApplicantParams[]) => {
       if (!applicationFormId) {
         throw new Error('Application Form ID가 유효하지 않습니다.');
@@ -47,6 +51,7 @@ export const useUpdateApplicant = (applicationFormId: string | undefined) => {
     onMutate: async (updates) => {
       if (!queryKey) return;
       await queryClient.cancelQueries({ queryKey });
+      assertSession(revision);
       const previous = queryClient.getQueryData<ApplicantsInfo>(queryKey);
       queryClient.setQueryData<ApplicantsInfo>(queryKey, (old) => {
         if (!old) return old;

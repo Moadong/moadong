@@ -1,4 +1,5 @@
 import API_BASE_URL from '@/constants/api';
+import { assertSession } from './auth/adminSession';
 import { secureFetch } from './auth/secureFetch';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
@@ -60,25 +61,32 @@ export const getClubIdByToken = async (): Promise<string> => {
   return data.clubId;
 };
 
-export const allowPersonalInformation = async (): Promise<void> => {
+export const allowPersonalInformation = async (
+  revision: number,
+): Promise<void> => {
   const response = await secureFetch(
     `${API_BASE_URL}/auth/user/allow/personal-information`,
     {
       method: 'PUT',
+      expectedRevision: revision,
     },
   );
   await handleResponse(response, '개인정보 활용 동의에 실패했습니다.');
+  assertSession(revision);
 };
 
 export const changePassword = async (
   payload: ChangePasswordPayload,
+  revision: number,
 ): Promise<void> => {
   const response = await secureFetch(`${API_BASE_URL}/auth/user/`, {
     method: 'PUT',
+    expectedRevision: revision,
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
   });
   await handleResponse(response, '비밀번호 변경에 실패했습니다.');
+  assertSession(revision);
 };

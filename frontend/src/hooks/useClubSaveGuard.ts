@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useContext, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getClubIdByToken } from '@/apis/auth';
 import {
@@ -10,12 +10,14 @@ import {
 import { queryKeys } from '@/constants/queryKeys';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { ApiError } from '@/errors';
+import { ResumeSessionContext } from '@/hooks/useAdminSession';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
 
 const message =
   '로그인 계정을 확인할 때까지 저장을 중단했어요. 편집하던 계정으로 로그인해 주세요.';
 
 export default function useClubSaveGuard(id?: string, isAdminVerified = true) {
+  const resumeSession = useContext(ResumeSessionContext);
   const client = useQueryClient();
   const revision = useSyncExternalStore(subscribeSession, sessionRevision);
   const [editing, setEditing] = useState(revision);
@@ -56,13 +58,14 @@ export default function useClubSaveGuard(id?: string, isAdminVerified = true) {
   async function resume() {
     const next = sessionRevision();
     if (!id || !localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)) return false;
-    const key = queryKeys.auth.adminClubId(id);
+    const key = queryKeys.auth.adminClubId(id, next);
     await client.cancelQueries({ queryKey: key, exact: true });
     const actual = await getClubIdByToken();
     if (actual !== id) return false;
     confirmOwner(next, actual);
     client.setQueryData(key, actual);
     useAdminClubStore.getState().setClubId(actual);
+    resumeSession?.(next);
     setEditing(next);
     setLocked(false);
     return true;

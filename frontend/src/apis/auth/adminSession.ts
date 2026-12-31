@@ -1,43 +1,88 @@
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { createUuid } from '@/utils/createUuid';
+import { AdminSessionChanged, AuthCheckUnavailable } from './authErrors';
+import { verifyToken } from './verifyToken';
 
-export class AuthCheckUnavailable extends Error {
-  constructor() {
-    super('계정을 확인할 수 없어요. 잠시 후 다시 시도해주세요.');
-  }
-}
-
-export class AdminSessionChanged extends Error {
-  constructor() {
-    super('계정이 변경됐어요. 편집하던 계정으로 다시 로그인해 주세요.');
-  }
-}
+export { AdminSessionChanged, AuthCheckUnavailable } from './authErrors';
 
 const key = STORAGE_KEYS.ACCESS_TOKEN;
+const rotationKey = STORAGE_KEYS.ADMIN_TOKEN_ROTATION;
+let rotation = localStorage.getItem(rotationKey);
 let token = localStorage.getItem(key);
 let revision = 0;
 let owner: string | undefined;
 const listeners = new Set<() => void>();
 
-// 같은 계정의 검증된 갱신만 기존 편집 세션을 이어간다.
+// sub는 서로 다른 사용자를 걸러내는 용도다. 권한은 서버 응답으로만 확인한다.
+function subject(value: string | null): string | undefined {
+  const part = value?.split('.')[1];
+  if (!part) return;
+  try {
+    const { sub } = JSON.parse(
+      atob(part.replace(/-/g, '+').replace(/_/g, '/')),
+    );
+    return typeof sub === 'string' && sub ? sub : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+type RotationStatus = 'ready' | 'checking' | 'unavailable';
+let status: RotationStatus = 'ready';
+let candidate:
+  | { value: string; marker: string; done: Promise<void> }
+  | undefined;
+const rotationListeners = new Set<() => void>();
+
+export function subscribeRotation(listener: () => void) {
+  rotationListeners.add(listener);
+  return () => {
+    rotationListeners.delete(listener);
+  };
+}
+export const rotationStatus = () => status;
+function setStatus(next: RotationStatus) {
+  status = next;
+  rotationListeners.forEach((notify) => notify());
+}
+
 function replaceSession(next: string | null, clubId?: string) {
   token = next;
+  rotation = localStorage.getItem(rotationKey);
   owner = clubId;
   revision++;
+  candidate = undefined;
+  setStatus('ready');
   listeners.forEach((notify) => notify());
 }
 
 export function startSession(next: string | null, clubId?: string) {
+  localStorage.removeItem(rotationKey);
   if (next) localStorage.setItem(key, next);
   else localStorage.removeItem(key);
   replaceSession(next, clubId);
 }
 
+function isRotation(next: string | null, marker: string | null) {
+  const previous = subject(token);
+  return (
+    !!marker &&
+    marker !== rotation &&
+    !!owner &&
+    !!previous &&
+    previous === subject(next)
+  );
+}
+
 export function sessionRevision() {
-  // storage 이벤트보다 저장이나 응답이 빠를 수 있어 읽을 때도 토큰을 동기화한다.
-  // 변경이 감지되면 소유자를 초기화하고 버전을 올린다. 구독자 통지는 이벤트에서 한다.
+  // storage 이벤트보다 먼저 읽어도 검증 전의 토큰으로 전송하지 않는다.
   const current = localStorage.getItem(key);
-  if (current !== token) {
+  if (
+    current !== token &&
+    !isRotation(current, localStorage.getItem(rotationKey))
+  ) {
     token = current;
+    rotation = localStorage.getItem(rotationKey);
     owner = undefined;
     revision++;
   }
@@ -46,8 +91,9 @@ export function sessionRevision() {
 
 export function assertSession(expected: number) {
   if (sessionRevision() !== expected) throw new AdminSessionChanged();
+  if (status !== 'ready' || localStorage.getItem(key) !== token)
+    throw new AuthCheckUnavailable();
 }
-
 export function verifiedOwner() {
   sessionRevision();
   return owner;
@@ -61,15 +107,96 @@ export function confirmOwner(expected: number, clubId: string) {
 
 export function rotateToken(expected: number, next: string) {
   assertSession(expected);
+
+  const previous = subject(token);
+  if (previous && previous !== subject(next)) throw new AdminSessionChanged();
+  if (next === token) return;
+  // 토큰이나 계정 식별자를 복제하지 않고 갱신과 명시적 로그인을 구분한다.
+  rotation = createUuid();
+  localStorage.setItem(rotationKey, rotation);
   localStorage.setItem(key, next);
   token = next;
+}
+
+// 검증은 탭별로 진행한다. 같은 사용자라도 서버가 소유자를 확인하기 전에는 전송하지 않는다.
+function checkRotation(value: string, marker: string, clubId: string) {
+  if (candidate?.marker === marker && candidate.value === value)
+    return candidate.done;
+  const expected = revision;
+  const done = verifyToken(value, clubId)
+    .then(
+      (valid) => (valid ? ('ready' as const) : ('changed' as const)),
+      (error) =>
+        error instanceof AdminSessionChanged
+          ? ('changed' as const)
+          : ('unavailable' as const),
+    )
+    .then((result) => {
+      if (
+        expected !== revision ||
+        candidate?.done !== done ||
+        localStorage.getItem(key) !== value ||
+        localStorage.getItem(rotationKey) !== marker
+      )
+        return;
+      candidate = undefined;
+      if (result === 'changed') {
+        replaceSession(value);
+        return;
+      }
+      if (result === 'ready') {
+        token = value;
+        rotation = marker;
+      }
+      setStatus(result);
+    });
+  candidate = { value, marker, done };
+  setStatus('checking');
+  return done;
+}
+
+export function retryRotation() {
+  const next = localStorage.getItem(key);
+  const marker = localStorage.getItem(rotationKey);
+  if (next && owner && marker && isRotation(next, marker)) {
+    return checkRotation(next, marker, owner);
+  }
+  if (next !== token || status !== 'ready') replaceSession(next);
+}
+
+// Web Lock이 storage 이벤트보다 먼저 넘어올 수도 있다.
+export async function currentSessionToken(expected: number) {
+  if (sessionRevision() !== expected) throw new AdminSessionChanged();
+  if (status === 'unavailable') throw new AuthCheckUnavailable();
+  if (localStorage.getItem(key) !== token) await retryRotation();
+  assertSession(expected);
+  return token;
 }
 
 function onStorage(event: StorageEvent) {
   if (event.key !== key && event.key !== null) return;
   const next = localStorage.getItem(key);
-  if (next !== token || event.oldValue !== event.newValue) replaceSession(next);
-  else listeners.forEach((notify) => notify());
+  const marker = localStorage.getItem(rotationKey);
+  if (
+    next &&
+    marker &&
+    owner &&
+    event.newValue === next &&
+    isRotation(next, marker)
+  ) {
+    void checkRotation(next, marker, owner);
+    return;
+  }
+  // 연속 갱신 중 뒤늦게 전달된 이전 이벤트와 이미 검증한 이벤트를 무시한다.
+  if (
+    marker &&
+    next &&
+    owner &&
+    event.newValue !== null &&
+    (isRotation(next, marker) || (token === next && marker === rotation))
+  )
+    return;
+  replaceSession(next);
 }
 
 export function subscribeSession(notify: () => void) {

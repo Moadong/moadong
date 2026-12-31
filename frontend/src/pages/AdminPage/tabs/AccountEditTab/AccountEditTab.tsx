@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { changePassword } from '@/apis/auth';
+import { assertSession } from '@/apis/auth/adminSession';
 import InputField from '@/components/common/InputField/InputField';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
 import { PASSWORD_MAX } from '@/constants/adminFieldLimits';
 import { ADMIN_EVENT, INPUT_FIELD, PAGE_VIEW } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
+import { useAdminSession } from '@/hooks/useAdminSession';
 import useDevice from '@/hooks/useDevice';
 import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminContact';
 import * as Styled from './AccountEditTab.styles';
@@ -18,6 +20,7 @@ const PASSWORD_REGEX =
 const PASSWORD_FORMAT_ERROR = '8~20자, 영문·숫자와 기호(!@#$%^) 필수';
 
 const AccountEditTab = () => {
+  const revision = useAdminSession();
   const { isMobile, isTablet } = useDevice();
   const compact = isMobile || isTablet;
   const Actions = compact ? Styled.MobileActions : Styled.DesktopActions;
@@ -58,7 +61,8 @@ const AccountEditTab = () => {
     setIsLoading(true);
 
     try {
-      await changePassword({ password: newPassword });
+      await changePassword({ password: newPassword }, revision);
+      assertSession(revision);
 
       trackEvent(ADMIN_EVENT.PASSWORD_CHANGE_BUTTON_CLICKED, {
         new_password_length: newPassword.length,

@@ -1,9 +1,4 @@
-import {
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   disconnectNotionCalendar,
   fetchNotionDatabasePages,
@@ -12,6 +7,7 @@ import {
 } from '@/apis/calendarOAuth';
 import { queryKeys } from '@/constants/queryKeys';
 import { ApiError } from '@/errors';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 
 // 백엔드는 연동 이력이 없으면 400과 함께 이 코드(NOTION_NOT_CONNECTED)를 준다
 const NOT_CONNECTED_ERROR_CODE = '950-6';
@@ -69,7 +65,7 @@ export const useGetNotionPages = () => useQuery(notionQueries.pages());
 
 export const useDisconnectNotionCalendar = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: disconnectNotionCalendar,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.notionCalendar.all });
@@ -83,7 +79,7 @@ export const useDisconnectNotionCalendar = () => {
 /** 선택한 데이터베이스의 페이지를 불러와 페이지 캐시에 반영한다. 서버도 이 요청에서 선택한 데이터베이스를 저장하므로 공개 캘린더를 무효화한다. */
 export const useApplyNotionDatabase = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (databaseId: string) =>
       fetchNotionDatabasePages({ databaseId }),
     onSuccess: (response) => {
