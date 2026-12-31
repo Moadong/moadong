@@ -12,6 +12,8 @@ import { ClubTypeId } from '../data/clubTypeData';
 import * as Styled from './ClubRecommendations.styles';
 
 const PAGE_SIZE = 3;
+/** 추천에 섞을 상위 분과 수 */
+const TOP_CATEGORY_COUNT = 3;
 // 주소로 바로 들어온 경우에도 상세에서 돌아오면 같은 순서로 보인다.
 const initialStart = Math.random();
 
@@ -28,7 +30,7 @@ const interleaveClubs = (clubs: Club[], ranking: ClubTypeId[]) => {
   const groups = ranking
     .map((category) => clubs.filter((club) => club.category === category))
     .filter((group) => group.length > 0)
-    .slice(0, PAGE_SIZE);
+    .slice(0, TOP_CATEGORY_COUNT);
   const ordered: Club[] = [];
   const rounds = Math.max(0, ...groups.map((group) => group.length));
   for (let i = 0; i < rounds; i++) {

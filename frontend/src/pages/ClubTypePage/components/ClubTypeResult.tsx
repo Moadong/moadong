@@ -1,15 +1,28 @@
 import { useState } from 'react';
+import otter from '@/assets/images/clubType/otter.webp';
+import peacock from '@/assets/images/clubType/peacock.webp';
+import penguin from '@/assets/images/clubType/penguin.webp';
+import retriever from '@/assets/images/clubType/retriever.webp';
+import squirrel from '@/assets/images/clubType/squirrel.webp';
 import { USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useShare from '@/hooks/useShare';
 import { Club } from '@/types/club';
 import isInAppWebView from '@/utils/isInAppWebView';
-import { CLUB_TYPE_IMAGES } from '../constants/clubTypeImages';
 import { QUIZ_ID } from '../constants/quizId';
 import { CLUB_TYPE_TITLE, CLUB_TYPES, ClubTypeId } from '../data/clubTypeData';
 import { saveClubTypeImage } from '../utils/saveClubTypeImage';
 import ClubRecommendations from './ClubRecommendations';
 import * as Styled from './ClubTypeResult.styles';
+
+/** 결과 화면과 저장 이미지가 함께 쓰는 유형별 캐릭터(720×720, 투명 배경) */
+const CLUB_TYPE_IMAGES: Record<ClubTypeId, string> = {
+  운동: retriever,
+  공연: peacock,
+  학술: squirrel,
+  봉사: penguin,
+  취미교양: otter,
+};
 
 const ShareIcon = () => (
   <Styled.Icon viewBox='0 0 24 24' aria-hidden>
