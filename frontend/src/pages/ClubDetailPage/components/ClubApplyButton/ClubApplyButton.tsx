@@ -49,16 +49,15 @@ const ClubApplyButton = () => {
   const isAdmin =
     isAdminVerified && asClubId(verifiedAdminClubId) === clubDetail.id;
   const canManagePeriod =
-    isAdmin &&
-    (recruitmentStatus === 'OPEN' ||
-      isAlwaysRecruiting ||
-      editingPeriodFor === clubDetail.id);
+    editingPeriodFor === clubDetail.id ||
+    (isAdmin && (recruitmentStatus === 'OPEN' || isAlwaysRecruiting));
 
   if (canManagePeriod) {
     return (
       <AdminPeriodButton
         key={clubDetail.id}
         clubDetail={clubDetail}
+        adminVerified={isAdmin}
         isPeriodModalOpen={editingPeriodFor === clubDetail.id}
         onEditingChange={(open) =>
           setEditingPeriodFor(open ? clubDetail.id : null)

@@ -12,6 +12,7 @@ import * as Styled from './AdminPeriodButton.styles';
 
 interface AdminPeriodButtonProps {
   clubDetail: ClubDetail;
+  adminVerified: boolean;
   isPeriodModalOpen: boolean;
   onEditingChange: (open: boolean) => void;
 }
@@ -19,6 +20,7 @@ interface AdminPeriodButtonProps {
 const AdminPeriodButton = ({
   clubDetail,
   isPeriodModalOpen,
+  adminVerified,
   onEditingChange,
 }: AdminPeriodButtonProps) => {
   const trackEvent = useMixpanelTrack();
@@ -48,28 +50,31 @@ const AdminPeriodButton = ({
 
   return (
     <>
-      <Styled.ButtonArea>
-        <Styled.StatusInfo>
-          <Styled.StatusDot />
-          <Styled.StatusText>{statusText}</Styled.StatusText>
-          {dateRangeText && (
-            <Styled.StatusDate>{dateRangeText}</Styled.StatusDate>
-          )}
-        </Styled.StatusInfo>
-        <Styled.ChangePeriodButton
-          type='button'
-          onClick={() => {
-            trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_CHANGE_BUTTON_CLICKED, {
-              club_id: clubDetail.id,
-            });
-            onEditingChange(true);
-          }}
-        >
-          모집 기간 변경
-        </Styled.ChangePeriodButton>
-      </Styled.ButtonArea>
+      {adminVerified && (
+        <Styled.ButtonArea>
+          <Styled.StatusInfo>
+            <Styled.StatusDot />
+            <Styled.StatusText>{statusText}</Styled.StatusText>
+            {dateRangeText && (
+              <Styled.StatusDate>{dateRangeText}</Styled.StatusDate>
+            )}
+          </Styled.StatusInfo>
+          <Styled.ChangePeriodButton
+            type='button'
+            onClick={() => {
+              trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_CHANGE_BUTTON_CLICKED, {
+                club_id: clubDetail.id,
+              });
+              onEditingChange(true);
+            }}
+          >
+            모집 기간 변경
+          </Styled.ChangePeriodButton>
+        </Styled.ButtonArea>
+      )}
 
       <RecruitmentPeriodModal
+        adminVerified={adminVerified}
         isOpen={isPeriodModalOpen}
         onClose={() => onEditingChange(false)}
         clubDetail={clubDetail}
