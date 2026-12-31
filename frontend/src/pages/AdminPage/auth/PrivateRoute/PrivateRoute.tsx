@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { sessionRevision, subscribeSession } from '@/apis/auth/adminSession';
+import RotationNotice from '@/components/common/RotationNotice/RotationNotice';
 import Spinner from '@/components/common/Spinner/Spinner';
 import { CLUB_INTRO_TAB_PATH } from '@/constants/adminTabs';
 import {
@@ -9,7 +10,6 @@ import {
 } from '@/hooks/useAdminSession';
 import useAuth from '@/hooks/useAuth';
 import SessionChangedNotice from '@/pages/AdminPage/components/SessionChangedNotice/SessionChangedNotice';
-import RotationNotice from './RotationNotice';
 
 const draftPaths = [
   '/admin/club-info',

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { allowPersonalInformation } from '@/apis/auth';
-import { assertSession } from '@/apis/auth/adminSession';
+import { assertSessionRevision } from '@/apis/auth/adminSession';
 import Button from '@/components/common/Button/Button';
 import Modal from '@/components/common/Modal/Modal';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -36,7 +36,7 @@ const PersonalInfoConsentModal = ({
     setLoading(true);
     try {
       await allowPersonalInformation(revision);
-      assertSession(revision);
+      assertSessionRevision(revision);
       localStorage.setItem(STORAGE_KEYS.HAS_CONSENTED_PERSONAL_INFO, 'true');
       onConsent();
     } catch (error) {

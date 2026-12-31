@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getClubIdByToken } from '@/apis/auth';
-import { sessionRevision, subscribeSession } from '@/apis/auth/adminSession';
+import {
+  confirmOwner,
+  sessionRevision,
+  subscribeSession,
+} from '@/apis/auth/adminSession';
 import { queryKeys } from '@/constants/queryKeys';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 
@@ -14,7 +18,12 @@ export const useVerifiedAdminClubId = (storedClubId: string | null) => {
   const revision = useSyncExternalStore(subscribeSession, sessionRevision);
   return useQuery({
     queryKey: queryKeys.auth.adminClubId(storedClubId ?? '', revision),
-    queryFn: getClubIdByToken,
+    queryFn: async () => {
+      const actual = await getClubIdByToken();
+      // 공개 상세로 직접 진입해도 검증된 소유자를 기준으로 탭 간 갱신을 구분한다.
+      confirmOwner(revision, actual);
+      return actual;
+    },
     enabled:
       storedClubId !== null &&
       !!localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN),

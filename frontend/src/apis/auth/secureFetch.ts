@@ -5,6 +5,7 @@ import { useAdminClubStore } from '@/store/useAdminClubStore';
 import {
   AdminSessionChanged,
   assertSession,
+  assertSessionRevision,
   AuthCheckUnavailable,
   confirmOwner,
   currentSessionToken,
@@ -65,6 +66,26 @@ async function refreshCurrent(
   return revision;
 }
 
+// 응답이 도착한 시점에 진행 중인 소유자 확인을 기다린다.
+// 확인 불가 상태에서도 이미 성공한 변경을 실패로 바꿔 재제출을 유도하지 않는다.
+async function checkResponseSession(
+  revision: number,
+  response: Response,
+  method = 'GET',
+) {
+  try {
+    await currentSessionToken(revision);
+  } catch (error) {
+    if (
+      !(error instanceof AuthCheckUnavailable) ||
+      !response.ok ||
+      !['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase())
+    )
+      throw error;
+  }
+  assertSessionRevision(revision);
+}
+
 export const secureFetch = async (
   input: RequestInfo,
   options: RequestInit & {
@@ -108,7 +129,7 @@ export const secureFetch = async (
   if (!expired) {
     const response = await send(accessToken);
     if (response.status !== 401) {
-      assertSession(revision);
+      await checkResponseSession(revision, response, init.method);
       return response;
     }
   }
@@ -140,7 +161,7 @@ export const secureFetch = async (
   if (expectedClubId && verifiedOwner() !== expectedClubId)
     throw new AdminSessionChanged();
   const response = await send(next, active);
-  assertSession(active);
+  await checkResponseSession(active, response, init.method);
   if (expectedClubId && response.status === 401)
     throw new AdminSessionChanged();
   return response;

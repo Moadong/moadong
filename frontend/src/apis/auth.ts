@@ -1,5 +1,5 @@
 import API_BASE_URL from '@/constants/api';
-import { assertSession } from './auth/adminSession';
+import { assertSessionRevision } from './auth/adminSession';
 import { secureFetch } from './auth/secureFetch';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
@@ -72,7 +72,7 @@ export const allowPersonalInformation = async (
     },
   );
   await handleResponse(response, '개인정보 활용 동의에 실패했습니다.');
-  assertSession(revision);
+  assertSessionRevision(revision);
 };
 
 export const changePassword = async (
@@ -88,5 +88,5 @@ export const changePassword = async (
     body: JSON.stringify(payload),
   });
   await handleResponse(response, '비밀번호 변경에 실패했습니다.');
-  assertSession(revision);
+  assertSessionRevision(revision);
 };

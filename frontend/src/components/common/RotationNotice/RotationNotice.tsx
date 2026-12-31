@@ -8,13 +8,17 @@ import BlockingSessionDialog from '@/components/common/BlockingSessionDialog/Blo
 import * as Styled from '@/components/common/ClubConflictDialog/ClubConflictDialog.styles';
 
 // 기존 편집기를 그대로 둬서 재확인 뒤에도 입력값과 포커스가 유지된다.
-export default function RotationNotice() {
+export default function RotationNotice({
+  children,
+}: {
+  children?: React.ReactNode;
+}) {
   const status = useSyncExternalStore(subscribeRotation, rotationStatus);
   // 정상 갱신은 조용히 기다리고, 실패 후 재시도할 때만 안내를 유지한다.
   const [visible, setVisible] = useState(false);
   if (status === 'unavailable' && !visible) setVisible(true);
   if (status === 'ready' && visible) setVisible(false);
-  if (!visible) return null;
+  if (!visible) return children ?? null;
   return (
     <BlockingSessionDialog titleId='verify-session-title'>
       <Styled.Panel>

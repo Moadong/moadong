@@ -1,6 +1,10 @@
 import { useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { assertSession, sessionRevision } from '@/apis/auth/adminSession';
+import {
+  assertSession,
+  currentSessionToken,
+  sessionRevision,
+} from '@/apis/auth/adminSession';
 import { uploadToStorage } from '@/apis/image';
 import {
   createPromotionArticle,
@@ -120,6 +124,7 @@ export const useUploadPromotionImages = () =>
 
       // 발급이 실패했거나 응답이 짧아 presignedUrl이 없는 항목은 PUT을 건너뛰고 실패로 센다.
       // 콜백이 async여야 throw가 map 밖으로 새지 않고 그 파일의 rejection으로만 잡힌다.
+      await currentSessionToken(revision);
       assertSession(revision);
       const results = await Promise.allSettled(
         files.map(async (file, i) => {

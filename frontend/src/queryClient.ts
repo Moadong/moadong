@@ -4,6 +4,8 @@ import {
   AdminSessionChanged,
   AuthCheckUnavailable,
   rotationStatus,
+  sessionRevision,
+  subscribeRotation,
   subscribeSession,
 } from '@/apis/auth/adminSession';
 import { queryKeys } from '@/constants/queryKeys';
@@ -57,11 +59,35 @@ const adminRoots = new Set<string>([
   'auth',
 ]);
 
+function isAdminQuery(queryKey: readonly unknown[]) {
+  return (
+    adminRoots.has(String(queryKey[0])) &&
+    !queryKeys.publicApplication.all.every((part, i) => queryKey[i] === part)
+  );
+}
+
+// 재확인으로 복구된 동일 세션에서 인증 확인 때문에 중단된 활성 조회만 다시 실행한다.
+let interruptedRevision: number | undefined;
+subscribeRotation(() => {
+  const status = rotationStatus();
+  if (status === 'unavailable') interruptedRevision = sessionRevision();
+  if (status !== 'ready' || interruptedRevision === undefined) return;
+  const expected = interruptedRevision;
+  interruptedRevision = undefined;
+  if (expected !== sessionRevision()) return;
+  void queryClient.refetchQueries(
+    {
+      type: 'active',
+      predicate: ({ queryKey, state }) =>
+        isAdminQuery(queryKey) && state.error instanceof AuthCheckUnavailable,
+    },
+    { cancelRefetch: false },
+  );
+});
+
 // removeQueries는 진행 중인 조회와 재시도도 취소한다. 공개 상세와 학생 캐시는 유지한다.
 subscribeSession(() => {
   queryClient.removeQueries({
-    predicate: ({ queryKey }) =>
-      adminRoots.has(String(queryKey[0])) &&
-      !queryKeys.publicApplication.all.every((part, i) => queryKey[i] === part),
+    predicate: ({ queryKey }) => isAdminQuery(queryKey),
   });
 });

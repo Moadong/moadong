@@ -1,5 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { assertSession, sessionRevision } from '@/apis/auth/adminSession';
+import {
+  assertSession,
+  currentSessionToken,
+  sessionRevision,
+} from '@/apis/auth/adminSession';
 import { coverApi, uploadToStorage } from '@/apis/image';
 import { queryKeys } from '@/constants/queryKeys';
 import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
@@ -25,11 +29,13 @@ export const useUploadCover = () => {
         throw new Error('커버 업로드 URL 생성 실패');
       }
 
+      await currentSessionToken(revision);
       assertSession(revision);
       const { presignedUrl, finalUrl, requiredHeaders } = uploadUrlData;
 
       await uploadToStorage(presignedUrl, file, requiredHeaders);
 
+      await currentSessionToken(revision);
       assertSession(revision);
       await coverApi.completeUpload(clubId, finalUrl);
 

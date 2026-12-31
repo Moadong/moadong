@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteApplicants, getClubApplicants } from '@/apis/applicants';
 import { updateApplicantDetail } from '@/apis/application';
-import { assertSession } from '@/apis/auth/adminSession';
+import { assertSession, currentSessionToken } from '@/apis/auth/adminSession';
 import { queryKeys } from '@/constants/queryKeys';
 import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import { useAdminSession } from '@/hooks/useAdminSession';
@@ -51,6 +51,7 @@ export const useUpdateApplicant = (applicationFormId: string | undefined) => {
     onMutate: async (updates) => {
       if (!queryKey) return;
       await queryClient.cancelQueries({ queryKey });
+      await currentSessionToken(revision);
       assertSession(revision);
       const previous = queryClient.getQueryData<ApplicantsInfo>(queryKey);
       queryClient.setQueryData<ApplicantsInfo>(queryKey, (old) => {

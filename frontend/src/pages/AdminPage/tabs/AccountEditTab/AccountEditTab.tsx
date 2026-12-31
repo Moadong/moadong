@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { changePassword } from '@/apis/auth';
-import { assertSession } from '@/apis/auth/adminSession';
+import { assertSessionRevision } from '@/apis/auth/adminSession';
 import InputField from '@/components/common/InputField/InputField';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
 import { PASSWORD_MAX } from '@/constants/adminFieldLimits';
@@ -62,7 +62,7 @@ const AccountEditTab = () => {
 
     try {
       await changePassword({ password: newPassword }, revision);
-      assertSession(revision);
+      assertSessionRevision(revision);
 
       trackEvent(ADMIN_EVENT.PASSWORD_CHANGE_BUTTON_CLICKED, {
         new_password_length: newPassword.length,

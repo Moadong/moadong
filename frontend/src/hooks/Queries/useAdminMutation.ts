@@ -1,6 +1,7 @@
 import { useMutation, type UseMutationOptions } from '@tanstack/react-query';
 import {
   assertSession,
+  assertSessionRevision,
   currentSessionToken,
   sessionRevision,
 } from '@/apis/auth/adminSession';
@@ -39,7 +40,7 @@ export function useAdminMutation<Data, Variables = void, Context = unknown>(
       await currentSessionToken(revision);
       assertSession(revision);
       const result = await options.mutationFn(variables);
-      assertSession(revision);
+      assertSessionRevision(revision);
       return result;
     },
   });

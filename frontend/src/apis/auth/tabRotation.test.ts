@@ -397,3 +397,51 @@ it.each(['rotation', 'switch', 'logout'] as const)(
     }
   },
 );
+
+it.each(['initial', 'retry', 'body', 'unavailable'])(
+  '완료된 동의의 %s 응답 처리 중 같은 계정 갱신이 겹쳐도 다시 제출하지 않는다',
+  async (phase) => {
+    const rev = sessionRevision();
+    if (phase === 'retry')
+      request
+        .mockResolvedValueOnce(new Response(null, { status: 401 }))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ data: { accessToken: jwt('A', 3) } })),
+        )
+        .mockResolvedValueOnce(response(id));
+    let finish!: (r: Response) => void;
+    const rotate = () => {
+      request.mockReturnValueOnce(
+        new Promise<Response>((r) => {
+          finish = r;
+        }),
+      );
+      change(next, true, 'other');
+    };
+    request.mockImplementationOnce(async () => {
+      const result = response(id);
+      if (phase === 'body') {
+        result.headers.set('content-type', 'application/json');
+        result.text = async () => {
+          rotate();
+          return '{}';
+        };
+      } else rotate();
+      return result;
+    });
+    const pending = allowPersonalInformation(rev).then(
+      () => true,
+      () => false,
+    );
+    await waitFor(() => expect(finish).toBeDefined());
+    finish(
+      phase === 'unavailable'
+        ? new Response(null, { status: 503 })
+        : response(id),
+    );
+    expect(await pending).toBe(true);
+    expect(
+      request.mock.calls.filter(([, init]) => init.method === 'PUT'),
+    ).toHaveLength(phase === 'retry' ? 2 : 1);
+  },
+);

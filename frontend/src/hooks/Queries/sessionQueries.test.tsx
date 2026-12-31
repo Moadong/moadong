@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { getApplication } from '@/apis/application';
 import { getClubIdByToken } from '@/apis/auth';
@@ -113,6 +113,55 @@ it('다른 탭 검증 실패 안내 중 조회를 반복하거나 Sentry에 중�
       }),
     ).rejects.toThrow('network');
     expect(captureException).toHaveBeenCalledTimes(1);
+  } finally {
+    global.fetch = original;
+    startSession(null);
+  }
+});
+
+it('재확인 성공 후 인증 오류로 중단된 활성 관리자 조회만 복구한다', async () => {
+  const original = global.fetch;
+  const token = (n: number) =>
+    'mock.' + btoa(JSON.stringify({ sub: 'A', n })) + '.mock';
+  const clubId = 'a'.repeat(24);
+  startSession(token(1), clubId);
+  try {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { clubId } })),
+      );
+    localStorage.setItem('adminTokenRotation', 'next');
+    localStorage.setItem('accessToken', token(2));
+    await retryRotation();
+    const calendar = jest
+      .fn()
+      .mockRejectedValueOnce(new AuthCheckUnavailable())
+      .mockResolvedValue(['event']);
+    const student = jest.fn().mockRejectedValue(new AuthCheckUnavailable());
+    const { result } = renderHook(
+      () => [
+        useQuery({
+          queryKey: queryKeys.customCalendarEvents.list(),
+          queryFn: calendar,
+        }),
+        useQuery({
+          queryKey: queryKeys.publicApplication.detail('club', 'form'),
+          queryFn: student,
+        }),
+      ],
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.every((q) => q.isError)).toBe(true),
+    );
+    await act(async () => {
+      await retryRotation();
+    });
+    await waitFor(() => expect(result.current[0].data).toEqual(['event']));
+    expect(calendar).toHaveBeenCalledTimes(2);
+    expect(student).toHaveBeenCalledTimes(1);
   } finally {
     global.fetch = original;
     startSession(null);

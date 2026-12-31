@@ -1,5 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { assertSession, sessionRevision } from '@/apis/auth/adminSession';
+import {
+  assertSession,
+  currentSessionToken,
+  sessionRevision,
+} from '@/apis/auth/adminSession';
 import { feedApi, logoApi, uploadToStorage } from '@/apis/image';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import { queryKeys } from '@/constants/queryKeys';
@@ -60,6 +64,7 @@ export const useUploadFeed = () => {
       // presigned URL 생성 자체가 실패한 항목은 업로드 건너뜀
       // 서버가 개수 제한에 걸리면 요청보다 짧은 배열을 돌려준다.
       // 인덱스로 매칭하므로 없는 항목도 실패로 처리해야 뒤 파일에서 터지지 않는다.
+      await currentSessionToken(revision);
       assertSession(revision);
       const uploadResults = await Promise.allSettled(
         files.map((file, i) => {
@@ -150,6 +155,7 @@ export const useUploadLogo = () => {
         throw new Error('로고 업로드 URL 생성 실패');
       }
 
+      await currentSessionToken(revision);
       assertSession(revision);
       const { presignedUrl, finalUrl, requiredHeaders } = uploadUrlData;
 
@@ -157,6 +163,7 @@ export const useUploadLogo = () => {
       await uploadToStorage(presignedUrl, file, requiredHeaders);
 
       // 3. 완료 처리
+      await currentSessionToken(revision);
       assertSession(revision);
       await logoApi.completeUpload(clubId, finalUrl);
 
