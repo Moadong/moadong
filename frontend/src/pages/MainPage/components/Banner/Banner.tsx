@@ -138,7 +138,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
           onSwiper={setSwiperInstance}
           loop={true}
           autoplay={{
-            delay: 3000,
+            delay: 5000,
             disableOnInteraction: false,
           }}
           speed={500}
