@@ -5,7 +5,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { assertSession, sessionRevision } from '@/apis/auth/adminSession';
+import {
+  assertSession,
+  assertSessionRevision,
+  currentSessionToken,
+  sessionRevision,
+} from '@/apis/auth/adminSession';
 import {
   getClubCalendarEvents,
   getClubDetail,
@@ -177,7 +182,7 @@ export const useUpdateClubDescription = () => {
           },
         };
       } catch (error) {
-        assertSession(revision);
+        assertSessionRevision(revision);
         if (
           !(
             error instanceof ApiError &&
@@ -186,14 +191,16 @@ export const useUpdateClubDescription = () => {
           )
         )
           throw error;
-        const latest = await getClubDetail(id);
+        await currentSessionToken(revision);
         assertSession(revision);
+        const latest = await getClubDetail(id);
+        assertSessionRevision(revision);
         assertLatestRecruitment(latest, request);
         return { revision, kind: 'conflict' as const, club: latest };
       }
     },
     onSuccess: async ({ kind, club, revision }, { version }) => {
-      assertSession(revision);
+      assertSessionRevision(revision);
       // ID와 이름으로 각각 조회한 같은 동아리의 상세 캐시만 갱신한다.
       const filter = {
         queryKey: queryKeys.club.allDetails,
@@ -201,7 +208,7 @@ export const useUpdateClubDescription = () => {
           (query.state.data as ClubDetail | undefined)?.id === club.id,
       };
       await queryClient.cancelQueries(filter);
-      assertSession(revision);
+      assertSessionRevision(revision);
       queryClient.setQueriesData<ClubDetail>(filter, (current) =>
         mergeClubUpdate(current, kind, club, version),
       );
@@ -234,7 +241,7 @@ export const useUpdateClubDetail = () => {
           throw new Error('저장 결과의 동아리가 다릅니다.');
         return { revision, kind: 'saved' as const, club };
       } catch (error) {
-        assertSession(revision);
+        assertSessionRevision(revision);
         if (
           !(
             error instanceof ApiError &&
@@ -244,8 +251,10 @@ export const useUpdateClubDetail = () => {
         )
           throw error;
         // 재조회에 실패하거나 다른 동아리가 반환되더라도 기존 편집 캐시는 건드리지 않는다.
-        const latest = await getClubDetail(clubId);
+        await currentSessionToken(revision);
         assertSession(revision);
+        const latest = await getClubDetail(clubId);
+        assertSessionRevision(revision);
         if (
           latest.id !== clubId ||
           latest.version == null ||
@@ -263,10 +272,10 @@ export const useUpdateClubDetail = () => {
       }
     },
     onSuccess: async ({ kind, club, revision }, { version }) => {
-      assertSession(revision);
+      assertSessionRevision(revision);
       const queryKey = queryKeys.club.detail(club.id);
       await queryClient.cancelQueries({ queryKey, exact: true });
-      assertSession(revision);
+      assertSessionRevision(revision);
       // PATCH 응답에는 편집 항목만 있다. 이미지, 모집 정보 등 상세 조회 전용 필드는 유지한다.
       queryClient.setQueryData<ClubDetail>(queryKey, (current) =>
         mergeClubUpdate(current, kind, club, version),

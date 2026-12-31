@@ -1,4 +1,13 @@
+import { act } from '@testing-library/react';
+import {
+  retryRotation,
+  sessionRevision,
+  startSession,
+} from '@/apis/auth/adminSession';
+import { queryKeys } from '@/constants/queryKeys';
+import { useVerifiedAdminClubId } from '@/hooks/Queries/useVerifiedAdminClubId';
 import { adminClubId, signInAdmin } from '@/mocks/adminSession';
+import { queryClient } from '@/queryClient';
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -325,5 +334,128 @@ describe('#2715 모집 기간 저장 대상', () => {
         },
       },
     ]);
+  });
+});
+
+const sessionToken = (n: number) =>
+  'mock.' + btoa(JSON.stringify({ sub: 'A', n })) + '.mock';
+
+async function failRotation() {
+  fetchMock.mockResponseOnce('{}', { status: 503 });
+  localStorage.setItem('adminTokenRotation', 'next');
+  localStorage.setItem('accessToken', sessionToken(2));
+  await act(async () => {
+    await retryRotation();
+  });
+}
+
+const retryLogin = () =>
+  screen.getByRole('button', { name: '로그인 상태 다시 확인' });
+const ownerResponse = async () =>
+  recruitmentJsonResponse({ data: { clubId: adminClubId } });
+
+function VerifiedPeriod() {
+  const { isSuccess, data } = useVerifiedAdminClubId(adminClubId);
+  return (
+    <RecruitmentPeriodModal
+      isOpen
+      isAdminVerified={isSuccess && data === adminClubId}
+      onClose={jest.fn()}
+      onSuccess={jest.fn()}
+      clubDetail={toRecruitmentDetailMock(recruitmentClubMock) as ClubDetail}
+    />
+  );
+}
+
+describe('기간 편집 중 인증 재확인', () => {
+  beforeEach(() => startSession(sessionToken(1), adminClubId));
+  afterEach(() => queryClient.clear());
+
+  it.each([299999, 300000, 300001])(
+    '권한 조회 후 %i ms에 복귀해도 로그인 확인부터 재시도하고 초안을 유지한다',
+    async (elapsed) => {
+      const key = queryKeys.auth.adminClubId(adminClubId, sessionRevision());
+      queryClient.setQueryData(key, adminClubId);
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider theme={theme}>
+            <VerifiedPeriod />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+      extendPeriod();
+      await failRotation();
+      jest.setSystemTime(NOW.getTime() + elapsed);
+      await act(async () => {
+        window.dispatchEvent(new Event('visibilitychange'));
+        await jest.advanceTimersByTimeAsync(5);
+      });
+      const stale = elapsed >= 300000;
+      expect(queryClient.getQueryState(key)?.status).toBe(
+        stale ? 'error' : 'success',
+      );
+      expect(
+        screen.queryByText('계정 확인이 필요해요'),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      fetchMock.mockResponse(ownerResponse);
+      fireEvent.click(retryLogin());
+      await waitFor(() =>
+        expect(screen.getByLabelText('기간 연장 일수')).toHaveValue('3'),
+      );
+      expect(queryClient.getQueryState(key)?.status).toBe('success');
+      expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual(
+        stale ? ['POST', 'POST', 'POST'] : ['POST', 'POST'],
+      );
+    },
+  );
+
+  it('인증 안내에서 누른 Esc를 복구 후에도 계속 누르면 초안을 유지하고 새 Esc만 닫는다', async () => {
+    const save = openModal();
+    extendPeriod();
+    await failRotation();
+    fireEvent.keyDown(retryLogin(), { key: 'Escape' });
+    fetchMock.mockResponseOnce(ownerResponse);
+    fireEvent.click(retryLogin());
+    const field = await screen.findByLabelText('기간 연장 일수');
+    fireEvent.keyDown(field, { key: 'Escape', repeat: true });
+    fireEvent.keyUp(field, { key: 'Escape' });
+    expect(save.onClose).not.toHaveBeenCalled();
+    expect(field).toHaveValue('3');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(save.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('충돌 중 재확인에 실패해도 선택을 보류하고 복구 후 원래 제안만 저장한다', async () => {
+    const save = openModal();
+    const api = mockRecruitmentServer({
+      recruitmentEnd: '2030-10-11T09:00:00.000Z',
+    });
+    extendPeriod();
+    await save();
+    const choice = () => screen.getByRole('button', { name: '내 초안 유지' });
+    expect(choice()).toBeVisible();
+    await failRotation();
+    expect(screen.queryByText('내 초안 유지')).not.toBeInTheDocument();
+    fireEvent.keyDown(retryLogin(), { key: 'Escape' });
+    fetchMock.mockResponseOnce(ownerResponse);
+    fireEvent.click(retryLogin());
+    await waitFor(() => expect(choice()).toBeVisible());
+    fireEvent.keyDown(choice(), { key: 'Escape', repeat: true });
+    fireEvent.keyUp(document, { key: 'Escape' });
+    expect(choice()).toBeVisible();
+    expect(api.writes.map((w) => w.status)).toEqual([409]);
+    fireEvent.click(choice());
+    expect(api.writes).toHaveLength(1);
+    await save();
+    expect(api.writes[1]).toEqual(
+      recruitmentPatchWrite(
+        {
+          recruitmentStart: recruitmentClubMock.recruitmentStart,
+          recruitmentEnd: extendedRecruitmentEnd,
+        },
+        13,
+      ),
+    );
   });
 });

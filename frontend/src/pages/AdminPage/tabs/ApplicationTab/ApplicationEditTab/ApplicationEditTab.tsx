@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Reorder } from 'framer-motion';
 import {
   createApplication,
@@ -21,6 +21,7 @@ import { queryKeys } from '@/constants/queryKeys';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { ApiError, HttpError, NetworkError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import {
   useAiDraftQuota,
   useGetApplication,
@@ -206,7 +207,7 @@ const ApplicationEditor = ({
     });
   };
 
-  const { mutate: createMutate } = useMutation({
+  const { mutate: createMutate } = useAdminMutation({
     mutationFn: (payload: ApplicationFormData) => createApplication(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.application.all });
@@ -224,7 +225,7 @@ const ApplicationEditor = ({
     },
   });
 
-  const { mutate: updateMutate } = useMutation({
+  const { mutate: updateMutate } = useAdminMutation({
     mutationFn: ({
       data,
       applicationFormId,
@@ -267,7 +268,7 @@ const ApplicationEditor = ({
     void queryClient.invalidateQueries(filter);
   };
 
-  const { mutate: generateDraft, isPending: isGenerating } = useMutation({
+  const { mutate: generateDraft, isPending: isGenerating } = useAdminMutation({
     mutationFn: generateApplicationDraft,
     // 월말에 시작한 요청이 다음 달에 끝나도 새 달의 횟수를 덮어쓰지 않는다.
     onMutate: () => ({ clubId, resetAt }),

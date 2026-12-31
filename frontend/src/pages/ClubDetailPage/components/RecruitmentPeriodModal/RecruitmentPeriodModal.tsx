@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { addDays, format, setYear } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
 import ClubSessionDialog from '@/components/common/ClubSessionDialog/ClubSessionDialog';
 import InputField from '@/components/common/InputField/InputField';
 import Modal from '@/components/common/Modal/Modal';
+import RotationNotice from '@/components/common/RotationNotice/RotationNotice';
 import ToggleButton from '@/components/common/ToggleButton/ToggleButton';
 import {
   FAR_FUTURE_YEAR,
@@ -234,9 +235,16 @@ function PeriodEditor({
     save({ period: { start: currentStart, end: newEnd }, actionType, days });
   };
 
-  if (guard.isLocked) return <ClubSessionDialog resume={guard.resume} />;
+  // 권한 재조회가 실패하거나 충돌 선택 중이어도 토큰 확인부터 재시도한다.
+  // 안내가 화면을 교체하는 동안 초안과 충돌 제안은 PeriodEditor에 유지한다.
+  const withRotationNotice = (content: ReactNode) => (
+    <RotationNotice>{content}</RotationNotice>
+  );
+
+  if (!isAdminVerified || guard.isLocked)
+    return withRotationNotice(<ClubSessionDialog resume={guard.resume} />);
   if (conflict === 'open' && retry) {
-    return (
+    return withRotationNotice(
       <ClubConflictDialog
         label='모집 기간'
         latest={periodLabel(current)}
@@ -246,7 +254,7 @@ function PeriodEditor({
           if (choice === 'latest') onClose();
           else setConflict(null);
         }}
-      />
+      />,
     );
   }
 
@@ -263,7 +271,7 @@ function PeriodEditor({
     return '→ 날짜 미리보기';
   };
 
-  return (
+  const editor = (
     <Modal isOpen onClose={handleClose}>
       <Styled.Dialog
         role='dialog'
@@ -383,6 +391,7 @@ function PeriodEditor({
       </Styled.Dialog>
     </Modal>
   );
+  return withRotationNotice(editor);
 }
 
 export default RecruitmentPeriodModal;

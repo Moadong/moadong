@@ -1,9 +1,10 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
-import { feedApi, uploadToStorage } from '@/apis/image';
+import { AdminSessionChanged, startSession } from '@/apis/auth/adminSession';
+import { feedApi, logoApi, uploadToStorage } from '@/apis/image';
 import { ADMIN_EVENT } from '@/constants/eventName';
-import { useUploadFeed } from './useClubImages';
+import { useUploadFeed, useUploadLogo } from './useClubImages';
 
 const mockTrackEvent = jest.fn();
 jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => ({
@@ -219,4 +220,18 @@ describe('useUploadFeed', () => {
       );
     });
   });
+});
+
+it('로고 파일 전송 중 계정이 바뀌면 완료 요청을 보내지 않는다', async () => {
+  startSession('A');
+  jest.mocked(logoApi.getUploadUrl).mockResolvedValueOnce(success('logo.jpg'));
+  mockedUploadToStorage.mockImplementationOnce(async () => startSession('B'));
+  const { result } = renderHook(() => useUploadLogo(), { wrapper });
+  await expect(
+    result.current.mutateAsync({
+      clubId: 'club-1',
+      file: makeFile('logo.jpg'),
+    }),
+  ).rejects.toBeInstanceOf(AdminSessionChanged);
+  expect(logoApi.completeUpload).not.toHaveBeenCalled();
 });
