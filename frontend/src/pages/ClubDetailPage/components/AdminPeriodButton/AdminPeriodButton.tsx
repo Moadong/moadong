@@ -12,7 +12,7 @@ import * as Styled from './AdminPeriodButton.styles';
 
 interface AdminPeriodButtonProps {
   clubDetail: ClubDetail;
-  adminVerified: boolean;
+  isAdminVerified: boolean;
   isPeriodModalOpen: boolean;
   onEditingChange: (open: boolean) => void;
 }
@@ -20,7 +20,7 @@ interface AdminPeriodButtonProps {
 const AdminPeriodButton = ({
   clubDetail,
   isPeriodModalOpen,
-  adminVerified,
+  isAdminVerified,
   onEditingChange,
 }: AdminPeriodButtonProps) => {
   const trackEvent = useMixpanelTrack();
@@ -50,7 +50,7 @@ const AdminPeriodButton = ({
 
   return (
     <>
-      {adminVerified && (
+      {isAdminVerified && (
         <Styled.ButtonArea>
           <Styled.StatusInfo>
             <Styled.StatusDot />
@@ -74,7 +74,7 @@ const AdminPeriodButton = ({
       )}
 
       <RecruitmentPeriodModal
-        adminVerified={adminVerified}
+        isAdminVerified={isAdminVerified}
         isOpen={isPeriodModalOpen}
         onClose={() => onEditingChange(false)}
         clubDetail={clubDetail}

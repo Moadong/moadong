@@ -33,7 +33,7 @@ const formatShort = (date: Date | null) =>
 
 interface RecruitmentPeriodModalProps {
   isOpen: boolean;
-  adminVerified?: boolean;
+  isAdminVerified: boolean;
   onClose: () => void;
   clubDetail: ClubDetail;
   onSuccess: () => void;
@@ -49,14 +49,14 @@ type Proposal = {
 };
 
 function PeriodEditor({
-  adminVerified = true,
+  isAdminVerified = false,
   onClose,
   clubDetail,
   onSuccess,
 }: RecruitmentPeriodModalProps) {
   // 기간 연장의 기준은 모달을 연 시점에 고정한다.
   const [base, setBase] = useState<RecruitmentDetail>(clubDetail);
-  const guard = useClubSaveGuard(base.id, adminVerified);
+  const guard = useClubSaveGuard(base.id, isAdminVerified);
   const [retry, setRetry] = useState<Proposal | null>(null);
   const [conflict, setConflict] = useState<'open' | 'dismissed' | null>(null);
   const pending = useRef(false);

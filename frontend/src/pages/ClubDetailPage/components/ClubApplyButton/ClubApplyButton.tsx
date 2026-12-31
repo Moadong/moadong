@@ -57,7 +57,7 @@ const ClubApplyButton = () => {
       <AdminPeriodButton
         key={clubDetail.id}
         clubDetail={clubDetail}
-        adminVerified={isAdmin}
+        isAdminVerified={isAdmin}
         isPeriodModalOpen={editingPeriodFor === clubDetail.id}
         onEditingChange={(open) =>
           setEditingPeriodFor(open ? clubDetail.id : null)

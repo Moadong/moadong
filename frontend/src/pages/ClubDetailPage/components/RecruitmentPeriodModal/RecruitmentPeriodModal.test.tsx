@@ -28,7 +28,7 @@ jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => jest.fn());
 const NOW = new Date('2030-10-05T03:00:42.590Z');
 const confirmButton = () => screen.getByRole('button', { name: '확인' });
 
-function openModal(initial: Partial<ClubDetail> = {}) {
+function openModal(initial: Partial<ClubDetail> = {}, isAdminVerified = true) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
@@ -39,6 +39,7 @@ function openModal(initial: Partial<ClubDetail> = {}) {
       <ThemeProvider theme={theme}>
         <RecruitmentPeriodModal
           isOpen
+          isAdminVerified={isAdminVerified}
           onClose={onClose}
           onSuccess={onSuccess}
           clubDetail={
@@ -79,6 +80,14 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 describe('RecruitmentPeriodModal', () => {
+  it('#2715 관리자 권한 확인 전에는 기간 변경을 잠근다', () => {
+    openModal({}, false);
+    expect(screen.getByText('계정 확인이 필요해요')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '확인' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('조기 마감일이 지금 마감일보다 늦으면 저장할 수 없다', () => {
     openModal({ recruitmentEnd: '2030.10.06 23:59' });
 

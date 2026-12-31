@@ -46,14 +46,14 @@ jest.mock('../AdminPeriodButton/AdminPeriodButton', () => ({
   default: ({
     onEditingChange,
     isPeriodModalOpen,
-    adminVerified = true,
+    isAdminVerified,
   }: {
     onEditingChange: (open: boolean) => void;
     isPeriodModalOpen: boolean;
-    adminVerified?: boolean;
+    isAdminVerified: boolean;
   }) =>
     isPeriodModalOpen ? (
-      <input aria-label='기간 초안' disabled={!adminVerified} />
+      <input aria-label='기간 초안' disabled={!isAdminVerified} />
     ) : (
       <button onClick={() => onEditingChange(true)}>관리자 기간 변경</button>
     ),
