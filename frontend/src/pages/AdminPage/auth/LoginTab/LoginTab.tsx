@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login } from '@/apis/auth';
+import {
+  assertSession,
+  sessionRevision,
+  startSession,
+} from '@/apis/auth/adminSession';
 import moadong_name_logo from '@/assets/images/logos/moadong_name_logo.svg';
 import Button from '@/components/common/Button/Button';
 import Header from '@/components/common/Header/Header';
@@ -35,11 +40,13 @@ const LoginTab = () => {
     if (loading) return;
     setLoading(true);
     try {
+      const revision = sessionRevision();
       const loginData = await login(userId, password);
+      assertSession(revision);
       if (!loginData) {
         throw new Error('로그인 응답이 없습니다.');
       }
-      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, loginData.accessToken);
+      startSession(loginData.accessToken, loginData.clubId);
       localStorage.setItem(
         STORAGE_KEYS.HAS_CONSENTED_PERSONAL_INFO,
         JSON.stringify(loginData.allowedPersonalInformation),

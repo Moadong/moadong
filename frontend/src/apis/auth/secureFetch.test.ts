@@ -63,4 +63,28 @@ describe('secureFetch', () => {
     );
     expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBeNull();
   });
+
+  it.each([200, 401])(
+    '#2715 이전 세션의 갱신 응답(%i)이 새 계정의 토큰을 덮어쓰거나 지우지 않는다',
+    async (status) => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({}, 401))
+        .mockImplementationOnce(async () => {
+          // 갱신을 기다리는 동안 다른 탭에서 로그인한다.
+          localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'new-session');
+          return jsonResponse({ data: { accessToken: 'old-session' } }, status);
+        })
+        .mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+      const result = await secureFetch('http://localhost:3000/api/x').catch(
+        (error: Error) => error,
+      );
+
+      expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe(
+        'new-session',
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(result).toBeInstanceOf(Error);
+    },
+  );
 });

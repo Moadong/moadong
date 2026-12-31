@@ -1,5 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { logout } from '@/apis/auth';
+import {
+  assertSession,
+  sessionRevision,
+  startSession,
+} from '@/apis/auth/adminSession';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useAdminClubId } from '@/store/useAdminClubStore';
@@ -14,9 +19,11 @@ const useLogout = () => {
     if (!confirmed) return;
 
     try {
+      const revision = sessionRevision();
       await logout();
+      assertSession(revision);
       trackEvent(ADMIN_EVENT.LOGOUT_BUTTON_CLICKED);
-      localStorage.removeItem('accessToken');
+      startSession(null);
       setClubId(null);
       navigate('/admin/login', { replace: true });
     } catch {
