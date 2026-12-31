@@ -9,6 +9,9 @@ const Screen = styled.dialog`
   border: 0;
   border-radius: 14px;
   margin: auto;
+  &:not([open]) {
+    display: none;
+  }
   &[open] {
     position: fixed;
     inset: 0;
@@ -39,6 +42,61 @@ function hideBackground(element: HTMLElement) {
   };
 }
 
+// 세션 재확인과 초안 잠금이 겹치면 마지막으로 열린 안내만 노출한다.
+const dialogs: HTMLDialogElement[] = [];
+let restoreBackground: (() => void) | undefined;
+
+function focusTopDialog() {
+  const top = dialogs[dialogs.length - 1];
+  if (!top || top.contains(document.activeElement)) return;
+  (
+    top.querySelector<HTMLElement>('a[href],button:not(:disabled)') ?? top
+  ).focus({ preventScroll: true });
+}
+
+function openFallback(element: HTMLDialogElement) {
+  const previous = document.activeElement;
+  const covered = dialogs[dialogs.length - 1];
+  dialogs.push(element);
+  element.setAttribute('open', '');
+  focusTopDialog();
+  if (covered) {
+    covered.removeAttribute('open');
+  } else {
+    // 포커스를 먼저 옮겨야 브라우저가 배경의 aria-hidden을 무시하지 않는다.
+    const restore = ['root', 'modal-root']
+      .map((id) => document.getElementById(id))
+      .filter((node): node is HTMLElement => node !== null)
+      .map(hideBackground);
+    document.addEventListener('focusin', focusTopDialog);
+    restoreBackground = () => {
+      document.removeEventListener('focusin', focusTopDialog);
+      restore.forEach((reset) => reset());
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
+    };
+  }
+  return () => {
+    const index = dialogs.indexOf(element);
+    if (index < 0) return;
+    dialogs.splice(index, 1);
+    element.removeAttribute('open');
+    // 아래쪽 안내만 닫힌 경우 현재 안내의 포커스와 배경 잠금을 유지한다.
+    if (index !== dialogs.length) return;
+    const top = dialogs[dialogs.length - 1];
+    if (!top) {
+      const restore = restoreBackground;
+      restoreBackground = undefined;
+      restore?.();
+      return;
+    }
+    top.setAttribute('open', '');
+    if (previous instanceof HTMLElement && top.contains(previous))
+      previous.focus({ preventScroll: true });
+    focusTopDialog();
+  };
+}
+
 export default function BlockingSessionDialog({
   titleId,
   children,
@@ -56,31 +114,7 @@ export default function BlockingSessionDialog({
       element.showModal();
       return () => element.close();
     }
-    // dialog API가 없는 웹뷰에서도 배경 입력란으로 포커스가 빠져나가지 않게 한다.
-    const previous = document.activeElement;
-    element.setAttribute('open', '');
-    const focusInside = () => {
-      if (!element.contains(document.activeElement)) {
-        (
-          element.querySelector<HTMLElement>('a[href],button:not(:disabled)') ??
-          element
-        ).focus();
-      }
-    };
-    // 포커스를 먼저 옮겨야 브라우저가 배경의 aria-hidden을 무시하지 않는다.
-    focusInside();
-    const restoreBackground = ['root', 'modal-root']
-      .map((id) => document.getElementById(id))
-      .filter((node): node is HTMLElement => node !== null)
-      .map(hideBackground);
-    document.addEventListener('focusin', focusInside);
-    return () => {
-      document.removeEventListener('focusin', focusInside);
-      element.removeAttribute('open');
-      restoreBackground.forEach((restore) => restore());
-      if (previous instanceof HTMLElement && previous.isConnected)
-        previous.focus({ preventScroll: true });
-    };
+    return openFallback(element);
   }, []);
   // 편집기와 기존 모달을 숨겨도 세션 안내는 계속 탐색할 수 있게 두 루트 밖에 둔다.
   return createPortal(

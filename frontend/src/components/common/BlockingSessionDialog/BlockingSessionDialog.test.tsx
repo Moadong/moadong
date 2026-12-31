@@ -70,3 +70,38 @@ it('배경 편집기와 기존 포털을 접근성 트리에서 숨기고 각각
   expect(portals).toHaveAttribute('aria-hidden', 'false');
   expect(portals).toHaveAttribute('inert');
 });
+
+it.each(['먼저 연 안내', '나중에 연 안내'])(
+  '%s부터 닫아도 최상위만 조작하고 마지막에 배경을 복구한다',
+  (order) => {
+    const { root, portals, input, close } = setup();
+    const first = screen.getByRole('button');
+    const second = render(
+      <BlockingSessionDialog titleId='second'>
+        <h2 id='second'>계정 확인</h2>
+        <a href='/admin'>새 탭</a>
+      </BlockingSessionDialog>,
+    );
+    const link = screen.getByRole('link');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(link).toHaveFocus();
+    first.focus();
+    expect(link).toHaveFocus();
+    const fifo = order === '먼저 연 안내';
+    const [dismiss, finish] = fifo
+      ? [close, second.unmount]
+      : [second.unmount, close];
+    dismiss();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(root).toHaveAttribute('inert');
+    expect(portals).toHaveAttribute('aria-hidden', 'true');
+    input.focus();
+    expect(fifo ? link : first).toHaveFocus();
+    finish();
+    expect(root).not.toHaveAttribute('inert');
+    expect(root).not.toHaveAttribute('aria-hidden');
+    expect(portals).toHaveAttribute('aria-hidden', 'false');
+    expect(portals).toHaveAttribute('inert');
+    expect(input).toHaveFocus();
+  },
+);
