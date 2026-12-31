@@ -1,8 +1,10 @@
 package moadong.club.payload.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,6 +14,9 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true)
 @NoArgsConstructor
 public class ClubRecruitmentInfoUpdateRequest {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonDeserialize(using = ClubSaveTargetDeserializer.class)
+    @JsonProperty private String id;
     @JsonProperty private Instant recruitmentStart;
     @JsonProperty private Instant recruitmentEnd;
     @JsonProperty private String recruitmentTarget;
