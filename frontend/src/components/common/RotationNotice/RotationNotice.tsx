@@ -7,7 +7,8 @@ import {
 import BlockingSessionDialog from '@/components/common/BlockingSessionDialog/BlockingSessionDialog';
 import * as Styled from '@/components/common/ClubConflictDialog/ClubConflictDialog.styles';
 
-// 기존 편집기를 그대로 둬서 재확인 뒤에도 입력값과 포커스가 유지된다.
+// PrivateRoute에서는 옆에 있는 편집기가 유지된다.
+// 모집 기간 모달은 안내 중에 언마운트되므로 부모가 입력값을 보관한다.
 export default function RotationNotice({
   children,
 }: {

@@ -101,7 +101,10 @@ export function assertSession(expected: number) {
     throw new AuthCheckUnavailable();
 }
 // 비동기 검사 뒤 다른 로그인이 완료될 수 있으므로 세션을 바꾸는 호출과 같은 작업에서 검사한다.
-export function hasStartingToken(expected: number, previous: string | null) {
+export function assertSessionAndCheckStartingToken(
+  expected: number,
+  previous: string | null,
+) {
   assertSession(expected);
   return token === previous;
 }

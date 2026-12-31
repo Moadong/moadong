@@ -5,11 +5,11 @@ import { useAdminClubStore } from '@/store/useAdminClubStore';
 import {
   AdminSessionChanged,
   assertSession,
+  assertSessionAndCheckStartingToken,
   assertSessionRevision,
   AuthCheckUnavailable,
   confirmOwner,
   currentSessionToken,
-  hasStartingToken,
   rotateToken,
   sessionRevision,
   startSession,
@@ -17,6 +17,8 @@ import {
 } from './adminSession';
 import { withRefreshLock } from './refreshLock';
 import { verifyToken } from './verifyToken';
+
+const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 let pending: { revision: number; promise: Promise<number> } | undefined;
 
@@ -36,7 +38,8 @@ async function refreshCurrent(
     if (await replaced()) return revision;
     if (error instanceof NetworkError || error instanceof AuthCheckUnavailable)
       throw error;
-    if (!hasStartingToken(revision, previous)) return revision;
+    if (!assertSessionAndCheckStartingToken(revision, previous))
+      return revision;
     startSession(null);
     throw new Error('REFRESH_FAILED: ' + (error as Error).message);
   }
@@ -47,7 +50,8 @@ async function refreshCurrent(
     verifiedOwner() ?? expectedClubId ?? useAdminClubStore.getState().clubId;
   if (!owner) {
     // 소유자가 불명확한 갱신은 새 세션이다. 이전 토큰으로 시작한 계정 조회 결과를 버린다.
-    if (!hasStartingToken(revision, previous)) return revision;
+    if (!assertSessionAndCheckStartingToken(revision, previous))
+      return revision;
     startSession(fresh);
     return sessionRevision();
   }
@@ -59,7 +63,7 @@ async function refreshCurrent(
     throw error;
   }
   if (await replaced()) return revision;
-  if (!hasStartingToken(revision, previous)) return revision;
+  if (!assertSessionAndCheckStartingToken(revision, previous)) return revision;
   if (!valid) throw new AdminSessionChanged();
   confirmOwner(revision, owner);
   rotateToken(revision, fresh);
@@ -76,12 +80,11 @@ async function checkResponseSession(
   try {
     await currentSessionToken(revision);
   } catch (error) {
-    if (
-      !(error instanceof AuthCheckUnavailable) ||
-      !response.ok ||
-      !['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase())
-    )
-      throw error;
+    const canKeepResponse =
+      error instanceof AuthCheckUnavailable &&
+      response.ok &&
+      MUTATION_METHODS.has(method.toUpperCase());
+    if (!canKeepResponse) throw error;
   }
   assertSessionRevision(revision);
 }
