@@ -1,5 +1,6 @@
 package moadong.user.service;
 
+import com.nimbusds.jose.RemoteKeySourceException;
 import java.time.Instant;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +38,12 @@ public class AppleIdTokenVerifier {
         try {
             token = decoder.decode(idToken);
         } catch (JwtException e) {
-            log.warn("Apple ID 토큰 검증 실패. type={}", e.getClass().getSimpleName());
+            if (e.getCause() instanceof RemoteKeySourceException keyFailure) {
+                Throwable cause = keyFailure.getCause() == null ? keyFailure : keyFailure.getCause();
+                log.warn("Apple 공개키 조회 실패. type={}", cause.getClass().getSimpleName());
+            } else {
+                log.warn("Apple ID 토큰 검증 실패. type={}", e.getClass().getSimpleName());
+            }
             throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
         }
 

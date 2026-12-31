@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.nimbusds.jose.jwk.RSAKey;
@@ -39,8 +40,11 @@ import moadong.user.util.CookieMaker;
 import moadong.util.annotations.UnitTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.mock.http.client.MockClientHttpRequest;
@@ -77,6 +81,10 @@ class AppleLoginTest {
         var publicKey = new RSAKey.Builder((RSAPublicKey) APPLE.getPublic()).keyID("test-apple").build();
         server.expect(requestTo(ISSUER + "/auth/keys"))
                 .andRespond(withSuccess("{\"keys\":[" + publicKey.toJSONString() + "]}", MediaType.APPLICATION_JSON));
+        replyWithToken(scenario);
+    }
+
+    private void replyWithToken(String scenario) {
         Date expires = new Date(System.currentTimeMillis() + (scenario.equals("expired") ? -300000 : 300000));
         var signer = scenario.equals("wrongKey") ? Keys.keyPairFor(SignatureAlgorithm.RS256) : APPLE;
         String audience = switch (scenario) {
@@ -142,9 +150,24 @@ class AppleLoginTest {
     }
 
     @Test
-    void distinguishesTimeoutFromInvalidIdentity() {
+    void reportsTokenTimeoutAsGatewayFailure() {
         server.expect(requestTo(ISSUER + "/auth/token")).andRespond(withException(new SocketTimeoutException()));
-        rejects(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
+        rejects(ErrorCode.SOCIAL_OAUTH_FAILED);
+    }
+
+    @Test
+    void reportsTokenServerErrorAsGatewayFailure() {
+        server.expect(requestTo(ISSUER + "/auth/token")).andRespond(withServerError());
+        rejects(ErrorCode.SOCIAL_OAUTH_FAILED);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void logsKeyServerFailureSeparately(CapturedOutput output) {
+        server.expect(requestTo(ISSUER + "/auth/keys")).andRespond(withServerError());
+        replyWithToken("valid");
+        rejects(ErrorCode.SOCIAL_OAUTH_FAILED);
+        assertThat(output.getAll()).contains("Apple 공개키 조회 실패").doesNotContain("Apple ID 토큰 검증 실패");
     }
 
     @Test

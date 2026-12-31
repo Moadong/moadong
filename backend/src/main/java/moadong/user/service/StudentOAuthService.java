@@ -151,10 +151,11 @@ public class StudentOAuthService {
                     new HttpEntity<>(body, headers), new ParameterizedTypeReference<>() {});
         } catch (HttpStatusCodeException e) {
             log.warn("Apple 토큰 교환 실패. status={}", e.getStatusCode());
-            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
+            throw new RestApiException(e.getStatusCode().is4xxClientError()
+                    ? ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED : ErrorCode.SOCIAL_OAUTH_FAILED);
         } catch (RestClientException e) {
             log.warn("Apple 토큰 요청 실패. type={}", e.getClass().getSimpleName());
-            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
         }
 
         String idToken = asString(res.getBody() == null ? null : res.getBody().get("id_token"));
