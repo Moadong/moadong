@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { updateApplicantDetail } from '@/apis/application';
 import { retryRotation, startSession } from '@/apis/auth/adminSession';
 import { updateClubDetail } from '@/apis/club';
@@ -128,6 +128,11 @@ it('동아리 저장 뒤 갱신이 겹쳐도 저장 결과와 캐시 반영을 �
 it.each(['feed', 'promotion'])(
   '%s 업로드 URL 발급 중 갱신되면 확인 후 각 파일을 한 번만 전송한다',
   async (kind) => {
+    let finishVerification!: (response: Response) => void;
+    const verification = new Promise<Response>((resolve) => {
+      finishVerification = resolve;
+    });
+    global.fetch = jest.fn(() => verification);
     const getUrls =
       kind === 'feed' ? feedApi.getUploadUrls : getPromotionImageUploadUrls;
     (getUrls as jest.Mock).mockImplementation(async () => {
@@ -140,9 +145,14 @@ it.each(['feed', 'promotion'])(
       { wrapper },
     );
     await act(async () => {
-      if (kind === 'feed')
-        await result.current.feed.mutateAsync({ clubId, files });
-      else await result.current.promotion.mutateAsync(files);
+      const upload =
+        kind === 'feed'
+          ? result.current.feed.mutateAsync({ clubId, files })
+          : result.current.promotion.mutateAsync(files);
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      expect(uploadToStorage).not.toHaveBeenCalled();
+      finishVerification(new Response(JSON.stringify({ data: { clubId } })));
+      await upload;
     });
     expect(uploadToStorage).toHaveBeenCalledTimes(1);
   },
