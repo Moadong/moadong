@@ -20,6 +20,7 @@
     "test": "jest",
     "test:layout": "node --test scripts/layout-boundaries.test.mjs",
     "test:motion": "node --test scripts/button-motion.test.mjs",
+    "test:blocking-dialog": "node scripts/run-blocking-dialog.mjs",
     "test:notice": "node --test scripts/event-notice-form.test.mjs",
     "test:intro-overflow": "node --test scripts/intro-overflow/zoom.test.mjs",
     "test:storybook": "npm run test:layout && npm run test:motion && npm run test:notice && npm run test:error-layout",
