@@ -1,21 +1,27 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { changePassword } from '@/apis/auth';
-import Button from '@/components/common/Button/Button';
 import InputField from '@/components/common/InputField/InputField';
+import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
 import { PASSWORD_MAX } from '@/constants/adminFieldLimits';
 import { ADMIN_EVENT, INPUT_FIELD, PAGE_VIEW } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useDevice from '@/hooks/useDevice';
-import { ContentSection } from '@/pages/AdminPage/components/ContentSection/ContentSection';
+import { ADMIN_CONTACT_OPEN_CHAT_URL } from '@/pages/AdminPage/constants/adminContact';
 import * as Styled from './AccountEditTab.styles';
-import AccountEditTabMobile from './AccountEditTabMobile';
+import usePasswordFieldScroll from './hooks/usePasswordFieldScroll';
 
 const PASSWORD_REGEX =
   /^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[!@#$%^])(?!.*\s).{8,20}$/;
 
+const PASSWORD_FORMAT_ERROR = '8~20자, 영문·숫자와 기호(!@#$%^) 필수';
+
 const AccountEditTab = () => {
   const { isMobile, isTablet } = useDevice();
+  const compact = isMobile || isTablet;
+  const Actions = compact ? Styled.MobileActions : Styled.DesktopActions;
+  const navigate = useNavigate();
   const trackEvent = useMixpanelTrack();
   useTrackPageView(PAGE_VIEW.ADMIN_ACCOUNT_EDIT_PAGE);
 
@@ -23,26 +29,28 @@ const AccountEditTab = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const isPasswordValid =
+  const isPasswordInvalid =
     newPassword.length > 0 && !PASSWORD_REGEX.test(newPassword);
 
-  const isPasswordMatching =
+  const isMismatch =
     confirmPassword.length > 0 && newPassword !== confirmPassword;
 
-  const handleChangePassword = async () => {
-    if (isLoading) return;
+  const { containerRef, actionsRef } = usePasswordFieldScroll(
+    compact,
+    isPasswordInvalid,
+    isMismatch,
+  );
 
+  const handleChangePassword = async () => {
     if (!newPassword || !confirmPassword) {
       alert('새 비밀번호와 확인 필드를 모두 입력해주세요.');
       return;
     }
-    if (!PASSWORD_REGEX.test(newPassword)) {
-      alert(
-        '비밀번호가 정책에 맞지 않습니다. (영문, 숫자, 특수문자 포함 8~20자)',
-      );
+    if (isPasswordInvalid) {
+      alert(`비밀번호가 조건에 맞지 않습니다.\n${PASSWORD_FORMAT_ERROR}`);
       return;
     }
-    if (newPassword !== confirmPassword) {
+    if (isMismatch) {
       alert('새 비밀번호가 일치하지 않습니다.');
       return;
     }
@@ -70,40 +78,48 @@ const AccountEditTab = () => {
     }
   };
 
-  if (isMobile || isTablet) {
-    return (
-      <AccountEditTabMobile
-        newPassword={newPassword}
-        setNewPassword={setNewPassword}
-        confirmPassword={confirmPassword}
-        setConfirmPassword={setConfirmPassword}
-        isLoading={isLoading}
-        isPasswordValid={isPasswordValid}
-        isPasswordMatching={isPasswordMatching}
-        onChangePassword={handleChangePassword}
-      />
-    );
-  }
+  const canSubmit =
+    !!newPassword && !!confirmPassword && !isPasswordInvalid && !isMismatch;
+
+  const isSubmitBlocked = isLoading || (compact && !canSubmit);
 
   return (
-    <Styled.Container>
-      <ContentSection>
-        <ContentSection.Header title='비밀번호 수정' />
-
-        <ContentSection.Body>
-          <Styled.GuidanceBox>
-            <Styled.GuidanceText>
-              비밀번호는 영문, 숫자, 특수문자(!@#$%^)를 포함하여 8자 이상 20자
-              이하로 입력해야 합니다.
-            </Styled.GuidanceText>
-            <Styled.GuidanceText>
-              비밀번호를 잊으신 경우 모아동 관리자에게 연락 주세요.
-            </Styled.GuidanceText>
-          </Styled.GuidanceBox>
-
-          <Styled.FieldWrapper $hasError={isPasswordValid}>
+    <Styled.Container ref={containerRef}>
+      {compact && (
+        <WebviewTopBar
+          title='비밀번호 수정'
+          onBack={() => navigate('/admin')}
+        />
+      )}
+      <Styled.Content>
+        <Styled.Title>
+          {compact ? '변경할 비밀번호를 입력해 주세요' : '비밀번호 수정'}
+        </Styled.Title>
+        <Styled.GuidanceBox>
+          비밀번호를 잊으신 경우{' '}
+          <a
+            href={ADMIN_CONTACT_OPEN_CHAT_URL}
+            aria-label='모아동 관리자 카카오 오픈채팅 열기'
+            target='_blank'
+            rel='noopener noreferrer'
+          >
+            모아동 관리자
+          </a>
+          에게 <span>연락해 주세요.</span>
+        </Styled.GuidanceBox>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (isSubmitBlocked) return;
+            void handleChangePassword();
+          }}
+        >
+          <Styled.FieldList>
             <InputField
-              placeholder='새 비밀번호'
+              variant='semantic'
+              disabled={isLoading}
+              label='새 비밀번호'
+              placeholder='새 비밀번호 입력'
               type='password'
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -114,16 +130,18 @@ const AccountEditTab = () => {
                 });
               }}
               maxLength={PASSWORD_MAX}
-              isError={isPasswordValid}
+              isError={isPasswordInvalid}
               helperText={
-                isPasswordValid ? '영문, 숫자, 특수문자 포함 8~20자' : ''
+                isPasswordInvalid
+                  ? PASSWORD_FORMAT_ERROR
+                  : '8~20자, 영문·숫자·기호(!@#$%^) 포함'
               }
             />
-          </Styled.FieldWrapper>
-
-          <Styled.FieldWrapper $hasError={isPasswordMatching}>
             <InputField
-              placeholder='새 비밀번호 재입력'
+              variant='semantic'
+              disabled={isLoading}
+              label='새 비밀번호 재입력'
+              placeholder='한 번 더 입력해 주세요'
               type='password'
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -134,22 +152,25 @@ const AccountEditTab = () => {
                 });
               }}
               maxLength={PASSWORD_MAX}
-              isError={isPasswordMatching}
+              isError={isMismatch}
               helperText={
-                isPasswordMatching ? '비밀번호가 일치하지 않습니다.' : ''
+                isMismatch
+                  ? '비밀번호가 일치하지 않습니다.'
+                  : '위와 같은 비밀번호를 입력해 주세요.'
               }
             />
-          </Styled.FieldWrapper>
-
-          <Button
-            width={'100%'}
-            onClick={handleChangePassword}
-            disabled={isLoading}
-          >
-            {isLoading ? '변경 중...' : '비밀번호 변경하기'}
-          </Button>
-        </ContentSection.Body>
-      </ContentSection>
+          </Styled.FieldList>
+          <Actions ref={actionsRef}>
+            <Styled.SubmitButton
+              width='100%'
+              type='submit'
+              disabled={isSubmitBlocked}
+            >
+              {isLoading ? '변경 중...' : '비밀번호 변경하기'}
+            </Styled.SubmitButton>
+          </Actions>
+        </form>
+      </Styled.Content>
     </Styled.Container>
   );
 };

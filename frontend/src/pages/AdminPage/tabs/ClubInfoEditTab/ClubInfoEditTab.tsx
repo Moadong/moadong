@@ -1,4 +1,5 @@
 import Button from '@/components/common/Button/Button';
+import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
 import InputField from '@/components/common/InputField/InputField';
 import {
   CLUB_INTRODUCTION_MAX,
@@ -19,9 +20,9 @@ import ClubInfoEditTabMobile from '@/pages/AdminPage/tabs/ClubInfoEditTab/ClubIn
 import MakeTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/MakeTags/MakeTags';
 import SelectTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/SelectTags/SelectTags';
 import * as Styled from './ClubInfoEditTab.styles';
+import DivisionField from './components/DivisionField/DivisionField';
 import useClubInfoEdit, {
   categories,
-  divisions,
   EDITABLE_SNS_PLATFORMS,
 } from './hooks/useClubInfoEdit';
 
@@ -34,6 +35,7 @@ const ClubInfoEditTab = () => {
     setClubName,
     introduction,
     setIntroduction,
+    savedDivision,
     selectedDivision,
     setSelectedDivision,
     selectedCategory,
@@ -43,7 +45,10 @@ const ClubInfoEditTab = () => {
     socialLinks,
     setSocialLinks,
     snsErrors,
-    setSnsErrors,
+    conflict,
+    isPending,
+    saveLabel,
+    setSubpageOpen,
     handleSocialLinkChange,
     handleUpdateClub,
     handleUpdateClubWithLinks,
@@ -51,38 +56,55 @@ const ClubInfoEditTab = () => {
     isDirty,
   } = useClubInfoEdit();
 
+  const conflictDialog = conflict && <ClubConflictDialog {...conflict} />;
+
   if (isMobile || isTablet) {
     return (
-      <ClubInfoEditTabMobile
-        clubDetail={clubDetail}
-        clubName={clubName}
-        setClubName={setClubName}
-        introduction={introduction}
-        setIntroduction={setIntroduction}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
-        clubTags={clubTags}
-        setClubTags={setClubTags}
-        socialLinks={socialLinks}
-        onSocialLinksChange={(links) =>
-          setSocialLinks((prev) => ({ ...prev, ...links }))
-        }
-        handleUpdateClub={handleUpdateClub}
-        handleUpdateClubWithLinks={handleUpdateClubWithLinks}
-        handleUpdateClubWithTags={handleUpdateClubWithTags}
-        isDirty={isDirty}
-      />
+      <>
+        {conflictDialog}
+        <ClubInfoEditTabMobile
+          saveLabel={saveLabel}
+          isPending={isPending}
+          setSubpageOpen={setSubpageOpen}
+          clubDetail={clubDetail}
+          clubName={clubName}
+          setClubName={setClubName}
+          introduction={introduction}
+          setIntroduction={setIntroduction}
+          savedDivision={savedDivision}
+          selectedDivision={selectedDivision}
+          setSelectedDivision={setSelectedDivision}
+          selectedCategory={selectedCategory}
+          setSelectedCategory={setSelectedCategory}
+          clubTags={clubTags}
+          setClubTags={setClubTags}
+          socialLinks={socialLinks}
+          onSocialLinksChange={(links) =>
+            setSocialLinks((prev) => ({ ...prev, ...links }))
+          }
+          handleUpdateClub={handleUpdateClub}
+          handleUpdateClubWithLinks={handleUpdateClubWithLinks}
+          handleUpdateClubWithTags={handleUpdateClubWithTags}
+          isDirty={isDirty}
+        />
+      </>
     );
   }
 
   return (
     <Styled.Container>
+      {conflictDialog}
       <ContentSection>
         <ContentSection.Header
           title='기본 정보 수정'
           action={
-            <Button width={'150px'} animated onClick={handleUpdateClub}>
-              저장하기
+            <Button
+              width='135px'
+              animated
+              disabled={!isDirty || isPending}
+              onClick={handleUpdateClub}
+            >
+              {saveLabel}
             </Button>
           }
         />
@@ -122,10 +144,10 @@ const ClubInfoEditTab = () => {
             }}
           />
 
-          <SelectTags
-            label='분류'
-            tags={divisions}
-            selected={selectedDivision}
+          <DivisionField
+            value={selectedDivision}
+            savedDivision={savedDivision}
+            isPending={isPending}
             onChange={setSelectedDivision}
           />
 
@@ -160,7 +182,6 @@ const ClubInfoEditTab = () => {
                       sns_platform: label,
                     });
                     setSocialLinks((prev) => ({ ...prev, [key]: '' }));
-                    setSnsErrors((prev) => ({ ...prev, [key]: '' }));
                   }}
                   isError={snsErrors[key] !== ''}
                   helperText={snsErrors[key]}

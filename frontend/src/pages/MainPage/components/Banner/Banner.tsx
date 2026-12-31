@@ -42,6 +42,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     : shouldUseFallback
       ? fallbackBanners
       : [];
+  const hasMultipleBanners = (displayBanners?.length ?? 0) > 1;
 
   const handlePrev = () => {
     swiperInstance?.slidePrev();
@@ -122,14 +123,16 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     <Styled.BannerContainer>
       <Styled.BannerWrapper>
         {!isImageLoaded && <Styled.SkeletonOverlay />}
-        <Styled.ButtonContainer>
-          <Styled.SlideButton onClick={handlePrev} aria-label='이전 배너'>
-            <img src={PrevButton} alt='' />
-          </Styled.SlideButton>
-          <Styled.SlideButton onClick={handleNext} aria-label='다음 배너'>
-            <img src={NextButton} alt='' />
-          </Styled.SlideButton>
-        </Styled.ButtonContainer>
+        {hasMultipleBanners && (
+          <Styled.ButtonContainer>
+            <Styled.SlideButton onClick={handlePrev} aria-label='이전 배너'>
+              <img src={PrevButton} alt='' />
+            </Styled.SlideButton>
+            <Styled.SlideButton onClick={handleNext} aria-label='다음 배너'>
+              <img src={NextButton} alt='' />
+            </Styled.SlideButton>
+          </Styled.ButtonContainer>
+        )}
 
         <Swiper
           modules={[Navigation, Autoplay]}
@@ -172,7 +175,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
           </Styled.NumericPagination>
         )}
 
-        {!isMobile && !isWebview && (
+        {!isMobile && !isWebview && hasMultipleBanners && (
           <Styled.DotPagination>
             {displayBanners?.map((_, index) => (
               <Styled.Dot key={index} $active={currentIndex === index} />

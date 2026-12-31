@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
       __VERCEL_PREVIEW__: process.env.VERCEL_ENV === 'preview',
       // Vercel이 빌드마다 자동 주입하는 커밋 SHA. 쿼리 캐시 buster로 사용.
       __BUILD_ID__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA ?? ''),
+      // Sentry SDK의 debug 로깅 코드를 프로덕션 번들에서 뺀다(Sentry 공식 tree shaking 플래그).
+      // 잃는 건 init의 debug: true 출력과 DSN 형식 오류 로그뿐이고 이벤트 전송은 같다.
+      __SENTRY_DEBUG__: !isProduction,
     },
     plugins: [
       react({

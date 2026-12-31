@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useId } from 'react';
 import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
 import { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX } from '@/constants/adminFieldLimits';
 import {
@@ -7,6 +7,8 @@ import {
 } from '@/constants/adminFieldPlaceholders';
 import useAutoGrow from '@/hooks/useAutoGrow';
 import { FAQ } from '@/types/club';
+import useFAQEditor from '../../../hooks/useFAQEditor';
+import { FAQFieldLabels } from '../../FieldLabel';
 import * as Styled from './FAQEditor.styles';
 
 interface FAQEditorProps {
@@ -15,46 +17,44 @@ interface FAQEditorProps {
 }
 
 interface FAQItemEditorProps {
-  faq: FAQ & { id: string };
+  faq: FAQ;
   index: number;
-  onRemove: (id: string) => void;
-  onUpdateQuestion: (id: string, value: string) => void;
-  onUpdateAnswer: (id: string, value: string) => void;
-  inputRef: (el: HTMLInputElement | null) => void;
+  editor: ReturnType<typeof useFAQEditor>;
 }
 
-const FAQItemEditor = ({
-  faq,
-  index,
-  onRemove,
-  onUpdateQuestion,
-  onUpdateAnswer,
-  inputRef,
-}: FAQItemEditorProps) => {
+const FAQItemEditor = ({ faq, index, editor }: FAQItemEditorProps) => {
+  const id = useId();
   const answerRef = useAutoGrow(faq.answer);
-
   return (
     <Styled.FAQItem>
+      <FAQFieldLabels id={id} index={index} faq={faq} />
       <Styled.FAQHeader>
         <Styled.FAQNumber>Q{index + 1}</Styled.FAQNumber>
-        <Styled.RemoveButton onClick={() => onRemove(faq.id)}>
-          <img src={clearButton} alt='삭제' />
+        <Styled.RemoveButton
+          aria-label={`FAQ ${index + 1}번 삭제`}
+          onClick={() => editor.remove(index)}
+        >
+          <img src={clearButton} alt='' />
         </Styled.RemoveButton>
       </Styled.FAQHeader>
 
       <Styled.QuestionInput
-        ref={inputRef}
+        ref={(el) => editor.rows.register(index, el)}
+        id={id + '-question'}
+        aria-describedby={id + '-question-count'}
         placeholder={FAQ_QUESTION_PLACEHOLDER}
         value={faq.question}
-        onChange={(e) => onUpdateQuestion(faq.id, e.target.value)}
+        onChange={(e) => editor.update(index, 'question', e.target.value)}
         maxLength={FAQ_QUESTION_MAX}
       />
 
       <Styled.AnswerTextArea
+        id={id + '-answer'}
+        aria-describedby={id + '-answer-count'}
         ref={answerRef}
         placeholder={FAQ_ANSWER_PLACEHOLDER}
         value={faq.answer}
-        onChange={(e) => onUpdateAnswer(faq.id, e.target.value)}
+        onChange={(e) => editor.update(index, 'answer', e.target.value)}
         maxLength={FAQ_ANSWER_MAX}
       />
 
@@ -67,61 +67,17 @@ const FAQItemEditor = ({
 };
 
 const FAQEditor = ({ faqs, onChange }: FAQEditorProps) => {
-  const [shouldFocusLast, setShouldFocusLast] = useState(false);
-  const questionInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-
-  useEffect(() => {
-    const hasAnyMissingId = faqs.some((faq) => !faq.id);
-    if (hasAnyMissingId) {
-      const faqsWithIds = faqs.map((faq) => ({
-        ...faq,
-        id: faq.id || `faq-${Date.now()}-${Math.random()}`,
-      }));
-      onChange(faqsWithIds);
-    }
-  }, [faqs, onChange]);
-
-  const handleAddFAQ = () => {
-    const newFAQ: FAQ = {
-      id: `faq-${Date.now()}-${Math.random()}`,
-      question: '',
-      answer: '',
-    };
-    onChange([...faqs, newFAQ]);
-    setShouldFocusLast(true);
-  };
-
-  const handleRemoveFAQ = (id: string) => {
-    onChange(faqs.filter((faq) => faq.id !== id));
-  };
-
-  const handleUpdateQuestion = (id: string, value: string) => {
-    onChange(
-      faqs.map((faq) => (faq.id === id ? { ...faq, question: value } : faq)),
-    );
-  };
-
-  const handleUpdateAnswer = (id: string, value: string) => {
-    onChange(
-      faqs.map((faq) => (faq.id === id ? { ...faq, answer: value } : faq)),
-    );
-  };
-
-  useEffect(() => {
-    if (shouldFocusLast && faqs.length > 0) {
-      const lastFAQ = faqs[faqs.length - 1];
-      if (lastFAQ.id) {
-        questionInputRefs.current[lastFAQ.id]?.focus();
-      }
-      setShouldFocusLast(false);
-    }
-  }, [faqs, shouldFocusLast]);
-
+  const editor = useFAQEditor(faqs, onChange);
   return (
     <Styled.Container>
       <Styled.Label>자주 묻는 질문 (FAQ)</Styled.Label>
 
-      <Styled.AddButton onClick={handleAddFAQ}>+ FAQ 추가</Styled.AddButton>
+      <Styled.AddButton
+        ref={(el) => editor.rows.registerAdd(el)}
+        onClick={editor.add}
+      >
+        + FAQ 추가
+      </Styled.AddButton>
 
       {faqs.length === 0 ? (
         <Styled.EmptyState>
@@ -129,21 +85,14 @@ const FAQEditor = ({ faqs, onChange }: FAQEditorProps) => {
         </Styled.EmptyState>
       ) : (
         <Styled.FAQList>
-          {faqs
-            .filter((faq): faq is FAQ & { id: string } => !!faq.id)
-            .map((faq, index) => (
-              <FAQItemEditor
-                key={faq.id}
-                faq={faq}
-                index={index}
-                onRemove={handleRemoveFAQ}
-                onUpdateQuestion={handleUpdateQuestion}
-                onUpdateAnswer={handleUpdateAnswer}
-                inputRef={(el) => {
-                  questionInputRefs.current[faq.id] = el;
-                }}
-              />
-            ))}
+          {faqs.map((faq, index) => (
+            <FAQItemEditor
+              key={editor.rows.keys[index]}
+              faq={faq}
+              index={index}
+              editor={editor}
+            />
+          ))}
         </Styled.FAQList>
       )}
     </Styled.Container>

@@ -27,8 +27,10 @@ export const queryKeys = {
     all: ['applicationForm'] as const,
     detail: (clubId: string, applicationFormId: string) =>
       ['applicationForm', clubId, applicationFormId] as const,
-    aiDraftQuota: (clubId: string) =>
+    aiDraftQuotas: (clubId: string) =>
       ['applicationForm', 'aiDraftQuota', clubId] as const,
+    aiDraftQuota: (clubId: string, resetAt: number) =>
+      [...queryKeys.application.aiDraftQuotas(clubId), resetAt] as const,
   },
   club: {
     all: ['clubs'] as const,
@@ -78,8 +80,9 @@ export const queryKeys = {
   },
   runner: {
     all: ['runner'] as const,
-    leaderboard: () => ['runner', 'leaderboard'] as const,
-    yesterday: () => ['runner', 'yesterday'] as const,
+    leaderboards: ['runner', 'leaderboard'] as const,
+    leaderboard: (week: number) => ['runner', 'leaderboard', week] as const,
+    lastWeek: (week: number) => ['runner', 'lastWeek', week] as const,
   },
   statistics: {
     overview: (startDate: string, endDate: string) =>

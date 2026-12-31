@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { within } from 'storybook/test';
 import { responsiveModes } from '../../../../.storybook/modes';
 import InputField from './InputField';
 
@@ -9,9 +10,21 @@ const meta = {
   parameters: {
     chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
+    docs: {
+      description: {
+        component:
+          '한 줄 제목은 SemanticText를 참고하세요. 기본 variant는 legacy입니다. semantic에서는 helperText가 항상 보이고 isError로 오류를 표시합니다. 글자 수는 하단에 표시합니다. [행사 공지 작성 폼](?path=/story/design-system-event-notice-form--default)에서 두 입력란을 함께 사용해 보세요.',
+      },
+    },
   },
   tags: ['autodocs'],
   argTypes: {
+    variant: {
+      control: 'radio',
+      options: ['legacy', 'semantic'],
+      description:
+        '기존 사용처는 legacy, 역할별 색상과 상시 안내를 적용할 때는 semantic을 선택합니다.',
+    },
     value: {
       control: 'text',
       description: '입력 필드의 값입니다.',
@@ -56,7 +69,7 @@ const meta = {
     helperText: {
       control: 'text',
       description:
-        '하단에 표시되는 도움말 텍스트입니다 (에러 또는 성공 시 표시).',
+        'semantic에서는 항상, legacy에서는 오류 또는 성공 시 표시합니다.',
     },
     showClearButton: {
       control: 'boolean',
@@ -80,7 +93,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const InputRender = (args: any) => {
+const InputRender = (args: ComponentProps<typeof InputField>) => {
   const [value, setValue] = useState(args.value || '');
   return (
     <InputField
@@ -181,5 +194,97 @@ export const Disabled: Story = {
     width: '300px',
     onChange: () => {},
     onClear: () => {},
+  },
+};
+
+const field = {
+  variant: 'semantic',
+  type: 'password',
+  label: '새 비밀번호',
+  placeholder: '새 비밀번호 입력',
+  helperText: '영문, 숫자, 특수문자(!@#$%^) 포함 8~20자',
+  width: 'min(100%, 460px)',
+} as const;
+
+const focusField: Story['play'] = ({ canvasElement }) => {
+  within(canvasElement).getByLabelText('새 비밀번호').focus();
+};
+
+export const SemanticDefault: Story = {
+  parameters: {
+    layout: 'padded',
+    design: {
+      type: 'figma',
+      url: 'https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=6-53',
+    },
+  },
+  args: field,
+  render: InputRender,
+};
+
+export const SemanticText: Story = {
+  ...SemanticDefault,
+  args: {
+    variant: 'semantic',
+    type: 'text',
+    label: '공지 제목',
+    width: '100%',
+    maxLength: 50,
+    placeholder: '예) 봄 학기 동아리 설명회',
+    helperText: '행사 이름을 포함해 50자 이내로 작성해 주세요.',
+  },
+};
+
+export const SemanticFocused: Story = {
+  ...SemanticDefault,
+  play: focusField,
+};
+
+export const SemanticFilled: Story = {
+  ...SemanticDefault,
+  args: { ...field, value: 'example123!' },
+};
+
+export const SemanticError: Story = {
+  ...SemanticDefault,
+  args: {
+    ...field,
+    value: 'abcd',
+    isError: true,
+    helperText: '영문, 숫자, 특수문자(!@#$%^)를 포함해 8~20자로 입력해 주세요.',
+  },
+};
+
+export const SemanticErrorFocused: Story = {
+  ...SemanticError,
+  play: focusField,
+};
+
+export const SemanticDisabled: Story = {
+  ...SemanticDefault,
+  args: {
+    ...field,
+    disabled: true,
+    helperText: '지금은 비밀번호를 변경할 수 없어요.',
+  },
+};
+
+export const SemanticReadOnly: Story = {
+  ...SemanticDefault,
+  args: {
+    ...field,
+    readOnly: true,
+    value: 'example123!',
+    helperText: '등록된 비밀번호는 이 화면에서 수정할 수 없어요.',
+  },
+};
+
+export const SemanticLongError: Story = {
+  ...SemanticError,
+  args: {
+    ...SemanticError.args,
+    showMaxChar: true,
+    maxLength: 20,
+    width: '280px',
   },
 };

@@ -1,6 +1,10 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
+import { radius } from '@/styles/theme/radius';
+import { semanticColors } from '@/styles/theme/semanticColors';
+import { spacing } from '@/styles/theme/spacing';
+import { setTypography, typography } from '@/styles/theme/typography';
 
 const INPUT_RIGHT_PADDING = {
   password: '50px',
@@ -12,7 +16,7 @@ const BORDER_ERROR = colors.primary[900];
 const BORDER_SUCCESS = colors.accent[2][950];
 const BORDER_FOCUS = '#007bff';
 
-export const InputContainer = styled.div<{ $width: string }>`
+const InputContainer = styled.div<{ $width: string }>`
   position: relative;
   width: ${(props) => props.$width};
   max-width: 100%;
@@ -150,4 +154,119 @@ export const HelperText = styled.div<{ $isError?: boolean }>`
   pointer-events: none;
   white-space: nowrap;
   z-index: 1;
+`;
+
+const { fg, bg, stroke } = semanticColors;
+
+export const ReadOnlyText = styled.span`
+  color: ${fg.neutralSecondary};
+  ${setTypography(typography.paragraph.p5)}
+  white-space: nowrap;
+  padding-right: ${spacing.field.horizontalInset};
+`;
+
+interface SemanticState {
+  $disabled?: boolean;
+  $readOnly?: boolean;
+  $error?: boolean;
+}
+
+const getBorderColor = ({ $disabled, $error }: SemanticState) => {
+  if ($disabled) return stroke.neutralSubtle;
+  if ($error) return stroke.critical;
+  return stroke.neutral;
+};
+
+const semanticStyles = css<SemanticState>`
+  min-width: 0;
+  color: ${fg.neutral};
+
+  ${Label} {
+    ${setTypography(typography.etc.semibold15)}
+    margin: 0 0 ${spacing.field.labelGap};
+    line-height: 22px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  ${InputWrapper} {
+    align-items: center;
+
+    min-height: 48px;
+    border: 1px solid ${getBorderColor};
+    border-radius: ${radius.field};
+    background: ${({ $disabled, $readOnly }) =>
+      $disabled || $readOnly ? bg.neutralSubtle : bg.default};
+
+    &:focus-within {
+      outline: 2px solid ${stroke.focus};
+      outline-offset: 2px;
+    }
+  }
+
+  ${Input} {
+    ${setTypography(typography.paragraph.p4)}
+    min-width: 0;
+    align-self: stretch;
+    height: auto;
+    padding: 0 10px 0 ${spacing.field.horizontalInset};
+    &:last-child {
+      padding-right: ${spacing.field.horizontalInset};
+    }
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: ${fg.neutral};
+    cursor: text;
+    &:disabled {
+      color: ${fg.neutralSubtle};
+      cursor: not-allowed;
+    }
+    &::placeholder,
+    &:focus::placeholder {
+      color: ${fg.placeholder};
+      opacity: 1;
+    }
+  }
+
+  ${ClearButton}, ${ToggleButton} {
+    position: static;
+    transform: none;
+    align-self: stretch;
+    padding-right: ${spacing.field.horizontalInset};
+    min-height: 44px;
+    min-width: 24px;
+    flex-shrink: 0;
+    color: ${fg.neutralSecondary};
+    ${setTypography(typography.paragraph.p5)}
+    &:focus-visible {
+      outline: 2px solid ${stroke.focus};
+    }
+  }
+
+  ${HelperText}, ${CharCount} {
+    position: static;
+    margin: ${spacing.field.contentGap} 0 0;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    color: ${fg.neutralSubtle};
+    ${setTypography(typography.paragraph.p6r)}
+  }
+
+  ${HelperText} {
+    color: ${({ $error }) => ($error ? fg.critical : fg.neutralSubtle)};
+  }
+`;
+
+export const Container = styled(InputContainer)<
+  SemanticState & { $semantic: boolean }
+>`
+  ${({ $semantic, $width }) =>
+    $semantic &&
+    css`
+      /* 작은 화면에서도 지정한 너비를 유지하고 max-width로 부모 폭을 넘지 않게 한다. */
+      width: ${$width};
+      ${semanticStyles}
+    `}
 `;

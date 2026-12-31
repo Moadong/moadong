@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import addIcon from '@/assets/images/icons/add_icon.svg';
+import { useEffect, useRef, useState } from 'react';
 import addLargeIcon from '@/assets/images/icons/add_large_icon.svg';
 import FixedBottomButtonArea from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
@@ -7,13 +6,15 @@ import { SCROLL_TRIGGER_DISABLED } from '@/hooks/Scroll/useScrollTrigger';
 import AddItemButton from '@/pages/AdminPage/components/AddItemButton/AddItemButton';
 import MobileFloatingButton from '@/pages/AdminPage/components/MobileFloatingButton/MobileFloatingButton';
 import { Award, SemesterTermType } from '@/types/club';
-import { getAwardSortValue } from '@/utils/awardHelpers';
+import useAwardEditor from '../../../hooks/useAwardEditor';
+import useIntroFieldScroll from '../../../hooks/useIntroFieldScroll';
 import * as Styled from './AwardEditPage.styles';
 import AwardSemesterCard from './AwardSemesterCard';
 import SemesterPickerSheet from './SemesterPickerSheet';
 
 interface AwardEditPageProps {
   initialAwards: Award[];
+  isPending: boolean;
   onSave: (awards: Award[]) => void;
   onSaveToServer: (awards: Award[]) => void;
   onBack: () => void;
@@ -21,10 +22,12 @@ interface AwardEditPageProps {
 
 const AwardEditPage = ({
   initialAwards,
+  isPending,
   onSave,
   onSaveToServer,
   onBack,
 }: AwardEditPageProps) => {
+  const { containerRef, actionsRef, floatingRef } = useIntroFieldScroll(true);
   const [awards, setAwards] = useState<Award[]>(initialAwards);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
@@ -38,36 +41,15 @@ const AwardEditPage = ({
 
   const isDirty = JSON.stringify(awards) !== JSON.stringify(initialAwards);
 
-  const sortedAwards = [...awards].sort(
-    (a, b) => getAwardSortValue(a) - getAwardSortValue(b),
-  );
-
+  const editor = useAwardEditor(awards, setAwards, 'asc');
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const openPicker = (button: HTMLButtonElement | null) => {
+    opener.current = button;
+    setIsPickerOpen(true);
+  };
   const handleAddSemester = (year: number, semesterTerm: SemesterTermType) => {
-    setAwards((prev) => [...prev, { year, semesterTerm, achievements: [''] }]);
+    editor.add(year, semesterTerm);
     setIsPickerOpen(false);
-  };
-
-  const handleUpdateAward = (
-    year: number,
-    semesterTerm: SemesterTermType,
-    updated: Award,
-  ) => {
-    setAwards((prev) =>
-      prev.map((award) =>
-        award.year === year && award.semesterTerm === semesterTerm
-          ? updated
-          : award,
-      ),
-    );
-  };
-
-  const handleDeleteAward = (year: number, semesterTerm: SemesterTermType) => {
-    setAwards((prev) =>
-      prev.filter(
-        (award) =>
-          !(award.year === year && award.semesterTerm === semesterTerm),
-      ),
-    );
   };
 
   const handleSave = () => {
@@ -78,7 +60,7 @@ const AwardEditPage = ({
 
   return (
     <>
-      <Styled.Container>
+      <Styled.Container ref={containerRef}>
         <WebviewTopBar title='이런 상을 받았어요' onBack={onBack} />
         <Styled.Content>
           <Styled.PageHeader>
@@ -93,23 +75,23 @@ const AwardEditPage = ({
           {awards.length === 0 ? (
             <Styled.EmptyCard>
               <Styled.EmptyText>등록된 수상내역이 없습니다</Styled.EmptyText>
-              <AddItemButton onClick={() => setIsPickerOpen(true)}>
-                <img src={addIcon} alt='' width={16} height={16} />
+              <AddItemButton
+                withIcon
+                ref={(el) => editor.rows.registerAdd(el)}
+                onClick={(e) => openPicker(e.currentTarget)}
+              >
                 <span>학기 추가</span>
               </AddItemButton>
             </Styled.EmptyCard>
           ) : (
             <Styled.AwardList>
-              {sortedAwards.map((award) => (
+              {editor.sortedAwards.map(({ award, sourceIndex }, index) => (
                 <AwardSemesterCard
-                  key={`${award.year}-${award.semesterTerm}`}
+                  key={editor.rows.keys[sourceIndex]}
                   award={award}
-                  onChange={(updated) =>
-                    handleUpdateAward(award.year, award.semesterTerm, updated)
-                  }
-                  onDelete={() =>
-                    handleDeleteAward(award.year, award.semesterTerm)
-                  }
+                  firstRef={(el) => editor.rows.register(index, el)}
+                  onChange={(values) => editor.update(index, values)}
+                  onDelete={() => editor.remove(index)}
                 />
               ))}
             </Styled.AwardList>
@@ -118,13 +100,19 @@ const AwardEditPage = ({
       </Styled.Container>
 
       <MobileFloatingButton
-        onClick={() => setIsPickerOpen(true)}
+        ref={floatingRef}
+        onClick={() => openPicker(floatingRef.current)}
         icon={addLargeIcon}
         ariaLabel='학기 추가'
         bottom='calc(101px + env(safe-area-inset-bottom))'
       />
 
-      <FixedBottomButtonArea onClick={handleSave} disabled={!isDirty}>
+      <FixedBottomButtonArea
+        ref={actionsRef}
+        variant='save'
+        onClick={handleSave}
+        disabled={!isDirty || isPending}
+      >
         저장하기
       </FixedBottomButtonArea>
 
@@ -132,7 +120,10 @@ const AwardEditPage = ({
         <SemesterPickerSheet
           existingAwards={awards}
           onAdd={handleAddSemester}
-          onClose={() => setIsPickerOpen(false)}
+          onClose={() => {
+            setIsPickerOpen(false);
+            opener.current?.focus();
+          }}
         />
       )}
     </>

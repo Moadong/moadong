@@ -1,8 +1,10 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
-
-//Todo : InputField 컴포넌트와 중복되는 부분이 많아 추후 리팩토링 검토
+import { radius } from '@/styles/theme/radius';
+import { semanticColors } from '@/styles/theme/semanticColors';
+import { spacing } from '@/styles/theme/spacing';
+import { setTypography, typography } from '@/styles/theme/typography';
 
 export const TextAreaContainer = styled.div<{ $width: string }>`
   width: ${(props) => props.$width};
@@ -98,4 +100,117 @@ export const HelperText = styled.div`
   pointer-events: none;
   white-space: nowrap;
   z-index: 1;
+`;
+
+const { fg, bg, stroke } = semanticColors;
+
+export const SemanticContainer = styled(TextAreaContainer)`
+  min-width: 0;
+  color: ${fg.neutral};
+`;
+
+export const Header = styled.div<{ $hasLabel: boolean }>`
+  margin-bottom: ${({ $hasLabel }) =>
+    $hasLabel ? spacing.field.labelGap : spacing.field.contentGap};
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+`;
+
+export const SemanticLabel = styled.label`
+  ${setTypography(typography.etc.semibold15)}
+  line-height: 22px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+`;
+
+export const Count = styled.span`
+  ${setTypography(typography.paragraph.p6r)}
+  margin-left: auto;
+  white-space: nowrap;
+  color: ${fg.neutralSubtle};
+`;
+
+const getBorderColor = ({
+  $disabled,
+  $error,
+}: {
+  $disabled: boolean;
+  $error?: boolean;
+}) => {
+  if ($disabled) return stroke.neutralSubtle;
+  if ($error) return stroke.critical;
+  return stroke.neutral;
+};
+
+export const Control = styled.div<{
+  $disabled: boolean;
+  $readOnly: boolean;
+  $error?: boolean;
+}>`
+  display: flex;
+  align-items: flex-start;
+
+  border-radius: ${radius.field};
+  background: ${({ $disabled, $readOnly }) =>
+    $disabled || $readOnly ? bg.neutralSubtle : bg.default};
+  border: 1px solid ${getBorderColor};
+  &:focus-within {
+    outline: 2px solid ${stroke.focus};
+    outline-offset: 2px;
+  }
+`;
+
+export const Multiline = styled.textarea`
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  border: 0;
+  padding: 13px ${spacing.field.horizontalInset};
+  box-sizing: border-box;
+  background: transparent;
+  ${setTypography(typography.paragraph.p4)}
+  line-height: 1.5;
+  color: ${fg.neutral};
+  &::placeholder {
+    color: ${fg.placeholder};
+    opacity: 1;
+  }
+  &:disabled {
+    color: ${fg.neutralSubtle};
+  }
+`;
+
+export const ReadOnly = styled.span`
+  margin: 13px ${spacing.field.horizontalInset} 0 0;
+  ${setTypography(typography.paragraph.p5)}
+  color: ${fg.neutralSecondary};
+  white-space: nowrap;
+`;
+
+export const Message = styled.div<{ $error?: boolean }>`
+  margin-top: ${spacing.field.contentGap};
+  ${setTypography(typography.paragraph.p6r)}
+  color: ${({ $error }) => ($error ? fg.critical : fg.neutralSubtle)};
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+`;
+
+export const ClearAction = styled.button`
+  margin: 13px ${spacing.field.horizontalInset} 0 0;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+
+  &:focus-visible {
+    outline: 2px solid ${stroke.focus};
+  }
 `;

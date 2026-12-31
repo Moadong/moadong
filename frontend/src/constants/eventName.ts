@@ -19,8 +19,6 @@ export const USER_EVENT = {
   MAIN_POPUP_SKIPPED: 'Main Popup Skipped',
   /** 메인 팝업 닫기 (action으로 닫기 방식 구분) */
   MAIN_POPUP_CLOSED: 'Main Popup Closed',
-  /** 앱 다운로드 팝업 클릭 */
-  APP_DOWNLOAD_POPUP_CLICKED: 'App Download Popup Clicked',
 
   // 모아동 우체통
   /** 우체통 진입 클릭 (source로 진입 위치 구분) */
@@ -69,6 +67,8 @@ export const USER_EVENT = {
   CLUB_UNION_BUTTON_CLICKED: 'Club Union Button Clicked',
   /** 헤더 홍보 버튼 클릭 */
   PROMOTION_BUTTON_CLICKED: 'Promotion Button Clicked',
+  /** 헤더 앱 다운로드 버튼 클릭. action: qr(PC에서 설치 QR 열기)·open(폰·태블릿에서 스토어 열기) */
+  APP_DOWNLOAD_HEADER_CLICKED: 'App Download Header Clicked',
 
   // 동아리 목록
   /** 동아리 카드 클릭 */
@@ -182,12 +182,6 @@ export const USER_EVENT = {
    * 이름·속성(`Experiment name`·`Variant name`)이 우리 명명 규칙 대신 Mixpanel 형식을 따른다
    */
   EXPERIMENT_STARTED: '$experiment_started',
-} as const;
-
-/** 실험 인프라 검증용. Mixpanel 플래그 지연 재측정이 끝나면 제거한다 */
-export const DIAGNOSTIC_EVENT = {
-  /** 플래그 variant 수신 (utils/flagDeliveryCheck.ts). 2026-08 측정과 같은 이벤트명 */
-  FLAG_DELIVERY_CHECKED: 'Flag Delivery Checked',
 } as const;
 
 export const WEBVIEW_LINK_TARGET = {

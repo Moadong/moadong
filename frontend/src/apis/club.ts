@@ -1,5 +1,12 @@
 import API_BASE_URL from '@/constants/api';
-import { ClubCalendarEvent, ClubDescription, ClubDetail } from '@/types/club';
+import {
+  ClubCalendarEvent,
+  ClubDescription,
+  ClubDetail,
+  ClubInfoPatch,
+  SavedClubInfo,
+  SavedRecruitment,
+} from '@/types/club';
 import { secureFetch } from './auth/secureFetch';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
@@ -64,28 +71,47 @@ export const getClubCalendarEvents = async (
   return data.calendarEvents;
 };
 
-export const updateClubDescription = async (
-  updatedData: ClubDescription,
-): Promise<void> => {
+export const updateClubDescription = async ({
+  version,
+  changes: { recruitmentStart, recruitmentEnd, recruitmentTarget },
+}: ClubDescription): Promise<SavedRecruitment> => {
+  // 서버는 인증 정보로 동아리를 찾는다. ID와 외부 지원 URL은 보내지 않는다.
   const response = await secureFetch(`${API_BASE_URL}/api/club/description`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(updatedData),
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      version,
+      changes: { recruitmentStart, recruitmentEnd, recruitmentTarget },
+    }),
   });
-  await handleResponse(response, '클럽 설명 수정에 실패했습니다.');
+  const data = await handleResponse<{ club: SavedRecruitment }>(
+    response,
+    '모집 정보 수정에 실패했습니다.',
+  );
+  if (!data?.club) throw new Error('모집 정보 저장 결과가 없습니다.');
+  return data.club;
 };
 
 export const updateClubDetail = async (
-  updatedData: Partial<ClubDetail>,
-): Promise<void> => {
+  patch: ClubInfoPatch,
+): Promise<SavedClubInfo> => {
   const response = await secureFetch(`${API_BASE_URL}/api/club/info`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(updatedData),
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
   });
-  await handleResponse(response, '클럽 정보 수정에 실패했습니다.');
+  const data = await handleResponse<{ club: SavedClubInfo }>(
+    response,
+    '클럽 정보 수정에 실패했습니다.',
+  );
+  if (
+    !data?.club ||
+    !Number.isSafeInteger(data.club.version) ||
+    data.club.version <= patch.version
+  ) {
+    throw new Error(
+      '저장 결과를 확인할 수 없습니다. 최신 정보를 다시 조회해주세요.',
+    );
+  }
+  return data.club;
 };

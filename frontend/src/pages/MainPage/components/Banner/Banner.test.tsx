@@ -91,3 +91,23 @@ describe('Banner 이미지 오류 처리', () => {
     expect(img.style.display).toBe('none');
   });
 });
+
+describe('Banner 이동 버튼', () => {
+  it('배너가 한 장이면 숨기고 여러 장이면 보여 준다', () => {
+    mockBanners('/a.png');
+    const { unmount } = renderBanner();
+    expect(screen.queryByLabelText('다음 배너')).not.toBeInTheDocument();
+    unmount();
+
+    (useGetBanners as jest.Mock).mockReturnValue({
+      data: [
+        { id: 'b1', imageUrl: '/a.png', linkTo: null, alt: '배너1' },
+        { id: 'b2', imageUrl: '/b.png', linkTo: null, alt: '배너2' },
+      ],
+      isPending: false,
+      isFetched: true,
+    });
+    renderBanner();
+    expect(screen.getByLabelText('다음 배너')).toBeInTheDocument();
+  });
+});

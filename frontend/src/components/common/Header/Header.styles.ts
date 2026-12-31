@@ -1,6 +1,8 @@
 import styled from 'styled-components';
 import { media } from '@/styles/mediaQuery';
 import { colors } from '@/styles/theme/colors';
+import { transitions } from '@/styles/theme/transitions';
+import { setTypography, typography } from '@/styles/theme/typography';
 import { Z_INDEX } from '@/styles/zIndex';
 
 export const HEADER_HEIGHT = {
@@ -127,6 +129,34 @@ export const LogoButton = styled.button`
 
 export const AuthButton = styled(NavLink)`
   flex-shrink: 0;
+`;
+
+export const AppDownloadButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 12px;
+  background: ${colors.gray[100]};
+  color: ${colors.gray[900]};
+  ${setTypography(typography.paragraph.p5)};
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color ${transitions.duration.fast}
+    ${transitions.easing.easeInOut};
+
+  &:hover {
+    background: ${colors.gray[300]};
+  }
+
+  ${media.mobile} {
+    height: 36px;
+    padding: 0 12px;
+    ${setTypography(typography.etc.medium12)};
+  }
 `;
 
 export const AdminProfileContainer = styled.div`

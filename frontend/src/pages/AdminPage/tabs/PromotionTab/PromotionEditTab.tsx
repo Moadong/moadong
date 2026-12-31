@@ -362,6 +362,7 @@ const PromotionEditTab = () => {
           </Styled.CompactBody>
           {isApproved && (
             <FixedBottomButtonArea
+              variant='save'
               onClick={handleSave}
               disabled={form.isSaving}
             >

@@ -18,7 +18,7 @@ const meta = {
               이번 달 3회 남음
             </EditStyled.AiDraftRemaining>
             <EditStyled.AiDraftButton type='button'>
-              ✨ AI로 초안 생성
+              <span aria-hidden='true'>✦</span> AI로 초안 생성
             </EditStyled.AiDraftButton>
             <Story />
           </EditStyled.AiDraftActions>

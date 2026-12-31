@@ -49,7 +49,7 @@ export const getRunnerLeaderboard = async (): Promise<
   RunnerLeaderboardEntry[]
 > => {
   const response = await fetchWithTimeout(
-    `${API_BASE_URL}/api/runner/leaderboard`,
+    `${API_BASE_URL}/api/runner/leaderboard/this-week`,
   );
   const data = await handleResponse<RunnerLeaderboardEntry[]>(
     response,
@@ -59,16 +59,16 @@ export const getRunnerLeaderboard = async (): Promise<
   return data;
 };
 
-export const getRunnerYesterdayChampions = async (): Promise<
+export const getRunnerLastWeekChampions = async (): Promise<
   RunnerLeaderboardEntry[]
 > => {
   const response = await fetchWithTimeout(
-    `${API_BASE_URL}/api/runner/leaderboard/yesterday`,
+    `${API_BASE_URL}/api/runner/leaderboard/last-week`,
   );
   const data = await handleResponse<RunnerLeaderboardEntry[]>(
     response,
-    '어제 챔피언을 불러오는데 실패했습니다.',
+    '지난 주 챔피언을 불러오는데 실패했습니다.',
   );
-  if (!data) throw new Error('어제 챔피언을 불러오는데 실패했습니다.');
+  if (!data) throw new Error('지난 주 챔피언을 불러오는데 실패했습니다.');
   return data;
 };

@@ -18,6 +18,7 @@ export interface Club {
 export type SNSPlatform = keyof typeof SNS_CONFIG;
 
 export interface ClubDetail extends Club {
+  version?: number;
   description: DetailedDescription;
 
   state: string;
@@ -34,6 +35,41 @@ export interface ClubDetail extends Club {
   socialLinks: Record<SNSPlatform, string>;
   externalApplicationUrl?: string;
   hasCalendarConnection?: boolean;
+}
+
+export type SavedClubInfo = Pick<
+  ClubDetail,
+  | 'id'
+  | 'name'
+  | 'category'
+  | 'division'
+  | 'tags'
+  | 'introduction'
+  | 'presidentName'
+  | 'presidentPhoneNumber'
+  | 'socialLinks'
+  | 'description'
+> & { version: number };
+
+export interface ClubInfoPatch {
+  version: number;
+  changes: Partial<
+    Pick<ClubDetail, 'name' | 'category' | 'division' | 'tags' | 'introduction'>
+  > & {
+    socialLinks?: Partial<Record<'instagram' | 'youtube', string | null>>;
+    description?: Partial<
+      Pick<
+        DetailedDescription,
+        | 'introDescription'
+        | 'activityDescription'
+        | 'benefits'
+        | 'awards'
+        | 'faqs'
+      >
+    > & {
+      idealCandidate?: Pick<IdealCandidate, 'content'>;
+    };
+  };
 }
 
 export type CustomEventType = 'SINGLE' | 'PERIOD' | 'RECURRING' | 'MULTI';
@@ -99,11 +135,26 @@ export interface HiddenCalendarEvent {
   eventId: string;
 }
 
+export interface RecruitmentChanges {
+  recruitmentStart?: string | null;
+  recruitmentEnd?: string | null;
+  recruitmentTarget?: string | null;
+}
+
 export interface ClubDescription {
   id: ClubId;
+  version: number;
+  changes: RecruitmentChanges;
+}
+
+export interface SavedRecruitment {
+  id: ClubId;
+  version: number;
   recruitmentStart: string | null;
   recruitmentEnd: string | null;
-  recruitmentTarget: string;
+  recruitmentTarget: string | null;
+  externalApplicationUrl: string | null;
+  recruitmentStatus: RecruitmentStatus;
 }
 
 export const SemesterTerm = {

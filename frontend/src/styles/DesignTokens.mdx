@@ -1,5 +1,8 @@
 import { ColorItem, ColorPalette, Meta } from '@storybook/addon-docs/blocks';
 import { colors } from './theme/colors';
+import { radius } from './theme/radius';
+import { spacing } from './theme/spacing';
+import { semanticColors } from './theme/semanticColors';
 import { typography } from './theme/typography';
 
 <Meta title='Design System/Tokens' />
@@ -9,7 +12,84 @@ import { typography } from './theme/typography';
 `src/styles/theme/`의 값을 그대로 읽어 그린다. 토큰을 고치면 이 페이지도 따라 바뀐다.
 스타일에 색이나 글자 크기를 직접 쓰지 말고 아래 토큰을 쓴다(`src/components/CLAUDE.md`의 스타일 하드룰).
 
-## 색상
+## 역할별 색상
+
+[모아동 Figma 색상 가이드](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc?node-id=5-12)의 Light 모드를 따른다.
+예를 들어 오류 문구에는 `theme.semanticColors.fg.critical`, 오류 테두리에는 `theme.semanticColors.stroke.critical`을 쓴다.
+두 역할이 현재 같은 빨강을 가리켜도 각각의 용도에 맞춰 선택한다.
+
+<ColorPalette>
+  {Object.entries(semanticColors).map(([group, roles]) => (
+    <ColorItem
+      key={group}
+      title={group}
+      subtitle={`theme.semanticColors.${group}`}
+      colors={roles}
+    />
+  ))}
+</ColorPalette>
+
+- **브랜드 버튼** — [버튼 A안](https://www.figma.com/design/XWVvAAx5BvHlHpuprBRbdc/Color?node-id=58-103)의 추가 버튼은 `bg.brand`, 호버는 `bg.brandHover`를 쓴다. 두 배경 모두 `fg.neutral`로 글자와 아이콘을 표시한다.
+- **브랜드 경계** — 추가와 AI 초안 버튼에 `stroke.brand`를 쓴다. 흰 배경에서 3.48:1, `bg.neutralSubtle` 카드에서 3.19:1이다. 호버 배경을 경계로 쓰면 회색 카드에서 2.95:1로 낮아진다.
+- **기본 화면** — `bg.default` 위에 본문은 `fg.neutral`, 보조 동작은 `fg.neutralSecondary`, 입력 예시는 `fg.placeholder`를 쓴다.
+- **도움말** — `fg.neutralSubtle`은 기본 배경과 `bg.neutralSubtle` 위에서 사용한다. `fg.onDark`는 `bg.neutralSolid` 위에만 쓴다.
+- **입력 경계** — 기본 테두리는 `stroke.neutral`을 쓴다. `stroke.neutralSubtle`은 보조 구분선 전용이다.
+- **오류와 포커스** — 오류 테두리를 유지하고 흰 배경에 2px 간격을 두고 `stroke.focus` 링을 표시한다.
+
+일반 문구는 배경과 4.5:1 이상, 입력 경계와 포커스 링은 3:1 이상의 대비를 유지한다.
+
+## 간격과 모서리 반경
+
+같은 값이어도 함께 변경할 역할끼리 묶는다. 입력 묶음은 `spacing.field.groupGap`, 관리자 공통 섹션 본문은 `spacing.section.contentGap`을 쓴다.
+입력란 좌우 여백은 테두리 안쪽 기준이다. 하단 버튼 영역의 좌우 여백과 기기 안전 영역은 화면에서 지정한다.
+
+<table>
+  <thead>
+    <tr><th>역할</th><th>토큰</th><th>현재 값</th></tr>
+  </thead>
+  <tbody>
+    {[
+      ['라벨과 입력란 사이', 'spacing.field.labelGap', spacing.field.labelGap],
+      ['입력란 아래 안내와 글자 수 간격', 'spacing.field.contentGap', spacing.field.contentGap],
+      ['입력 묶음 사이', 'spacing.field.groupGap', spacing.field.groupGap],
+      ['입력란 좌우 여백', 'spacing.field.horizontalInset', spacing.field.horizontalInset],
+      ['관리자 섹션 본문 항목 사이', 'spacing.section.contentGap', spacing.section.contentGap],
+      ['하단 버튼 영역 위', 'spacing.bottomAction.paddingTop', spacing.bottomAction.paddingTop],
+      ['하단 버튼 영역 아래', 'spacing.bottomAction.paddingBottom', spacing.bottomAction.paddingBottom],
+      ['시맨틱 입력란', 'radius.field', radius.field],
+      ['기본 버튼', 'radius.button', radius.button],
+      ['하단 영역 기본 버튼', 'radius.bottomAction', radius.bottomAction],
+      ['모바일 저장 버튼 (500px 이하)', 'radius.mobileSave', radius.mobileSave],
+    ].map(([role, token, value]) => (
+      <tr key={token}>
+        <td>{role}</td>
+        <td><code>theme.{token}</code></td>
+        <td>{value}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+### 입력 폼 배치
+
+[행사 공지 작성 폼](?path=/story/design-system-event-notice-form--default)에서 한 줄과 여러 줄 입력을 같은 폭으로 배치한 예를 확인할 수 있다.
+
+- **입력란 내부**　두 입력란에 `variant="semantic"`과 `width="100%"`를 지정한다. 라벨 간격 8px, 하단 안내 간격 9px, 좌우 여백 15px와 반경 8px는 컴포넌트가 처리한다. 안내 문구가 길어지면 아래 항목이 밀릴 수 있도록 높이를 고정하지 않는다.
+- **입력란 사이**　부모가 최대 폭을 정하고 세로로 배치한다. 입력 묶음 사이에는 `spacing.field.groupGap`을 쓴다. 같은 16px이라도 관리자 섹션 본문의 `spacing.section.contentGap`과 용도가 다르다.
+- **저장 영역**　이 예제는 본문 안에 버튼을 둔다. PC에서는 오른쪽에 135px, `media.mobile`에서는 가용 폭 전체를 쓴다. 이 폭은 예제의 선택이다. 화면 하단에 고정할 때 쓰는 `spacing.bottomAction`은 적용하지 않는다.
+
+```tsx
+import styled from 'styled-components';
+import { spacing } from '@/styles/theme/spacing';
+
+const Fields = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${spacing.field.groupGap};
+`;
+```
+
+## 원색 팔레트
 
 코드에서는 `colors.<그룹>.<키>`로 쓴다. 예: `colors.primary[900]`, `colors.secondary[1].main`.
 

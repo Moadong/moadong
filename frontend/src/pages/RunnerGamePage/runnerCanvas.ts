@@ -1,4 +1,5 @@
 import { colors } from '@/styles/theme/colors';
+import { DAY_MS, runnerWeekStart } from '@/utils/runnerTime';
 
 export const W = 800;
 export const H = 458;
@@ -382,15 +383,15 @@ export function pad(n: number): string {
   return String(n).padStart(5, '0');
 }
 
-export function getTimeUntilMidnightKST(): string {
-  const KST_OFFSET = 9 * 60 * 60 * 1000;
-  const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  const nowKST = Date.now() + KST_OFFSET;
-  const diff = (MS_PER_DAY - (nowKST % MS_PER_DAY)) % MS_PER_DAY;
-  const h = Math.floor(diff / (1000 * 60 * 60));
+export function getTimeUntilNextMondayKST(): string {
+  const now = Date.now();
+  const diff = runnerWeekStart(now) + 7 * DAY_MS - now;
+  const d = Math.floor(diff / DAY_MS);
+  const h = Math.floor((diff % DAY_MS) / (1000 * 60 * 60));
   const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
   const s = Math.floor((diff % (1000 * 60)) / 1000);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const hms = [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+  return d > 0 ? `${d}일 ${hms}` : hms;
 }
 
 const NEW_BEST_COLOR = colors.secondary[5].main;

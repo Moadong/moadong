@@ -83,3 +83,56 @@ describe('useAutoGrow', () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
   });
 });
+
+it('별도 측정 중 실제 입력란의 높이와 포커스를 유지하고 줄바꿈과 삭제를 반영한다', () => {
+  const Field = ({ value }: { value: string }) => (
+    <textarea
+      aria-label='본문'
+      className='intro-body'
+      style={{ width: '312.5px' }}
+      rows={2}
+      placeholder='안내'
+      ref={useAutoGrow(value, 'mirror')}
+      value={value}
+      readOnly
+    />
+  );
+  const { rerender, getByLabelText } = render(<Field value='소개' />);
+  const field = getByLabelText('본문') as HTMLTextAreaElement;
+  field.style.height = '722px';
+  field.focus();
+  let height = 722;
+  const changes = new MutationObserver(() => {});
+  changes.observe(field, { attributes: true, attributeFilter: ['style'] });
+  const getter = jest
+    .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+    .mockImplementation(function (this: HTMLTextAreaElement) {
+      expect(this).not.toBe(field);
+      expect(this).toHaveAttribute('aria-hidden', 'true');
+      expect(this).not.toHaveAttribute('name');
+      expect(this.className).toBe(field.className);
+      expect(this.style.width).toBe(getComputedStyle(field).width);
+      expect(this.placeholder).toBe(field.placeholder);
+      expect(this.rows).toBe(2);
+      expect(field.style.height).not.toBe('auto');
+      return height;
+    });
+  try {
+    for (const [value, next] of [
+      ['수정', 722],
+      ['추가\n', 746],
+      ['', 74],
+    ] as const) {
+      height = next;
+      rerender(<Field value={value} />);
+      expect(field.style.height).toBe(next + 'px');
+      if (next === 722) expect(changes.takeRecords()).toHaveLength(0);
+      expect(field).toHaveFocus();
+      expect(document.querySelectorAll('textarea')).toHaveLength(1);
+    }
+    expect(getter).toHaveBeenCalledTimes(3);
+  } finally {
+    getter.mockRestore();
+    changes.disconnect();
+  }
+});

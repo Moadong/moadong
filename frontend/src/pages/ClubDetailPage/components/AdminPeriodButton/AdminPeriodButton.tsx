@@ -12,11 +12,16 @@ import * as Styled from './AdminPeriodButton.styles';
 
 interface AdminPeriodButtonProps {
   clubDetail: ClubDetail;
+  isPeriodModalOpen: boolean;
+  onEditingChange: (open: boolean) => void;
 }
 
-const AdminPeriodButton = ({ clubDetail }: AdminPeriodButtonProps) => {
+const AdminPeriodButton = ({
+  clubDetail,
+  isPeriodModalOpen,
+  onEditingChange,
+}: AdminPeriodButtonProps) => {
   const trackEvent = useMixpanelTrack();
-  const [isPeriodModalOpen, setIsPeriodModalOpen] = useState(false);
   const [isSuccessToastOpen, setIsSuccessToastOpen] = useState(false);
 
   const { recruitmentStatus } = clubDetail;
@@ -57,7 +62,7 @@ const AdminPeriodButton = ({ clubDetail }: AdminPeriodButtonProps) => {
             trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_CHANGE_BUTTON_CLICKED, {
               club_id: clubDetail.id,
             });
-            setIsPeriodModalOpen(true);
+            onEditingChange(true);
           }}
         >
           모집 기간 변경
@@ -66,7 +71,7 @@ const AdminPeriodButton = ({ clubDetail }: AdminPeriodButtonProps) => {
 
       <RecruitmentPeriodModal
         isOpen={isPeriodModalOpen}
-        onClose={() => setIsPeriodModalOpen(false)}
+        onClose={() => onEditingChange(false)}
         clubDetail={clubDetail}
         onSuccess={() => setIsSuccessToastOpen(true)}
       />
