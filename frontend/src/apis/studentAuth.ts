@@ -1,11 +1,15 @@
 import API_BASE_URL from '@/constants/api';
-import { GOOGLE_CLIENT_ID, KAKAO_CLIENT_ID } from '@/constants/oauthClient';
+import {
+  APPLE_CLIENT_ID,
+  GOOGLE_CLIENT_ID,
+  KAKAO_CLIENT_ID,
+} from '@/constants/oauthClient';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { createUuid } from '@/utils/createUuid';
 import { handleResponse } from './utils/apiHelpers';
 import { fetchWithTimeout } from './utils/fetchWithTimeout';
 
-export type OAuthProvider = 'kakao' | 'google';
+export type OAuthProvider = 'kakao' | 'google' | 'apple';
 
 interface OAuthCallbackResponse {
   accessToken: string;
@@ -29,6 +33,12 @@ const OAUTH_PROVIDERS: Record<OAuthProvider, OAuthProviderConfig> = {
     authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     clientId: GOOGLE_CLIENT_ID,
     extraParams: { scope: 'openid' },
+  },
+  apple: {
+    authUrl: 'https://appleid.apple.com/auth/authorize',
+    clientId: APPLE_CLIENT_ID,
+    // 콜백은 쿼리로 코드를 읽는다. Apple에서 이름이나 이메일을 요청하면 form_post 처리가 필요하다.
+    extraParams: { response_mode: 'query' },
   },
 };
 

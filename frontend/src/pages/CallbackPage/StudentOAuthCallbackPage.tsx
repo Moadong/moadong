@@ -6,7 +6,7 @@ import {
 } from '@/apis/studentAuth';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 
-const VALID_PROVIDERS: OAuthProvider[] = ['kakao', 'google'];
+const VALID_PROVIDERS: OAuthProvider[] = ['kakao', 'google', 'apple'];
 
 const isOAuthProvider = (value: string | null): value is OAuthProvider =>
   VALID_PROVIDERS.includes(value as OAuthProvider);
