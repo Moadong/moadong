@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { NetworkError } from '@/errors';
 import { secureFetch } from './secureFetch';
 
 // constants/api가 import.meta를 쓰는데 jest에서 파싱되지 않는다
@@ -23,6 +24,18 @@ beforeEach(() => {
 });
 
 describe('secureFetch', () => {
+  it('#2715 첫 소유자 조회의 네트워크 오류를 그대로 전파하고 PATCH를 보내지 않는다', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    await expect(
+      secureFetch('http://localhost:3000/api/club/info', {
+        method: 'PATCH',
+        expectedClubId: 'a'.repeat(24),
+      }),
+    ).rejects.toBeInstanceOf(NetworkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+  });
+
   it('401이면 토큰을 갱신하고 새 토큰으로 다시 보낸다', async () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse({}, 401))

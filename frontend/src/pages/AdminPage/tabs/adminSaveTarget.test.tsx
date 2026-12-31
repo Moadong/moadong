@@ -354,7 +354,7 @@ describe('#2715 관리자 저장 대상', () => {
   });
 });
 
-it('#2715 갱신된 토큰 소유자 확인이 실패하면 재전송하지 않고 초안을 잠근다', async () => {
+it('#2715 갱신된 토큰 소유자 조회가 503이면 초안을 보존하고 직접 재시도할 수 있다', async () => {
   const form = editInfo();
   const calls: string[] = [];
   fetchMock.mockResponse(async (request) => {
@@ -372,7 +372,13 @@ it('#2715 갱신된 토큰 소유자 확인이 실패하면 재전송하지 않�
   expect(calls.filter((path) => path === '/api/club/info')).toHaveLength(1);
   expect(localStorage.getItem(tokenKey)).toBe('token-a');
   expect(form.result.current.draft.introduction).toBe('A 초안');
-  expect(form.result.current.resume).toEqual(expect.any(Function));
+  const api = serve({ refreshTo: 'recovered' });
+  await form.submit();
+  expect(api.patches.map((p) => p.token)).toEqual([
+    'Bearer token-a',
+    'Bearer recovered',
+  ]);
+  expect(form.saved).toHaveBeenCalledTimes(1);
 });
 
 it('#2715 갱신 결과가 B이면 토큰을 교체하지 않고 모집 초안을 잠근다', async () => {

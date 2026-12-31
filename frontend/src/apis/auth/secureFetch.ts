@@ -2,10 +2,12 @@ import { refreshAccessToken } from '@/apis/auth/refreshAccessToken';
 import { fetchWithTimeout } from '@/apis/utils/fetchWithTimeout';
 import API_BASE_URL from '@/constants/api';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { NetworkError } from '@/errors';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
 import {
   AdminSessionChanged,
   assertSession,
+  AuthCheckUnavailable,
   confirmOwner,
   rotateToken,
   sessionRevision,
@@ -15,22 +17,22 @@ import {
 
 // 후보 토큰으로 직접 조회한다. 여기서 secureFetch를 호출하면 갱신이 재귀한다.
 async function verifyToken(token: string, clubId: string) {
-  try {
-    const response = await fetchWithTimeout(
-      API_BASE_URL + '/auth/user/find/club',
-      {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + token },
-        credentials: 'include',
-      },
-    );
-    if (response.status === 401) return false;
-    if (!response.ok) throw new AdminSessionChanged();
-    const body = await response.json();
-    if (body?.data?.clubId !== clubId) throw new AdminSessionChanged();
-  } catch {
-    throw new AdminSessionChanged();
-  }
+  const response = await fetchWithTimeout(
+    API_BASE_URL + '/auth/user/find/club',
+    {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+      credentials: 'include',
+    },
+  );
+  if (response.status === 401) return false;
+  if (response.status === 403) throw new AdminSessionChanged();
+  if (!response.ok) throw new AuthCheckUnavailable();
+  const body = await response.json().catch(() => null);
+  const actual = body?.data?.clubId;
+  if (typeof actual !== 'string' || !actual.trim())
+    throw new AuthCheckUnavailable();
+  if (actual !== clubId) throw new AdminSessionChanged();
   return true;
 }
 
@@ -42,9 +44,10 @@ async function refresh(revision: number, expectedClubId?: string) {
   let fresh: string;
   try {
     fresh = await refreshAccessToken();
-    if (!fresh || typeof fresh !== 'string') throw new Error('토큰 누락');
   } catch (error) {
     assertSession(revision);
+    if (error instanceof NetworkError || error instanceof AuthCheckUnavailable)
+      throw error;
     startSession(null);
     throw new Error('REFRESH_FAILED: ' + (error as Error).message);
   }
@@ -83,7 +86,7 @@ export const secureFetch = async (
     );
   };
 
-  // 직접 진입한 상세 모달 등 아직 이 토큰의 소유자를 확인하지 않은 경우.
+  // 저장 대상 ID가 있는 요청은 현재 토큰의 소유자와 일치할 때만 보낸다.
   let expired = false;
   if ('expectedClubId' in options) {
     if (
@@ -94,6 +97,7 @@ export const secureFetch = async (
       throw new AdminSessionChanged();
     const owner = verifiedOwner();
     if (owner && owner !== expectedClubId) throw new AdminSessionChanged();
+    // 상세 페이지에 직접 진입한 경우 등 아직 소유자를 모를 때만 조회한다.
     if (!owner) {
       expired = !(await verifyToken(accessToken, expectedClubId));
       if (!expired) confirmOwner(revision, expectedClubId);

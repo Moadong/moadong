@@ -1,5 +1,11 @@
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 
+export class AuthCheckUnavailable extends Error {
+  constructor() {
+    super('계정을 확인할 수 없어요. 잠시 후 다시 시도해주세요.');
+  }
+}
+
 export class AdminSessionChanged extends Error {
   constructor() {
     super('계정이 변경됐어요. 편집하던 계정으로 다시 로그인해 주세요.');
@@ -27,7 +33,8 @@ export function startSession(next: string | null, clubId?: string) {
 }
 
 export function sessionRevision() {
-  // storage 이벤트보다 먼저 저장하거나 응답이 도착할 수 있다.
+  // storage 이벤트보다 저장이나 응답이 빠를 수 있어 읽을 때도 토큰을 동기화한다.
+  // 변경이 감지되면 소유자를 초기화하고 버전을 올린다. 구독자 통지는 이벤트에서 한다.
   const current = localStorage.getItem(key);
   if (current !== token) {
     token = current;
