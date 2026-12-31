@@ -1,5 +1,7 @@
 export const STORAGE_KEYS = {
   ACCESS_TOKEN: 'accessToken',
+  ADMIN_REFRESH_LEASE: 'adminRefreshLease',
+  ADMIN_TOKEN_ROTATION: 'adminTokenRotation',
   /** 우체통용 익명 학생 토큰. 만료가 없어 refresh 흐름 대신 401 시 재발급만 한다 */
   STUDENT_ACCESS_TOKEN: 'studentAccessToken',
   /** 소셜 로그인(카카오·구글)으로 인증된 학생 OAuth 토큰 */

@@ -34,12 +34,12 @@ export default function ClubConflictDialog({
         <Styled.Label>내 초안</Styled.Label>
         <Styled.Value tabIndex={0}>{mine || '(비어 있음)'}</Styled.Value>
         <Styled.Actions>
-          <Styled.Choice $choice='latest' onClick={() => choose('latest')}>
+          <Styled.Action onClick={() => choose('latest')}>
             최신 내용 사용
-          </Styled.Choice>
-          <Styled.Choice $choice='mine' onClick={() => choose('mine')}>
+          </Styled.Action>
+          <Styled.Action $primary onClick={() => choose('mine')}>
             내 초안 유지
-          </Styled.Choice>
+          </Styled.Action>
         </Styled.Actions>
       </Styled.Panel>
     </Modal>

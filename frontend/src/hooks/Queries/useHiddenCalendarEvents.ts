@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchHiddenCalendarEvents,
   hideCalendarEvent,
   unhideCalendarEvent,
 } from '@/apis/hiddenCalendarEvents';
 import { queryKeys } from '@/constants/queryKeys';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import type { HiddenCalendarEvent } from '@/types/club';
 
 export const useGetHiddenCalendarEvents = () => {
@@ -17,7 +18,7 @@ export const useGetHiddenCalendarEvents = () => {
 
 export const useHideCalendarEvent = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (input: HiddenCalendarEvent) => hideCalendarEvent(input),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -32,7 +33,7 @@ export const useHideCalendarEvent = () => {
 
 export const useUnhideCalendarEvent = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (input: HiddenCalendarEvent) => unhideCalendarEvent(input),
     onSuccess: () => {
       queryClient.invalidateQueries({

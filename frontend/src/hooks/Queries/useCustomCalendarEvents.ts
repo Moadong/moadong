@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createCustomCalendarEvent,
   deleteCustomCalendarEvent,
@@ -6,6 +6,7 @@ import {
   updateCustomCalendarEvent,
 } from '@/apis/customCalendarEvents';
 import { queryKeys } from '@/constants/queryKeys';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import type {
   CustomCalendarEventInput,
   DeleteCustomCalendarEventOptions,
@@ -21,7 +22,7 @@ export const useGetCustomCalendarEvents = () => {
 
 export const useCreateCustomCalendarEvent = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (input: CustomCalendarEventInput) =>
       createCustomCalendarEvent(input),
     onSuccess: () => {
@@ -37,7 +38,7 @@ export const useCreateCustomCalendarEvent = () => {
 
 export const useUpdateCustomCalendarEvent = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: ({
       eventId,
       input,
@@ -58,7 +59,7 @@ export const useUpdateCustomCalendarEvent = () => {
 
 export const useDeleteCustomCalendarEvent = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: ({
       eventId,
       options,

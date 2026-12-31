@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { allowPersonalInformation } from '@/apis/auth';
+import { assertSessionRevision } from '@/apis/auth/adminSession';
 import Button from '@/components/common/Button/Button';
 import Modal from '@/components/common/Modal/Modal';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { useAdminSession } from '@/hooks/useAdminSession';
 import * as Styled from './PersonalInfoConsentModal.styles';
 
 const GUIDE_ITEMS = [
@@ -26,13 +28,15 @@ const PersonalInfoConsentModal = ({
   clubName,
   onConsent,
 }: PersonalInfoConsentModalProps) => {
+  const revision = useAdminSession();
   const [loading, setLoading] = useState(false);
 
   const handleConsent = async () => {
     if (loading) return;
     setLoading(true);
     try {
-      await allowPersonalInformation();
+      await allowPersonalInformation(revision);
+      assertSessionRevision(revision);
       localStorage.setItem(STORAGE_KEYS.HAS_CONSENTED_PERSONAL_INFO, 'true');
       onConsent();
     } catch (error) {

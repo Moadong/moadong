@@ -11,7 +11,9 @@ import { useAdminClubStore } from '@/store/useAdminClubStore';
 
 const useAuth = () => {
   const [isLoading, setIsLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authenticatedRevision, setAuthenticatedRevision] = useState<
+    number | null
+  >(null);
   const setClubId = useAdminClubStore((state) => state.setClubId);
 
   useEffect(() => {
@@ -23,7 +25,7 @@ const useAuth = () => {
         if (!active) return;
         confirmOwner(revision, clubId);
         setClubId(clubId);
-        setIsAuthenticated(true);
+        setAuthenticatedRevision(revision);
       } catch (error) {
         if (!active) return;
         if (
@@ -33,7 +35,7 @@ const useAuth = () => {
           // 이전 세션의 응답으로 새 로그인 상태를 지우지 않는다.
           if (retry) void checkAuth(false);
           else {
-            setIsAuthenticated(false);
+            setAuthenticatedRevision(null);
             setIsLoading(false);
           }
           return;
@@ -46,7 +48,7 @@ const useAuth = () => {
           )
         )
           setClubId(null);
-        setIsAuthenticated(false);
+        setAuthenticatedRevision(null);
       }
       setIsLoading(false);
     };
@@ -57,7 +59,12 @@ const useAuth = () => {
     };
   }, [setClubId]);
 
-  return { isLoading, isAuthenticated };
+  return {
+    isLoading,
+    isAuthenticated: authenticatedRevision !== null,
+    authenticatedRevision,
+    resumeSession: setAuthenticatedRevision,
+  };
 };
 
 export default useAuth;

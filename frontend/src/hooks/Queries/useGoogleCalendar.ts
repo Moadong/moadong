@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   disconnectGoogleCalendar,
   fetchGoogleCalendarEvents,
@@ -7,6 +7,7 @@ import {
 } from '@/apis/calendarOAuth';
 import { queryKeys } from '@/constants/queryKeys';
 import { ApiError } from '@/errors';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import type { GoogleCalendarListResponse } from '@/types/google';
 
 // 연동 이력이 아예 없는 경우. 에러가 아니라 "연결 안 됨" 상태로 처리한다.
@@ -55,7 +56,7 @@ export const useGetGoogleCalendarEvents = (
 
 export const useSelectGoogleCalendar = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: ({
       calendarId,
       calendarName,
@@ -76,7 +77,7 @@ export const useSelectGoogleCalendar = () => {
 
 export const useDisconnectGoogleCalendar = () => {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useAdminMutation({
     mutationFn: disconnectGoogleCalendar,
     onSuccess: () => {
       queryClient.invalidateQueries({

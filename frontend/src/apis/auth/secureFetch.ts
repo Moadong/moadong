@@ -1,80 +1,105 @@
 import { refreshAccessToken } from '@/apis/auth/refreshAccessToken';
 import { fetchWithTimeout } from '@/apis/utils/fetchWithTimeout';
-import API_BASE_URL from '@/constants/api';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { NetworkError } from '@/errors';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
 import {
   AdminSessionChanged,
   assertSession,
+  assertSessionAndCheckStartingToken,
+  assertSessionRevision,
   AuthCheckUnavailable,
   confirmOwner,
+  currentSessionToken,
   rotateToken,
   sessionRevision,
   startSession,
   verifiedOwner,
 } from './adminSession';
+import { withRefreshLock } from './refreshLock';
+import { verifyToken } from './verifyToken';
 
-// 후보 토큰으로 직접 조회한다. 여기서 secureFetch를 호출하면 갱신이 재귀한다.
-async function verifyToken(token: string, clubId: string) {
-  const response = await fetchWithTimeout(
-    API_BASE_URL + '/auth/user/find/club',
-    {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token },
-      credentials: 'include',
-    },
-  );
-  if (response.status === 401) return false;
-  if (response.status === 403) throw new AdminSessionChanged();
-  if (!response.ok) throw new AuthCheckUnavailable();
-  const body = await response.json().catch(() => null);
-  const actual = body?.data?.clubId;
-  if (typeof actual !== 'string' || !actual.trim())
-    throw new AuthCheckUnavailable();
-  if (actual !== clubId) throw new AdminSessionChanged();
-  return true;
-}
+const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-let pending:
-  | { revision: number; promise: ReturnType<typeof refresh> }
-  | undefined;
+let pending: { revision: number; promise: Promise<number> } | undefined;
 
-async function refresh(revision: number, expectedClubId?: string) {
+async function refreshCurrent(
+  revision: number,
+  previous: string | null,
+  expectedClubId?: string,
+) {
+  // 다른 탭에서 이미 검증된 갱신이 끝났다면 늦은 성공·실패로 덮어쓰지 않는다.
+  const replaced = async () =>
+    (await currentSessionToken(revision)) !== previous;
+  if (await replaced()) return revision;
   let fresh: string;
   try {
     fresh = await refreshAccessToken();
   } catch (error) {
-    assertSession(revision);
+    if (await replaced()) return revision;
     if (error instanceof NetworkError || error instanceof AuthCheckUnavailable)
       throw error;
+    if (!assertSessionAndCheckStartingToken(revision, previous))
+      return revision;
     startSession(null);
     throw new Error('REFRESH_FAILED: ' + (error as Error).message);
   }
-  assertSession(revision);
+  if (await replaced()) return revision;
   // 공개 상세에서 소유자 확인과 일반 요청의 401이 겹쳐도 다른 계정의 토큰을 먼저 설치하지 않는다.
   // 저장된 ID는 검증 조건으로만 사용한다. 확인에 성공한 토큰에만 소유자를 연결한다.
   const owner =
     verifiedOwner() ?? expectedClubId ?? useAdminClubStore.getState().clubId;
   if (!owner) {
     // 소유자가 불명확한 갱신은 새 세션이다. 이전 토큰으로 시작한 계정 조회 결과를 버린다.
+    if (!assertSessionAndCheckStartingToken(revision, previous))
+      return revision;
     startSession(fresh);
-    return { token: fresh, revision: sessionRevision() };
+    return sessionRevision();
   }
-  if (!(await verifyToken(fresh, owner))) throw new AdminSessionChanged();
+  let valid: boolean;
+  try {
+    valid = await verifyToken(fresh, owner);
+  } catch (error) {
+    if (await replaced()) return revision;
+    throw error;
+  }
+  if (await replaced()) return revision;
+  if (!assertSessionAndCheckStartingToken(revision, previous)) return revision;
+  if (!valid) throw new AdminSessionChanged();
   confirmOwner(revision, owner);
   rotateToken(revision, fresh);
-  return { token: fresh, revision };
+  return revision;
+}
+
+// 응답이 도착한 시점에 진행 중인 소유자 확인을 기다린다.
+// 확인 불가 상태에서도 이미 성공한 변경을 실패로 바꿔 재제출을 유도하지 않는다.
+async function checkResponseSession(
+  revision: number,
+  response: Response,
+  method = 'GET',
+) {
+  try {
+    await currentSessionToken(revision);
+  } catch (error) {
+    const canKeepResponse =
+      error instanceof AuthCheckUnavailable &&
+      response.ok &&
+      MUTATION_METHODS.has(method.toUpperCase());
+    if (!canKeepResponse) throw error;
+  }
+  assertSessionRevision(revision);
 }
 
 export const secureFetch = async (
   input: RequestInfo,
-  options: RequestInit & { expectedClubId?: string } = {},
+  options: RequestInit & {
+    expectedClubId?: string;
+    expectedRevision?: number;
+  } = {},
   timeoutMs?: number,
 ): Promise<Response> => {
-  const { expectedClubId, ...init } = options;
-  const revision = sessionRevision();
-  const accessToken = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+  const { expectedClubId, expectedRevision, ...init } = options;
+  const revision = expectedRevision ?? sessionRevision();
+  const accessToken = await currentSessionToken(revision);
   const send = (token: string | null, active = revision) => {
     assertSession(active);
     const headers = new Headers(init.headers);
@@ -106,28 +131,31 @@ export const secureFetch = async (
 
   if (!expired) {
     const response = await send(accessToken);
-    assertSession(revision);
-    if (response.status !== 401) return response;
+    if (response.status !== 401) {
+      await checkResponseSession(revision, response, init.method);
+      return response;
+    }
   }
 
   // 한 세션의 동시 401은 갱신을 공유한다. 늦게 온 401은 이미 갱신된 토큰을 사용한다.
-  assertSession(revision);
-  let next = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+  const current = await currentSessionToken(revision);
   let active = revision;
-  if (next === accessToken) {
+  if (current === accessToken) {
     if (pending?.revision !== revision) {
       pending = {
         revision,
-        promise: refresh(revision, expectedClubId).finally(() => {
+        promise: withRefreshLock(() =>
+          refreshCurrent(revision, accessToken, expectedClubId),
+        ).finally(() => {
           if (pending?.revision === revision) pending = undefined;
         }),
       };
     }
     const refreshed = await pending.promise;
-    next = refreshed.token;
-    if (!expectedClubId) active = refreshed.revision;
+
+    if (!expectedClubId && expectedRevision === undefined) active = refreshed;
   }
-  assertSession(active);
+  const next = await currentSessionToken(active);
   if (expectedClubId && !verifiedOwner()) {
     if (!next || !(await verifyToken(next, expectedClubId)))
       throw new AdminSessionChanged();
@@ -136,7 +164,7 @@ export const secureFetch = async (
   if (expectedClubId && verifiedOwner() !== expectedClubId)
     throw new AdminSessionChanged();
   const response = await send(next, active);
-  assertSession(active);
+  await checkResponseSession(active, response, init.method);
   if (expectedClubId && response.status === 401)
     throw new AdminSessionChanged();
   return response;

@@ -1,5 +1,10 @@
 import { useLocation } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  assertSession,
+  currentSessionToken,
+  sessionRevision,
+} from '@/apis/auth/adminSession';
 import { uploadToStorage } from '@/apis/image';
 import {
   createPromotionArticle,
@@ -10,6 +15,7 @@ import {
 } from '@/apis/promotion';
 import { queryKeys } from '@/constants/queryKeys';
 import { ALLOWED_IMAGE_TYPES } from '@/constants/uploadLimit';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import {
   CreatePromotionArticleRequest,
   PromotionArticle,
@@ -34,7 +40,7 @@ export const useGetPromotionArticles = ({ poll = true } = {}) => {
 export const useCreatePromotionArticle = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (payload: CreatePromotionArticleRequest) =>
       createPromotionArticle(payload),
     onSuccess: () => {
@@ -51,7 +57,7 @@ export const useCreatePromotionArticle = () => {
 export const useUpdatePromotionArticle = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: ({
       articleId,
       payload,
@@ -73,7 +79,7 @@ export const useUpdatePromotionArticle = () => {
 export const useDeletePromotionArticle = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useAdminMutation({
     mutationFn: (articleId: string) => deletePromotionArticle(articleId),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -98,7 +104,7 @@ export interface PromotionImageUploadResult {
  * (useCreatePromotionArticle·useUpdatePromotionArticle)에서 한다.
  */
 export const useUploadPromotionImages = () =>
-  useMutation({
+  useAdminMutation({
     mutationFn: async (files: File[]): Promise<PromotionImageUploadResult> => {
       if (files.length === 0) return { uploaded: [], failedFiles: [] };
 
@@ -110,6 +116,7 @@ export const useUploadPromotionImages = () =>
           ? file.type
           : 'image/jpeg',
       }));
+      const revision = sessionRevision();
       const presignedList = await getPromotionImageUploadUrls(requests);
       if (!presignedList) {
         throw new Error('홍보 이미지 업로드 URL 생성 실패');
@@ -117,6 +124,8 @@ export const useUploadPromotionImages = () =>
 
       // 발급이 실패했거나 응답이 짧아 presignedUrl이 없는 항목은 PUT을 건너뛰고 실패로 센다.
       // 콜백이 async여야 throw가 map 밖으로 새지 않고 그 파일의 rejection으로만 잡힌다.
+      await currentSessionToken(revision);
+      assertSession(revision);
       const results = await Promise.allSettled(
         files.map(async (file, i) => {
           const presigned = presignedList[i];

@@ -5,6 +5,7 @@ import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConfl
 import ClubSessionDialog from '@/components/common/ClubSessionDialog/ClubSessionDialog';
 import InputField from '@/components/common/InputField/InputField';
 import Modal from '@/components/common/Modal/Modal';
+import RotationNotice from '@/components/common/RotationNotice/RotationNotice';
 import ToggleButton from '@/components/common/ToggleButton/ToggleButton';
 import {
   FAR_FUTURE_YEAR,
@@ -234,7 +235,8 @@ function PeriodEditor({
     save({ period: { start: currentStart, end: newEnd }, actionType, days });
   };
 
-  if (guard.isLocked) return <ClubSessionDialog resume={guard.resume} />;
+  if (!isAdminVerified || guard.isLocked)
+    return <ClubSessionDialog resume={guard.resume} />;
   if (conflict === 'open' && retry) {
     return (
       <ClubConflictDialog
@@ -263,7 +265,7 @@ function PeriodEditor({
     return '→ 날짜 미리보기';
   };
 
-  return (
+  const editor = (
     <Modal isOpen onClose={handleClose}>
       <Styled.Dialog
         role='dialog'
@@ -383,6 +385,8 @@ function PeriodEditor({
       </Styled.Dialog>
     </Modal>
   );
+  // 입력 상태는 PeriodEditor에 남겨 두고 재확인 중에는 모달의 키보드 처리만 교체한다.
+  return <RotationNotice>{editor}</RotationNotice>;
 }
 
 export default RecruitmentPeriodModal;

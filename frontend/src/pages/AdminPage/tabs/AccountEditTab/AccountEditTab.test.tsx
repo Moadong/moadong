@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { changePassword } from '@/apis/auth';
+import { sessionRevision } from '@/apis/auth/adminSession';
 import { ADMIN_EVENT } from '@/constants/eventName';
 import { theme } from '@/styles/theme';
 import AccountEditTab from './AccountEditTab';
@@ -80,7 +81,10 @@ describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
     await user.click(confirm);
     await user.keyboard('{Enter}');
     expect(changePassword).toHaveBeenCalledTimes(1);
-    expect(changePassword).toHaveBeenCalledWith({ password: valid });
+    expect(changePassword).toHaveBeenCalledWith(
+      { password: valid },
+      sessionRevision(),
+    );
   });
 
   it('저장 중 중복 요청을 막고 성공하면 입력을 비우고 길이만 기록한다', async () => {
@@ -95,7 +99,10 @@ describe.each([1280, 390])('비밀번호 수정 (%ipx)', (width) => {
     await waitFor(() => expect(password).toHaveValue(''));
     expect(confirm).toHaveValue('');
     expect(changePassword).toHaveBeenCalledTimes(1);
-    expect(changePassword).toHaveBeenCalledWith({ password: valid });
+    expect(changePassword).toHaveBeenCalledWith(
+      { password: valid },
+      sessionRevision(),
+    );
     expect(mockTrack).toHaveBeenCalledWith(
       ADMIN_EVENT.PASSWORD_CHANGE_BUTTON_CLICKED,
       {
@@ -154,7 +161,11 @@ it('PC에서 빈 값으로 제출하면 안내하고 저장 실패 시 재입력
   jest.mocked(changePassword).mockResolvedValueOnce(undefined);
   fireEvent.click(submit);
   expect(changePassword).toHaveBeenCalledTimes(2);
-  expect(changePassword).toHaveBeenNthCalledWith(2, { password: valid });
+  expect(changePassword).toHaveBeenNthCalledWith(
+    2,
+    { password: valid },
+    sessionRevision(),
+  );
   await waitFor(() => expect(password).toHaveValue(''));
   expect(confirm).toHaveValue('');
 });

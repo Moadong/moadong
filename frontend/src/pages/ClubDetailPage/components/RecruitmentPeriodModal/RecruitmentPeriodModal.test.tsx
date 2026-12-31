@@ -1,3 +1,5 @@
+import { act } from '@testing-library/react';
+import { retryRotation, startSession } from '@/apis/auth/adminSession';
 import { adminClubId, signInAdmin } from '@/mocks/adminSession';
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -326,4 +328,30 @@ describe('#2715 모집 기간 저장 대상', () => {
       },
     ]);
   });
+});
+
+it('공개 상세에서 관리자 재확인 후 입력한 연장 일수를 유지하고 자동 저장하지 않는다', async () => {
+  const token = (n: number) =>
+    'mock.' + btoa(JSON.stringify({ sub: 'A', n })) + '.mock';
+  startSession(token(1), adminClubId);
+  openModal();
+  extendPeriod();
+  fetchMock
+    .mockResponseOnce('{}', { status: 503 })
+    .mockResponseOnce(JSON.stringify({ data: { clubId: adminClubId } }));
+  localStorage.setItem('adminTokenRotation', 'next');
+  localStorage.setItem('accessToken', token(2));
+  await act(async () => {
+    await retryRotation();
+  });
+  fireEvent.click(
+    screen.getByRole('button', { name: '로그인 상태 다시 확인' }),
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText('기간 연장 일수')).toHaveValue('3'),
+  );
+  expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual([
+    'POST',
+    'POST',
+  ]);
 });
