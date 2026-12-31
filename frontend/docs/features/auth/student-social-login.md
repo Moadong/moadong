@@ -18,7 +18,9 @@
 
 BE는 OAuth URL 반환 API를 제공하지 않는다. FE가 `VITE_KAKAO_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID` 환경변수로 URL을 직접 조립한다. `redirectUri`는 `window.location.origin + /login/callback`으로 고정하며, BE 콜백 API 호출 시에도 동일한 값을 전달한다 (provider 토큰 교환 시 BE가 사용).
 
-## 비고: 소셜 로그인은 필수가 아님 (앱 FCM 의존성)
+## 네이티브 연동 전의 임시 동작
+
+[학생 웹 공개 범위와 앱 로그인 정책](../../../../docs/superpowers/specs/2026-12-31-student-login-policy-design.md)에 따라 연동 후에는 기존·신규 앱 사용자 모두 로그인해야 한다. 아래는 전환 전까지 유지하는 동작이다.
 
 앱 사용자는 `injectedJavaScriptBeforeContentLoaded`로 웹뷰에 학생 토큰을 주입하고, 그 토큰으로 FCM 디바이스 토큰을 백엔드 사용자 신원에 등록한다. 앱은 자체 로그인 흐름이 없고 모든 사용자가 그 경로로 푸시 알림을 받기 때문에, 소셜 로그인을 강제하면 FCM 등록이 끊어져 기존 앱 사용자에게 푸시가 가지 않는다.
 
