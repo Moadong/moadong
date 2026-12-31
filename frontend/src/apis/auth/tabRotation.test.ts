@@ -445,3 +445,48 @@ it.each(['initial', 'retry', 'body', 'unavailable'])(
     ).toHaveLength(phase === 'retry' ? 2 : 1);
   },
 );
+
+it.each([true, false])(
+  '갱신 확인 중 같은 토큰으로 다시 로그인하면 이전 요청을 막고 확인 상태를 종료한다 (선조회 %s)',
+  async (readFirst) => {
+    const revision = sessionRevision();
+    let finish!: (value: Response) => void;
+    request.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    change(next);
+    const pending = retryRotation();
+    expect(rotationStatus()).toBe('checking');
+    // 같은 값을 다시 기록하면 accessToken storage 이벤트는 발생하지 않는다.
+    localStorage.removeItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION);
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: STORAGE_KEYS.ADMIN_TOKEN_ROTATION,
+        oldValue: 'round2',
+      }),
+    );
+    if (readFirst) sessionRevision();
+    finish(response(id));
+    await pending;
+    expect(rotationStatus()).toBe('ready');
+    expect(() => assertSession(revision)).toThrow(AdminSessionChanged);
+    expect(verifiedOwner()).toBeUndefined();
+    assertSession(sessionRevision());
+    expect(request).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('검증 중 마커만 다시 바뀌면 최신 확인 결과를 기다린다', async () => {
+  const revision = sessionRevision();
+  request
+    .mockResolvedValueOnce(response('other'))
+    .mockResolvedValueOnce(response(id));
+  change(next);
+  localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'round3');
+  await waitFor(() => expect(rotationStatus()).toBe('ready'));
+  expect(request).toHaveBeenCalledTimes(2);
+  assertSession(revision);
+  expect(verifiedOwner()).toBe(id);
+});

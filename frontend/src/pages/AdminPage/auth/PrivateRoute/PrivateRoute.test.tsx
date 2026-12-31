@@ -20,6 +20,10 @@ it.each([
   'club-intro',
   'club-info',
   'recruit-edit',
+  'club-info/',
+  'club-intro/',
+  'recruit-edit/',
+  'recruit-edit/extra',
 ])('%s 계정 전환 시 기존 초안 보호 화면만 유지한다', async (path) => {
   startSession('A');
   render(
@@ -30,7 +34,9 @@ it.each([
   await screen.findByText('기존 관리자 화면');
   act(() => startSession('B'));
   expect(!!screen.queryByText('기존 관리자 화면')).toBe(
-    ['club-intro', 'club-info', 'recruit-edit'].includes(path),
+    ['club-intro', 'club-info', 'recruit-edit'].includes(
+      path.replace(/\/$/, ''),
+    ),
   );
 });
 
@@ -76,7 +82,7 @@ it('계정 변경 후 다른 메뉴에서 뒤로 가도 잠긴 편집기를 다�
   }
   startSession('A');
   render(
-    <MemoryRouter initialEntries={['/admin/club-intro']}>
+    <MemoryRouter initialEntries={['/admin/club-intro/']}>
       <Back />
       <PrivateRoute>
         <Link to='/admin/account-edit'>메뉴 이동</Link>

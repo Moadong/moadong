@@ -134,7 +134,11 @@ export function rotateToken(expected: number, next: string) {
 }
 
 // 검증은 탭별로 진행한다. 같은 사용자라도 서버가 소유자를 확인하기 전에는 전송하지 않는다.
-function checkRotation(value: string, marker: string, clubId: string) {
+function checkRotation(
+  value: string,
+  marker: string,
+  clubId: string,
+): Promise<void> {
   if (candidate?.marker === marker && candidate.value === value)
     return candidate.done;
   const expected = revision;
@@ -147,14 +151,18 @@ function checkRotation(value: string, marker: string, clubId: string) {
           : ('unavailable' as const),
     )
     .then((result) => {
+      // 더 최근의 검증이나 새 세션이 이미 대체했다면 건드리지 않는다.
+      if (candidate?.done !== done) return;
+      candidate = undefined;
+      // 같은 토큰으로 로그인하면 마커만 사라지고 토큰 변경 이벤트는 오지 않는다.
+      // 현재 저장값으로 다시 판단해 이전 검증이 checking에 남지 않도록 한다.
       if (
         expected !== revision ||
-        candidate?.done !== done ||
         localStorage.getItem(key) !== value ||
         localStorage.getItem(rotationKey) !== marker
-      )
-        return;
-      candidate = undefined;
+      ) {
+        return retryRotation();
+      }
       if (result === 'changed') {
         replaceSession(value);
         return;

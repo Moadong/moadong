@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { matchPath, Navigate, useLocation } from 'react-router-dom';
 import { sessionRevision, subscribeSession } from '@/apis/auth/adminSession';
 import RotationNotice from '@/components/common/RotationNotice/RotationNotice';
 import Spinner from '@/components/common/Spinner/Spinner';
@@ -20,10 +20,8 @@ const draftPaths = [
 function useLockedDraftPath(pathname: string, changed: boolean) {
   const [draftPath, setDraftPath] = useState<string | null>(null);
   // 잠긴 화면을 떠난 뒤 뒤로 가더라도 이전 편집기를 새로 열지 않는다.
-  const activeDraft =
-    draftPaths.includes(pathname) && (!changed || draftPath === pathname)
-      ? pathname
-      : null;
+  const matched = draftPaths.find((path) => matchPath(path, pathname)) ?? null;
+  const activeDraft = !changed || draftPath === matched ? matched : null;
   if (draftPath !== activeDraft) setDraftPath(activeDraft);
 
   return activeDraft;
