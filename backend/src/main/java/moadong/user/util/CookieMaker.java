@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 public class CookieMaker {
 
     public static final String REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
+    private static final String DEVELOPMENT_API_HOST = "zepelown.store";
     private static final String REFRESH_TOKEN_COOKIE_DOMAIN = ".moadong.com";
 
     private final JwtProperties jwtProperties;
@@ -33,11 +34,11 @@ public class CookieMaker {
     }
 
     private ResponseCookie studentCookie(String value, long maxAge) {
-        if ("api.moadong.com".equalsIgnoreCase(request.getServerName())) {
-            return sharedCookie(value, maxAge);
+        // 프록시가 내부 호스트를 전달해도 운영 쿠키 범위가 바뀌지 않도록 개발 API만 예외로 둔다.
+        if (DEVELOPMENT_API_HOST.equalsIgnoreCase(request.getServerName())) {
+            return cookie(value, maxAge).path("/auth/student/oauth").build();
         }
-        // 개발 API는 moadong.com 외부에 있어 해당 호스트의 학생 인증 경로에만 쿠키를 발급한다.
-        return cookie(value, maxAge).path("/auth/student/oauth").build();
+        return sharedCookie(value, maxAge);
     }
 
     private ResponseCookie sharedCookie(String value, long maxAge) {

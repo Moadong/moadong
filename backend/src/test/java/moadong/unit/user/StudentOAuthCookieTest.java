@@ -16,6 +16,8 @@ import moadong.user.service.StudentOAuthService;
 import moadong.user.util.CookieMaker;
 import moadong.util.annotations.UnitTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -55,9 +57,10 @@ class StudentOAuthCookieTest {
         assertThat(student.getRefreshTokens()).isEmpty();
     }
 
-    @Test
-    void 운영_학생_쿠키는_기존_도메인과_경로를_유지한다() {
-        request.setServerName("api.moadong.com");
+    @ParameterizedTest
+    @ValueSource(strings = {"api.moadong.com", "moadong-service", "zepelown.store.example"})
+    void 개발_API_외에는_프록시가_내부_호스트를_전달해도_기존_쿠키_범위를_유지한다(String host) {
+        request.setServerName(host);
         assertThat(cookies.makeStudentRefreshTokenCookie("student").toString())
                 .contains("refreshToken=student; Path=/; Domain=.moadong.com;", "Max-Age=7200");
         assertThat(cookies.makeExpiredStudentRefreshTokenCookie().toString())
