@@ -20,11 +20,6 @@ public class StudentJwtService {
         }
 
         String token = authorizationHeader.substring(BEARER_PREFIX.length());
-        String studentId = jwtProvider.extractUsername(token);
-        if (studentId == null || studentId.isBlank()) {
-            throw new RestApiException(ErrorCode.TOKEN_INVALID);
-        }
-
-        return studentId;
+        return jwtProvider.extractStudentBearerSubject(token);
     }
 }

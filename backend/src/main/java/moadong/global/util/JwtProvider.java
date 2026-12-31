@@ -3,7 +3,9 @@ package moadong.global.util;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.jackson.io.JacksonDeserializer;
 import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
 import moadong.global.config.properties.JwtProperties;
@@ -14,16 +16,24 @@ import org.springframework.stereotype.Component;
 
 import java.security.Key;
 import java.util.Date;
+import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
 public class JwtProvider {
+
+    private static final String TYPE = "type";
+    private static final String ACCESS = "access";
+    private static final String REFRESH = "refresh";
+
+    private static final JacksonDeserializer<Map<String, ?>> JSON = new JacksonDeserializer<>();
 
     private final JwtProperties jwtProperties;
 
     public String generateAccessToken(String username) {
         return Jwts.builder()
                 .setSubject(username)
+                .claim(TYPE, ACCESS)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + (long) jwtProperties.accessToken().expiration().min() * 1000 * 60))
                 .signWith(SignatureAlgorithm.HS256, jwtProperties.secretKey())
@@ -42,11 +52,33 @@ public class JwtProvider {
         Date expiresAt = new Date(System.currentTimeMillis() + (long) jwtProperties.refreshToken().expiration().hour() * 1000 * 60 * 60);
         String refreshToken = Jwts.builder()
                 .setSubject(username)
+                .claim(TYPE, REFRESH)
+                .setId(java.util.UUID.randomUUID().toString())
                 .setIssuedAt(new Date())
                 .setExpiration(expiresAt)
                 .signWith(SignatureAlgorithm.HS256, jwtProperties.secretKey())
                 .compact();
         return new RefreshToken(refreshToken,expiresAt);
+    }
+
+    public String extractAdminBearerSubject(String token) {
+        return requireBearerSubject(getClaims(token), false);
+    }
+
+    public String extractStudentBearerSubject(String token) {
+        return requireBearerSubject(getClaims(token), true);
+    }
+
+    private String requireBearerSubject(Claims claims, boolean allowAnonymousStudent) {
+        // 서명과 만료 시점은 parseClaimsJws에서 검사한다. 기존 만료형 토큰은 용도를 구별할 수 없다.
+        boolean access = ACCESS.equals(claims.get(TYPE)) && claims.getExpiration() != null;
+        boolean anonymous = allowAnonymousStudent && !claims.containsKey(TYPE)
+                && !claims.containsKey(Claims.EXPIRATION);
+        String subject = claims.getSubject();
+        if ((!access && !anonymous) || subject == null || subject.isBlank()) {
+            throw new RestApiException(ErrorCode.TOKEN_INVALID);
+        }
+        return subject;
     }
 
     // 토큰에서 사용자 이름 추출
@@ -74,14 +106,25 @@ public class JwtProvider {
         return claims.getSubject();
     }
 
-    // Claims 추출
+    // JJWT 0.11은 null인 키를 Claims에서 지우므로 익명 토큰과 구별하려면 변환 전에 거부해야 한다.
+    private static Map<String, ?> readTokenJson(byte[] bytes) {
+        Map<String, ?> values = JSON.deserialize(bytes);
+        if ((values.containsKey(TYPE) && values.get(TYPE) == null)
+                || (values.containsKey(Claims.EXPIRATION) && values.get(Claims.EXPIRATION) == null)) {
+            throw new MalformedJwtException("Invalid token claims");
+        }
+        return values;
+    }
+
     private Claims getClaims(String token) {
         try {
-            return Jwts.parser()
+            return Jwts.parserBuilder()
+                    .deserializeJsonWith(JwtProvider::readTokenJson)
                     .setSigningKey(jwtProperties.secretKey())
+                    .build()
                     .parseClaimsJws(token)
                     .getBody();
-        } catch (JwtException e){
+        } catch (JwtException | IllegalArgumentException e) {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
     }
