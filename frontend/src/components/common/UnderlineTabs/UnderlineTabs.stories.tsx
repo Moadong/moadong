@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { INITIAL_VIEWPORTS } from 'storybook/viewport';
+import { responsiveModes } from '../../../../.storybook/modes';
 import UnderlineTabs from './UnderlineTabs';
 
 const SAMPLE_TABS = [
@@ -31,6 +32,7 @@ const meta = {
   title: 'Components/Common/UnderlineTabs',
   component: UnderlineTabs,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
     docs: {
       description: {
@@ -62,12 +64,15 @@ export const CenterOnMobile: Story = {
     centerOnMobile: true,
   },
   parameters: {
+    // 모바일 가운데 정렬을 보는 스토리라 데스크톱 스냅샷은 찍지 않는다.
+    chromatic: { modes: { desktop: { disable: true } } },
     viewport: {
       options: INITIAL_VIEWPORTS,
       defaultViewport: 'iphone6',
     },
   },
-  // defaultViewport는 Chromatic 스냅샷 폭에 쓰이고, Storybook 10 화면은 globals.viewport를 읽는다.
+  // Storybook 10 화면은 globals.viewport를 읽는다. Chromatic 스냅샷 폭은 meta의 mobile 모드가 정한다
+  // (모드가 viewport를 정하면 Chromatic은 globals.viewport를 무시한다).
   globals: { viewport: { value: 'iphone6', isRotated: false } },
   render: () => <InteractiveTabs centerOnMobile />,
 };

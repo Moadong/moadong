@@ -4,10 +4,10 @@ export const CLUB_INTRODUCTION_MAX = 20;
 export const CLUB_TAG_MAX = 5;
 
 // 소개 정보 수정 (ClubIntroEditTab)
-export const INTRO_DESCRIPTION_MAX = 200;
-export const ACTIVITY_DESCRIPTION_MAX = 500;
-export const IDEAL_CANDIDATE_MAX = 500;
-export const BENEFITS_MAX = 500;
+export const INTRO_DESCRIPTION_MAX = 500;
+export const ACTIVITY_DESCRIPTION_MAX = 1000;
+export const IDEAL_CANDIDATE_MAX = 700;
+export const BENEFITS_MAX = 1000;
 export const FAQ_QUESTION_MAX = 100;
 export const FAQ_ANSWER_MAX = 300;
 

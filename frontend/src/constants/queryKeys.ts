@@ -23,12 +23,20 @@ export const queryKeys = {
     detail: (applicationFormId: string) =>
       ['clubApplicants', applicationFormId] as const,
   },
+  // 양식 변경은 관리자·학생 양쪽에 반영하고 관리자 세션 종료 시에는 공개 상세를 보존한다.
+  publicApplication: {
+    all: ['applicationForm', 'publicDetail'] as const,
+    detail: (clubId: string, formId: string) =>
+      [...queryKeys.publicApplication.all, clubId, formId] as const,
+  },
   application: {
     all: ['applicationForm'] as const,
     detail: (clubId: string, applicationFormId: string) =>
       ['applicationForm', clubId, applicationFormId] as const,
-    aiDraftQuota: (clubId: string) =>
+    aiDraftQuotas: (clubId: string) =>
       ['applicationForm', 'aiDraftQuota', clubId] as const,
+    aiDraftQuota: (clubId: string, resetAt: number) =>
+      [...queryKeys.application.aiDraftQuotas(clubId), resetAt] as const,
   },
   club: {
     all: ['clubs'] as const,
@@ -47,8 +55,8 @@ export const queryKeys = {
   },
   auth: {
     /** 저장된 clubId별로 나눈다. 다른 계정으로 다시 로그인하면 이전 확인 결과를 쓰지 않는다 */
-    adminClubId: (storedClubId: string) =>
-      ['auth', 'adminClubId', storedClubId] as const,
+    adminClubId: (storedClubId: string, revision = 0) =>
+      ['auth', 'adminClubId', storedClubId, revision] as const,
   },
   promotion: {
     all: ['promotions'] as const,
@@ -75,6 +83,12 @@ export const queryKeys = {
   game: {
     all: ['game'] as const,
     ranking: () => ['game', 'ranking'] as const,
+  },
+  runner: {
+    all: ['runner'] as const,
+    leaderboards: ['runner', 'leaderboard'] as const,
+    leaderboard: (week: number) => ['runner', 'leaderboard', week] as const,
+    lastWeek: (week: number) => ['runner', 'lastWeek', week] as const,
   },
   statistics: {
     overview: (startDate: string, endDate: string) =>

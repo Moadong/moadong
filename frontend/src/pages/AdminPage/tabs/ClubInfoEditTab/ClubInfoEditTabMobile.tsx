@@ -16,13 +16,14 @@ import { TAG_COLORS } from '@/styles/clubTags';
 import { colors } from '@/styles/theme/colors';
 import { ClubDetail, SNSPlatform } from '@/types/club';
 import * as Styled from './ClubInfoEditTabMobile.styles';
+import DivisionField from './components/DivisionField/DivisionField';
 import EditField from './components/mobile/EditField/EditField';
 import FreeTagEditPage from './components/mobile/FreeTagEditPage/FreeTagEditPage';
 import LinkEditPage from './components/mobile/LinkEditPage/LinkEditPage';
 import MobileBannerSection from './components/mobile/MobileBannerSection/MobileBannerSection';
 import NavField from './components/mobile/NavField/NavField';
 import TextField from './components/mobile/TextField/TextField';
-import { categories } from './hooks/useClubInfoEdit';
+import { categories, EDITABLE_SNS_PLATFORMS } from './hooks/useClubInfoEdit';
 
 interface ClubInfoEditTabMobileProps {
   clubDetail: ClubDetail | null;
@@ -30,6 +31,9 @@ interface ClubInfoEditTabMobileProps {
   setClubName: (v: string) => void;
   introduction: string;
   setIntroduction: (v: string) => void;
+  savedDivision: string;
+  selectedDivision: string;
+  setSelectedDivision: (v: string) => void;
   selectedCategory: string;
   setSelectedCategory: (v: string) => void;
   clubTags: string[];
@@ -43,6 +47,9 @@ interface ClubInfoEditTabMobileProps {
   }) => void;
   handleUpdateClubWithTags: (newTags: string[]) => void;
   isDirty: boolean;
+  isPending: boolean;
+  saveLabel: string;
+  setSubpageOpen: (value: boolean) => void;
 }
 
 type ActivePage = 'main' | 'freeTags' | 'links';
@@ -53,6 +60,9 @@ const ClubInfoEditTabMobile = ({
   setClubName,
   introduction,
   setIntroduction,
+  savedDivision,
+  selectedDivision,
+  setSelectedDivision,
   selectedCategory,
   setSelectedCategory,
   clubTags,
@@ -63,13 +73,16 @@ const ClubInfoEditTabMobile = ({
   handleUpdateClubWithLinks,
   handleUpdateClubWithTags,
   isDirty,
+  isPending,
+  saveLabel,
+  setSubpageOpen,
 }: ClubInfoEditTabMobileProps) => {
   const navigate = useNavigate();
   const trackEvent = useMixpanelTrack();
   const [activePage, setActivePage] = useState<ActivePage>('main');
 
   const bannerColor = TAG_COLORS[selectedCategory] || colors.gray[400];
-  const snsLinkCount = (['instagram', 'youtube'] as const).filter(
+  const snsLinkCount = EDITABLE_SNS_PLATFORMS.filter(
     (key) => socialLinks[key].trim() !== '',
   ).length;
   const filledTags = clubTags.filter((t) => t.trim() !== '');
@@ -80,7 +93,10 @@ const ClubInfoEditTabMobile = ({
         initialTags={clubTags}
         onSave={setClubTags}
         onSaveToServer={handleUpdateClubWithTags}
-        onBack={() => setActivePage('main')}
+        onBack={() => {
+          setSubpageOpen(false);
+          setActivePage('main');
+        }}
       />
     );
   }
@@ -94,7 +110,10 @@ const ClubInfoEditTabMobile = ({
         }}
         onSave={onSocialLinksChange}
         onSaveToServer={handleUpdateClubWithLinks}
-        onBack={() => setActivePage('main')}
+        onBack={() => {
+          setSubpageOpen(false);
+          setActivePage('main');
+        }}
       />
     );
   }
@@ -139,6 +158,14 @@ const ClubInfoEditTabMobile = ({
             }
           />
 
+          <DivisionField
+            mobile
+            value={selectedDivision}
+            savedDivision={savedDivision}
+            isPending={isPending}
+            onChange={setSelectedDivision}
+          />
+
           <EditField label='분과'>
             <Styled.TagList>
               {categories.map((tag) => (
@@ -155,8 +182,10 @@ const ClubInfoEditTabMobile = ({
           </EditField>
 
           <NavField
+            disabled={isPending}
             label='자유태그 (5자이내)'
             onNavigate={() => {
+              setSubpageOpen(true);
               trackEvent(ADMIN_EVENT.ADMIN_TAB_CLICKED, {
                 tab_name: '자유태그',
               });
@@ -175,8 +204,10 @@ const ClubInfoEditTabMobile = ({
           </NavField>
 
           <NavField
+            disabled={isPending}
             label='링크 추가'
             onNavigate={() => {
+              setSubpageOpen(true);
               trackEvent(ADMIN_EVENT.ADMIN_TAB_CLICKED, {
                 tab_name: '링크 추가',
               });
@@ -192,8 +223,12 @@ const ClubInfoEditTabMobile = ({
         </Styled.FormSection>
       </Styled.MobileContainer>
 
-      <FixedBottomButtonArea onClick={handleUpdateClub} disabled={!isDirty}>
-        저장하기
+      <FixedBottomButtonArea
+        variant='save'
+        onClick={handleUpdateClub}
+        disabled={!isDirty || isPending}
+      >
+        {saveLabel}
       </FixedBottomButtonArea>
     </>
   );

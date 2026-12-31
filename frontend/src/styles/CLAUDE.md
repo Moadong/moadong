@@ -14,9 +14,11 @@ styled-components 사용, 테마 시스템 활용.
 
 ## 테마 시스템
 
-테마는 `src/styles/theme/`에 colors, typography, transitions로 정의. styled-components `ThemeProvider`를 통해 접근.
+`src/styles/theme/`에서 `colors`, `semanticColors`, `typography`, `transitions`를 정의한다. styled-components의 `ThemeProvider`로 접근한다.
 
-`DesignTokens.mdx`가 colors·typography를 import해서 Storybook `Design System/Tokens` 페이지로 그린다. 토큰 그룹 구조(값이 문자열인 그룹 / 한 단계 더 중첩된 그룹)를 바꾸면 이 페이지도 확인한다.
+색상을 고를 때는 `semanticColors`에서 용도에 맞는 토큰을 먼저 찾는다. 문구와 아이콘은 `fg`, 배경은 `bg`, 테두리와 포커스 링은 `stroke`를 쓴다. 오류 문구와 테두리의 색상값이 같아도 각각 `fg.critical`과 `stroke.critical`을 사용한다.
+
+`DesignTokens.mdx`가 `colors`, `semanticColors`, `typography`를 가져와 Storybook `Design System/Tokens` 페이지로 그린다. 토큰 그룹 구조(값이 문자열인 그룹 / 한 단계 더 중첩된 그룹)를 바꾸면 이 페이지도 확인한다.
 
 ## 애니메이션
 

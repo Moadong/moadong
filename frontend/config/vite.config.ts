@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
       __VERCEL_PREVIEW__: process.env.VERCEL_ENV === 'preview',
       // Vercel이 빌드마다 자동 주입하는 커밋 SHA. 쿼리 캐시 buster로 사용.
       __BUILD_ID__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA ?? ''),
+      // Sentry SDK의 debug 로깅 코드를 프로덕션 번들에서 뺀다(Sentry 공식 tree shaking 플래그).
+      // 잃는 건 init의 debug: true 출력과 DSN 형식 오류 로그뿐이고 이벤트 전송은 같다.
+      __SENTRY_DEBUG__: !isProduction,
     },
     plugins: [
       react({
@@ -57,6 +60,17 @@ export default defineConfig(({ mode }) => {
           ]
         : []),
     ],
+    resolve: {
+      alias: [
+        // mixpanel-browser 기본 진입점은 세션 리플레이(rrweb)를 번들에 넣는다. 리플레이를 쓰지 않으므로
+        // SDK README가 안내하는 core 로더로 바꾼다(2.87.0 기준 analytics 청크 gzip 139KB → 46KB).
+        // 리플레이나 런타임 타기팅 플래그를 켜려면 이 별칭부터 다시 본다
+        {
+          find: /^mixpanel-browser$/,
+          replacement: 'mixpanel-browser/src/loaders/loader-module-core',
+        },
+      ],
+    },
     build: {
       sourcemap: canUploadSentrySourcemaps ? 'hidden' : false,
       rollupOptions: {

@@ -22,7 +22,8 @@ interface RecruitEditTabMobileProps {
   recruitmentEnd: Date | null;
   recruitmentTarget: string;
   isAlwaysRecruiting: boolean;
-  isDirty: boolean;
+  canSave: boolean;
+  saveLabel: string;
   onStartChange: (date: Date | null) => void;
   onEndChange: (date: Date | null) => void;
   onTargetChange: (value: string) => void;
@@ -35,7 +36,8 @@ const RecruitEditTabMobile = ({
   recruitmentEnd,
   recruitmentTarget,
   isAlwaysRecruiting,
-  isDirty,
+  canSave,
+  saveLabel,
   onStartChange,
   onEndChange,
   onTargetChange,
@@ -111,8 +113,12 @@ const RecruitEditTabMobile = ({
         </Styled.FormSection>
       </Styled.MobileContainer>
 
-      <FixedBottomButtonArea onClick={onSave} disabled={!isDirty}>
-        저장하기
+      <FixedBottomButtonArea
+        variant='save'
+        onClick={onSave}
+        disabled={!canSave}
+      >
+        {saveLabel}
       </FixedBottomButtonArea>
     </>
   );

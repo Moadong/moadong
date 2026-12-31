@@ -34,6 +34,9 @@ const ClubApplyButton = () => {
     ApplicationForm[]
   >([]);
 
+  // 다른 관리자가 마감해도 열려 있는 충돌 선택 화면은 유지한다.
+  const [editingPeriodFor, setEditingPeriodFor] = useState<string | null>(null);
+
   if (!clubId || !clubDetail) return null;
 
   const recruitmentStatus = clubDetail.recruitmentStatus;
@@ -46,10 +49,21 @@ const ClubApplyButton = () => {
   const isAdmin =
     isAdminVerified && asClubId(verifiedAdminClubId) === clubDetail.id;
   const canManagePeriod =
-    isAdmin && (recruitmentStatus === 'OPEN' || isAlwaysRecruiting);
+    editingPeriodFor === clubDetail.id ||
+    (isAdmin && (recruitmentStatus === 'OPEN' || isAlwaysRecruiting));
 
   if (canManagePeriod) {
-    return <AdminPeriodButton clubDetail={clubDetail} />;
+    return (
+      <AdminPeriodButton
+        key={clubDetail.id}
+        clubDetail={clubDetail}
+        isAdminVerified={isAdmin}
+        isPeriodModalOpen={editingPeriodFor === clubDetail.id}
+        onEditingChange={(open) =>
+          setEditingPeriodFor(open ? clubDetail.id : null)
+        }
+      />
+    );
   }
 
   const deadlineText = getDeadlineText(

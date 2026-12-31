@@ -1,14 +1,11 @@
 import { BrowserRouter } from 'react-router-dom';
-import * as Sentry from '@sentry/react';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { ThemeProvider } from 'styled-components';
 import DesignFeedbackToolbar from '@/components/common/DesignFeedbackToolbar/DesignFeedbackToolbar';
 import FeedbackPromptHost from '@/components/common/FeedbackPromptHost/FeedbackPromptHost';
 import { FloatingButtonGroup } from '@/components/common/FloatingButtonGroup/FloatingButtonGroup';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
-import { HttpError } from '@/errors';
 import { ScrollToTop } from '@/hooks/Scroll/ScrollToTop';
 import AppRoutes from '@/routes/AppRoutes';
 import GlobalStyles from '@/styles/Global.styles';
@@ -17,33 +14,8 @@ import WebviewGlobalStyles from '@/styles/WebviewGlobal.styles';
 import isInAppWebView from '@/utils/isInAppWebView';
 import shouldPersistQuery from '@/utils/shouldPersistQuery';
 import { GlobalBoundary } from './components/common/ErrorBoundary';
+import { queryClient } from './queryClient';
 import 'swiper/css';
-
-const queryClient = new QueryClient({
-  // 쿼리 에러는 기본적으로 바운더리로 전파되지 않으므로(throwOnError: false),
-  // 전역 캐시 레벨에서 Sentry로 리포팅한다. 사용자에게 안내되는 4xx는 노이즈라 제외.
-  queryCache: new QueryCache({
-    onError: (error) => {
-      if (error instanceof HttpError && error.isClientError()) return;
-      Sentry.captureException(error);
-    },
-  }),
-  defaultOptions: {
-    queries: {
-      staleTime: 60 * 1000,
-      // 4xx는 재시도해도 결과가 같으므로 제외하고, 5xx·네트워크 오류만 최대 2회 재시도.
-      retry: (failureCount, error) => {
-        if (error instanceof HttpError && error.isClientError()) return false;
-        return failureCount < 2;
-      },
-      // 지수 백오프(1s → 2s, 최대 10s)로 장애 중인 서버 부하 가중을 완화.
-      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10_000),
-    },
-    mutations: {
-      retry: 0,
-    },
-  },
-});
 
 const persister = createAsyncStoragePersister({
   storage: window.localStorage,

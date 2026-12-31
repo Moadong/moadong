@@ -71,11 +71,11 @@ describe('PhotoModal 본 이미지 지연 로딩', () => {
     ]);
   });
 
-  it('본 이미지는 Cloudflare에서 긴 변 2400px로 줄인 주소로 요청한다', () => {
+  it('본 이미지는 Cloudflare에서 긴 변 1840px로 줄인 주소로 요청한다', () => {
     renderModal(3);
 
     expect(screen.getByAltText('활동 사진 4').getAttribute('src')).toBe(
-      'https://cdn.moadong.com/cdn-cgi/image/format=auto,width=2400,height=2400,fit=scale-down,onerror=redirect/club/feed/3.jpg',
+      'https://cdn.moadong.com/cdn-cgi/image/format=auto,width=1840,height=1840,fit=scale-down,onerror=redirect/club/feed/3.jpg',
     );
   });
 

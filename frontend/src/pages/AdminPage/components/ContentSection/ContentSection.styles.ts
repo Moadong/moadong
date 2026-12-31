@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { spacing } from '@/styles/theme/spacing';
 
 export const ContentSection = styled.section`
   display: flex;
@@ -24,5 +25,5 @@ export const ContentSectionTitle = styled.h2`
 export const ContentSectionBody = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: ${spacing.section.contentGap};
 `;

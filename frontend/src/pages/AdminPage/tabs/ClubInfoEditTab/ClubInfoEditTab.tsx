@@ -1,4 +1,6 @@
 import Button from '@/components/common/Button/Button';
+import ClubConflictDialog from '@/components/common/ClubConflictDialog/ClubConflictDialog';
+import ClubSessionDialog from '@/components/common/ClubSessionDialog/ClubSessionDialog';
 import InputField from '@/components/common/InputField/InputField';
 import {
   CLUB_INTRODUCTION_MAX,
@@ -18,11 +20,11 @@ import { ContentSection } from '@/pages/AdminPage/components/ContentSection/Cont
 import ClubInfoEditTabMobile from '@/pages/AdminPage/tabs/ClubInfoEditTab/ClubInfoEditTabMobile';
 import MakeTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/MakeTags/MakeTags';
 import SelectTags from '@/pages/AdminPage/tabs/ClubInfoEditTab/components/desktop/SelectTags/SelectTags';
-import { SNSPlatform } from '@/types/club';
 import * as Styled from './ClubInfoEditTab.styles';
+import DivisionField from './components/DivisionField/DivisionField';
 import useClubInfoEdit, {
   categories,
-  divisions,
+  EDITABLE_SNS_PLATFORMS,
 } from './hooks/useClubInfoEdit';
 
 const ClubInfoEditTab = () => {
@@ -34,6 +36,7 @@ const ClubInfoEditTab = () => {
     setClubName,
     introduction,
     setIntroduction,
+    savedDivision,
     selectedDivision,
     setSelectedDivision,
     selectedCategory,
@@ -43,7 +46,12 @@ const ClubInfoEditTab = () => {
     socialLinks,
     setSocialLinks,
     snsErrors,
-    setSnsErrors,
+    conflict,
+    isLocked,
+    resume,
+    isPending,
+    saveLabel,
+    setSubpageOpen,
     handleSocialLinkChange,
     handleUpdateClub,
     handleUpdateClubWithLinks,
@@ -51,38 +59,59 @@ const ClubInfoEditTab = () => {
     isDirty,
   } = useClubInfoEdit();
 
+  const conflictDialog = isLocked ? (
+    <ClubSessionDialog resume={resume} />
+  ) : (
+    conflict && <ClubConflictDialog {...conflict} />
+  );
+
   if (isMobile || isTablet) {
     return (
-      <ClubInfoEditTabMobile
-        clubDetail={clubDetail}
-        clubName={clubName}
-        setClubName={setClubName}
-        introduction={introduction}
-        setIntroduction={setIntroduction}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
-        clubTags={clubTags}
-        setClubTags={setClubTags}
-        socialLinks={socialLinks}
-        onSocialLinksChange={(links) =>
-          setSocialLinks((prev) => ({ ...prev, ...links }))
-        }
-        handleUpdateClub={handleUpdateClub}
-        handleUpdateClubWithLinks={handleUpdateClubWithLinks}
-        handleUpdateClubWithTags={handleUpdateClubWithTags}
-        isDirty={isDirty}
-      />
+      <>
+        {conflictDialog}
+        <ClubInfoEditTabMobile
+          saveLabel={saveLabel}
+          isPending={isPending}
+          setSubpageOpen={setSubpageOpen}
+          clubDetail={clubDetail}
+          clubName={clubName}
+          setClubName={setClubName}
+          introduction={introduction}
+          setIntroduction={setIntroduction}
+          savedDivision={savedDivision}
+          selectedDivision={selectedDivision}
+          setSelectedDivision={setSelectedDivision}
+          selectedCategory={selectedCategory}
+          setSelectedCategory={setSelectedCategory}
+          clubTags={clubTags}
+          setClubTags={setClubTags}
+          socialLinks={socialLinks}
+          onSocialLinksChange={(links) =>
+            setSocialLinks((prev) => ({ ...prev, ...links }))
+          }
+          handleUpdateClub={handleUpdateClub}
+          handleUpdateClubWithLinks={handleUpdateClubWithLinks}
+          handleUpdateClubWithTags={handleUpdateClubWithTags}
+          isDirty={isDirty}
+        />
+      </>
     );
   }
 
   return (
     <Styled.Container>
+      {conflictDialog}
       <ContentSection>
         <ContentSection.Header
           title='기본 정보 수정'
           action={
-            <Button width={'150px'} animated onClick={handleUpdateClub}>
-              저장하기
+            <Button
+              width='135px'
+              animated
+              disabled={!isDirty || isPending}
+              onClick={handleUpdateClub}
+            >
+              {saveLabel}
             </Button>
           }
         />
@@ -122,10 +151,10 @@ const ClubInfoEditTab = () => {
             }}
           />
 
-          <SelectTags
-            label='분류'
-            tags={divisions}
-            selected={selectedDivision}
+          <DivisionField
+            value={selectedDivision}
+            savedDivision={savedDivision}
+            isPending={isPending}
             onChange={setSelectedDivision}
           />
 
@@ -141,37 +170,32 @@ const ClubInfoEditTab = () => {
       </ContentSection>
 
       <ContentSection>
-        <ContentSection.Header title='동아리 SNS 연결' />
+        <ContentSection.Header title='인스타그램·유튜브 링크' />
 
         <ContentSection.Body>
-          {Object.entries(SNS_CONFIG).map(
-            ([rawKey, { label, placeholder }]) => {
-              const key = rawKey as SNSPlatform;
+          {EDITABLE_SNS_PLATFORMS.map((key) => {
+            const { label, placeholder } = SNS_CONFIG[key];
 
-              return (
-                <Styled.SNSRow key={key}>
-                  <Styled.SNSLabel>{label}</Styled.SNSLabel>
-                  <InputField
-                    placeholder={placeholder}
-                    value={socialLinks[key]}
-                    onChange={(e) =>
-                      handleSocialLinkChange(key, e.target.value)
-                    }
-                    onClear={() => {
-                      trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
-                        field: INPUT_FIELD.CLUB_SNS_LINK,
-                        sns_platform: label,
-                      });
-                      setSocialLinks((prev) => ({ ...prev, [key]: '' }));
-                      setSnsErrors((prev) => ({ ...prev, [key]: '' }));
-                    }}
-                    isError={snsErrors[key] !== ''}
-                    helperText={snsErrors[key]}
-                  />
-                </Styled.SNSRow>
-              );
-            },
-          )}
+            return (
+              <Styled.SNSRow key={key}>
+                <Styled.SNSLabel>{label}</Styled.SNSLabel>
+                <InputField
+                  placeholder={placeholder}
+                  value={socialLinks[key]}
+                  onChange={(e) => handleSocialLinkChange(key, e.target.value)}
+                  onClear={() => {
+                    trackEvent(ADMIN_EVENT.INPUT_CLEARED, {
+                      field: INPUT_FIELD.CLUB_SNS_LINK,
+                      sns_platform: label,
+                    });
+                    setSocialLinks((prev) => ({ ...prev, [key]: '' }));
+                  }}
+                  isError={snsErrors[key] !== ''}
+                  helperText={snsErrors[key]}
+                />
+              </Styled.SNSRow>
+            );
+          })}
         </ContentSection.Body>
       </ContentSection>
     </Styled.Container>

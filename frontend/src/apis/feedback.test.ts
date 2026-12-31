@@ -87,7 +87,8 @@ describe('feedback API', () => {
       names.map((name) => ({
         presignedUrl: `https://r2.test/upload/${name}`,
         finalUrl: `https://r2.test/feedback/student-1/${name}`,
-        requiredHeaders: { 'Content-Type': 'image/jpeg' },
+        // 파일 type(image/jpeg)과 다르게 둬서 서버 값을 그대로 쓰는지 확인한다
+        requiredHeaders: { 'Content-Type': 'image/pjpeg' },
         success: true,
         failureReason: null,
       }));
@@ -112,6 +113,9 @@ describe('feedback API', () => {
       // presigned URL로 직접 PUT 한다
       expect(fetchMock.mock.calls[1][0]).toBe('https://r2.test/upload/a.jpg');
       expect(fetchMock.mock.calls[1][1]?.method).toBe('PUT');
+      expect(fetchMock.mock.calls[1][1]?.headers).toEqual({
+        'Content-Type': 'image/pjpeg',
+      });
 
       // 저장에 쓰는 값은 presignedUrl이 아니라 finalUrl이다
       expect(result.urlByFile.get(a)).toBe(

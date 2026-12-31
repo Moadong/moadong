@@ -1,11 +1,13 @@
 import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import FixedBottomButtonArea from './FixedBottomButtonArea';
 
 const meta = {
   title: 'Components/Common/FixedBottomButtonArea',
   component: FixedBottomButtonArea,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
   },
   decorators: [
@@ -39,6 +41,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     children: '저장하기',
+    variant: 'save',
     disabled: false,
     onClick: () => {},
   },
@@ -63,6 +66,7 @@ export const Add: Story = {
 export const DisabledSave: Story = {
   args: {
     children: '저장하기',
+    variant: 'save',
     disabled: true,
     onClick: () => {},
   },

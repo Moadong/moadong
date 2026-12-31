@@ -10,8 +10,11 @@ import {
 // (GPTBot·OAI-SearchBot·ClaudeBot·PerplexityBot·bingbot·Applebot은 `bot`으로 이미 매칭)
 // LINE은 인앱 브라우저(`Line/<버전>`) 오탐을 피하려 봇 전용 토큰만 넣는다.
 // (채팅 링크 미리보기 봇은 UA에 `facebookexternalhit`도 함께 실어 이미 매칭된다)
-const CRAWLER_PATTERN =
-  /bot|crawl|facebookexternalhit|twitterbot|kakaotalk-scrap|line-poker|linespider|whatsapp|telegram|discord|slack|chatgpt-user|claude-user|perplexity-user|google-extended/i;
+// 네이버(`Yeti/1.1`)·다음(`Daum/4.1`·`Daum-Search/1.0`·`Daum-Preview/1.0`) 로봇은
+// UA에 `bot`/`crawl`이 없다. 다음은 앱 인앱 브라우저(`DaumApps/<버전>`) 오탐을 피하려
+// `daum`만 넣지 않고 공식 문서의 로봇 토큰만 맞춘다.
+export const CRAWLER_PATTERN =
+  /bot|crawl|facebookexternalhit|twitterbot|kakaotalk-scrap|line-poker|linespider|whatsapp|telegram|discord|slack|chatgpt-user|claude-user|perplexity-user|google-extended|yeti|daum\/|daum-search|daum-preview/i;
 
 const API_BASE = process.env.VITE_API_BASE_URL;
 const SITE_URL = 'https://www.moadong.com';
@@ -397,6 +400,7 @@ async function renderHome(): Promise<Response | undefined> {
   }).toString();
 
   try {
+    // 근거: docs/claude/og.md '타임아웃 3초의 근거'
     const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return;
 
@@ -438,7 +442,7 @@ export default async function middleware(request: Request) {
 
   try {
     const res = await fetch(`${API_BASE}/api/club/${clubId}`, {
-      signal: AbortSignal.timeout(3000), // 5초 Edge 제한 내 여유있게 3초
+      signal: AbortSignal.timeout(3000), // 근거: docs/claude/og.md '타임아웃 3초의 근거'
     });
     if (!res.ok) return;
 

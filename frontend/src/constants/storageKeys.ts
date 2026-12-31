@@ -1,5 +1,7 @@
 export const STORAGE_KEYS = {
   ACCESS_TOKEN: 'accessToken',
+  ADMIN_REFRESH_LEASE: 'adminRefreshLease',
+  ADMIN_TOKEN_ROTATION: 'adminTokenRotation',
   /** 우체통용 익명 학생 토큰. 만료가 없어 refresh 흐름 대신 401 시 재발급만 한다 */
   STUDENT_ACCESS_TOKEN: 'studentAccessToken',
   /** 소셜 로그인(카카오·구글)으로 인증된 학생 OAuth 토큰 */
@@ -24,4 +26,8 @@ export const STORAGE_KEYS = {
   ADMIN_CLUB_ID: 'adminClubId',
   /** 디자인 피드백 툴바. `?design=1`로 켜고 `?design=0`으로 끈다 */
   DESIGN_FEEDBACK: 'designFeedback',
+  /** AI 지원서 초안 코치마크를 이미 봤는지. 확인하거나 버튼을 누르면 다시 보이지 않는다 */
+  AI_DRAFT_COACHMARK_SEEN: 'aiDraftCoachmarkSeen',
+  /** (sessionStorage) 지연 청크 로드 실패로 마지막에 새로고침한 시각. 새로고침이 반복되지 않게 막는다 */
+  STALE_CHUNK_RELOADED_AT: 'staleChunkReloadedAt',
 } as const;

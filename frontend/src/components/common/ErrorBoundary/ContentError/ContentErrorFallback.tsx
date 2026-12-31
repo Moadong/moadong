@@ -1,3 +1,4 @@
+import { isChunkLoadError } from '@/utils/reloadOnStaleChunk';
 import { ErrorFallbackProps } from '../BaseErrorBoundary';
 import * as Styled from './ContentErrorFallback.styles';
 
@@ -24,6 +25,15 @@ const ContentErrorFallback = ({ error, resetError }: ErrorFallbackProps) => {
     window.location.href = '/';
   };
 
+  // 지연 청크 로드 실패는 같은 문서에서 다시 렌더해도 같은 에러가 나므로 현재 주소로 새로고침한다
+  const handleRetry = () => {
+    if (isChunkLoadError(error)) {
+      window.location.reload();
+      return;
+    }
+    resetError();
+  };
+
   return (
     <Styled.Container>
       <Styled.Content>
@@ -45,7 +55,7 @@ const ContentErrorFallback = ({ error, resetError }: ErrorFallbackProps) => {
         )}
 
         <Styled.ButtonGroup>
-          <Styled.PrimaryButton onClick={resetError}>
+          <Styled.PrimaryButton onClick={handleRetry}>
             다시 시도
           </Styled.PrimaryButton>
           <Styled.SecondaryButton onClick={handleGoHome}>

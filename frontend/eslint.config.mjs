@@ -42,6 +42,16 @@ const config = [
     rules: {
       'local/no-hardcoded-event-name': 'error',
       'no-console': ['warn', { allow: ['error', 'warn'] }],
+      // 구형 Android 웹뷰에는 randomUUID가 없다.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression:matches([callee.property.name='randomUUID'], [callee.property.value='randomUUID'])",
+          message:
+            '구형 Android 웹뷰에는 crypto.randomUUID가 없습니다. @/utils/createUuid의 createUuid를 쓰세요.',
+        },
+      ],
       '@typescript-eslint/no-unused-vars': [
         'warn',
         { argsIgnorePattern: '^_' },

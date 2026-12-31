@@ -10,6 +10,7 @@ import { useGetBanners } from '@/hooks/Queries/useBanner';
 import useDevice from '@/hooks/useDevice';
 import useNavigator from '@/hooks/useNavigator';
 import { detectPlatform, getAppStoreLink } from '@/utils/appStoreLink';
+import cdnImage from '@/utils/cdnImage';
 import * as Styled from './Banner.styles';
 import BANNERS from './bannerData';
 
@@ -41,6 +42,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     : shouldUseFallback
       ? fallbackBanners
       : [];
+  const hasMultipleBanners = (displayBanners?.length ?? 0) > 1;
 
   const handlePrev = () => {
     swiperInstance?.slidePrev();
@@ -61,9 +63,16 @@ const Banner = ({ isWebview = false }: BannerProps) => {
   const handleImageError = (
     e: SyntheticEvent<HTMLImageElement>,
     index: number,
+    originalUrl: string,
   ) => {
+    const img = e.currentTarget;
+    // 변환 주소가 실패하면 원본으로 한 번 바꿔 다시 시도한다. 원본도 실패했을 때만 숨긴다
+    if (img.getAttribute('src') !== originalUrl) {
+      img.src = originalUrl;
+      return;
+    }
     if (index === 0) setIsImageLoaded(true);
-    e.currentTarget.style.display = 'none';
+    img.style.display = 'none';
   };
 
   const handleBannerClick = (
@@ -85,7 +94,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     }
 
     if (url === 'APP_STORE_LINK') {
-      const storeLink = getAppStoreLink();
+      const storeLink = getAppStoreLink('main_banner');
       trackEvent(USER_EVENT.APP_DOWNLOAD_BANNER_CLICKED, {
         banner_id: bannerId,
         banner_name: bannerName,
@@ -114,14 +123,16 @@ const Banner = ({ isWebview = false }: BannerProps) => {
     <Styled.BannerContainer>
       <Styled.BannerWrapper>
         {!isImageLoaded && <Styled.SkeletonOverlay />}
-        <Styled.ButtonContainer>
-          <Styled.SlideButton onClick={handlePrev} aria-label='이전 배너'>
-            <img src={PrevButton} alt='' />
-          </Styled.SlideButton>
-          <Styled.SlideButton onClick={handleNext} aria-label='다음 배너'>
-            <img src={NextButton} alt='' />
-          </Styled.SlideButton>
-        </Styled.ButtonContainer>
+        {hasMultipleBanners && (
+          <Styled.ButtonContainer>
+            <Styled.SlideButton onClick={handlePrev} aria-label='이전 배너'>
+              <img src={PrevButton} alt='' />
+            </Styled.SlideButton>
+            <Styled.SlideButton onClick={handleNext} aria-label='다음 배너'>
+              <img src={NextButton} alt='' />
+            </Styled.SlideButton>
+          </Styled.ButtonContainer>
+        )}
 
         <Swiper
           modules={[Navigation, Autoplay]}
@@ -147,12 +158,12 @@ const Banner = ({ isWebview = false }: BannerProps) => {
                 }
               >
                 <img
-                  src={banner.imageUrl}
+                  src={cdnImage(banner.imageUrl, 'banner')}
                   alt={banner.alt}
                   onLoad={
                     index === 0 ? () => setIsImageLoaded(true) : undefined
                   }
-                  onError={(e) => handleImageError(e, index)}
+                  onError={(e) => handleImageError(e, index, banner.imageUrl)}
                 />
               </Styled.BannerItem>
             </SwiperSlide>
@@ -164,7 +175,7 @@ const Banner = ({ isWebview = false }: BannerProps) => {
           </Styled.NumericPagination>
         )}
 
-        {!isMobile && !isWebview && (
+        {!isMobile && !isWebview && hasMultipleBanners && (
           <Styled.DotPagination>
             {displayBanners?.map((_, index) => (
               <Styled.Dot key={index} $active={currentIndex === index} />

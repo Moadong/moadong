@@ -1,48 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import FixedBottomButtonArea from '@/components/common/FixedBottomButtonArea/FixedBottomButtonArea';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
-import {
-  ACTIVITY_DESCRIPTION_MAX,
-  BENEFITS_MAX,
-  IDEAL_CANDIDATE_MAX,
-  INTRO_DESCRIPTION_MAX,
-} from '@/constants/adminFieldLimits';
 import {
   ACTIVITY_DESCRIPTION_PLACEHOLDER,
   BENEFITS_PLACEHOLDER,
   IDEAL_CANDIDATE_PLACEHOLDER,
   INTRO_DESCRIPTION_PLACEHOLDER,
 } from '@/constants/adminFieldPlaceholders';
-import ClearableTextArea from '@/pages/AdminPage/components/ClearableTextArea/ClearableTextArea';
-import InfoSection from '@/pages/AdminPage/components/InfoSection/InfoSection';
-import { Award, FAQ, IdealCandidate } from '@/types/club';
 import * as Styled from './ClubIntroEditTabMobile.styles';
+import ContactLink from './components/ContactLink/ContactLink';
 import AwardEditPage from './components/mobile/AwardEditPage/AwardEditPage';
 import AwardSection from './components/mobile/AwardSection/AwardSection';
 import FAQSection from './components/mobile/FAQSection/FAQSection';
+import type useClubIntroEdit from './hooks/useClubIntroEdit';
+import useIntroFieldScroll from './hooks/useIntroFieldScroll';
 
-interface ClubIntroEditTabMobileProps {
-  introDescription: string;
-  setIntroDescription: (v: string) => void;
-  activityDescription: string;
-  setActivityDescription: (v: string) => void;
-  awards: Award[];
-  setAwards: (awards: Award[]) => void;
-  idealCandidate: IdealCandidate;
-  setIdealCandidate: (v: IdealCandidate) => void;
-  benefits: string;
-  setBenefits: (v: string) => void;
-  faqs: FAQ[];
-  setFaqs: (v: FAQ[]) => void;
-  isDirty: boolean;
-  handleUpdateClub: () => void;
-  handleUpdateClubWithAwards: (awards: Award[]) => void;
-}
+type ClubIntroEditTabMobileProps = ReturnType<typeof useClubIntroEdit>;
 
 type ActivePage = 'main' | 'award';
 
 const ClubIntroEditTabMobile = ({
+  fieldLimits,
+  isPending,
+  saveLabel,
   introDescription,
   setIntroDescription,
   activityDescription,
@@ -56,11 +38,15 @@ const ClubIntroEditTabMobile = ({
   faqs,
   setFaqs,
   isDirty,
+  setSubpageOpen,
   handleUpdateClub,
   handleUpdateClubWithAwards,
 }: ClubIntroEditTabMobileProps) => {
   const navigate = useNavigate();
   const [activePage, setActivePage] = useState<ActivePage>('main');
+  const { containerRef, actionsRef } = useIntroFieldScroll(
+    activePage === 'main',
+  );
   const savedScrollY = useRef(0);
 
   useEffect(() => {
@@ -72,6 +58,7 @@ const ClubIntroEditTabMobile = ({
 
   const handleNavigateToAward = () => {
     savedScrollY.current = window.scrollY;
+    setSubpageOpen(true);
     setActivePage('award');
   };
 
@@ -82,16 +69,20 @@ const ClubIntroEditTabMobile = ({
     return (
       <AwardEditPage
         initialAwards={awards}
+        isPending={isPending}
         onSave={setAwards}
         onSaveToServer={handleUpdateClubWithAwards}
-        onBack={() => setActivePage('main')}
+        onBack={() => {
+          setSubpageOpen(false);
+          setActivePage('main');
+        }}
       />
     );
   }
 
   return (
     <>
-      <Styled.MobileContainer>
+      <Styled.MobileContainer ref={containerRef}>
         <WebviewTopBar
           title='상세 정보 수정'
           onBack={() => navigate('/admin')}
@@ -104,67 +95,77 @@ const ClubIntroEditTabMobile = ({
           </Styled.PageSubtitle>
 
           <Styled.FieldList>
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
+              autoGrowMode='mirror'
               label='동아리를 소개할게요'
-              maxLength={INTRO_DESCRIPTION_MAX}
-              currentLength={introDescription.length}
-            >
-              <ClearableTextArea
-                value={introDescription}
-                onChange={setIntroDescription}
-                placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
-                maxLength={INTRO_DESCRIPTION_MAX}
-              />
-            </InfoSection>
+              name='introDescription'
+              value={introDescription}
+              onChange={(e) => setIntroDescription(e.target.value)}
+              placeholder={INTRO_DESCRIPTION_PLACEHOLDER}
+              {...fieldLimits.introDescription}
+              showClearButton
+              onClear={() => setIntroDescription('')}
+            />
 
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
+              autoGrowMode='mirror'
               label='이런 활동을 해요'
-              maxLength={ACTIVITY_DESCRIPTION_MAX}
-              currentLength={activityDescription.length}
-            >
-              <ClearableTextArea
-                value={activityDescription}
-                onChange={setActivityDescription}
-                placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
-                maxLength={ACTIVITY_DESCRIPTION_MAX}
-              />
-            </InfoSection>
+              name='activityDescription'
+              value={activityDescription}
+              onChange={(e) => setActivityDescription(e.target.value)}
+              placeholder={ACTIVITY_DESCRIPTION_PLACEHOLDER}
+              {...fieldLimits.activityDescription}
+              showClearButton
+              onClear={() => setActivityDescription('')}
+            />
 
-            <AwardSection awards={awards} onNavigate={handleNavigateToAward} />
+            <AwardSection
+              disabled={isPending}
+              awards={awards}
+              onNavigate={handleNavigateToAward}
+            />
 
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
+              autoGrowMode='mirror'
               label='이런 사람이 오면 좋아요'
-              maxLength={IDEAL_CANDIDATE_MAX}
-              currentLength={idealCandidate.content.length}
-            >
-              <ClearableTextArea
-                value={idealCandidate.content}
-                onChange={handleIdealCandidateChange}
-                placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
-                maxLength={IDEAL_CANDIDATE_MAX}
-              />
-            </InfoSection>
+              name='idealCandidate.content'
+              value={idealCandidate.content}
+              onChange={(e) => handleIdealCandidateChange(e.target.value)}
+              placeholder={IDEAL_CANDIDATE_PLACEHOLDER}
+              {...fieldLimits.idealCandidate}
+              showClearButton
+              onClear={() => handleIdealCandidateChange('')}
+            />
 
-            <InfoSection
+            <CustomTextArea
+              variant='semantic'
+              autoGrowMode='mirror'
               label='부원이 되면 이런 혜택이 있어요'
-              maxLength={BENEFITS_MAX}
-              currentLength={benefits.length}
-            >
-              <ClearableTextArea
-                value={benefits}
-                onChange={setBenefits}
-                placeholder={BENEFITS_PLACEHOLDER}
-                maxLength={BENEFITS_MAX}
-              />
-            </InfoSection>
+              name='benefits'
+              value={benefits}
+              onChange={(e) => setBenefits(e.target.value)}
+              placeholder={BENEFITS_PLACEHOLDER}
+              {...fieldLimits.benefits}
+              showClearButton
+              onClear={() => setBenefits('')}
+            />
 
             <FAQSection faqs={faqs} onChange={setFaqs} />
+            <ContactLink />
           </Styled.FieldList>
         </Styled.FormSection>
       </Styled.MobileContainer>
 
-      <FixedBottomButtonArea onClick={handleUpdateClub} disabled={!isDirty}>
-        저장하기
+      <FixedBottomButtonArea
+        ref={actionsRef}
+        variant='save'
+        onClick={handleUpdateClub}
+        disabled={!isDirty || isPending}
+      >
+        {saveLabel}
       </FixedBottomButtonArea>
     </>
   );

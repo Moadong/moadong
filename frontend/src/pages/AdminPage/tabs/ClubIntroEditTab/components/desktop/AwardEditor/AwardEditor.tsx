@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import clearButton from '@/assets/images/icons/input_clear_button_icon.svg';
-import selectIcon from '@/assets/images/icons/selectArrow.svg';
-import { CustomDropDown } from '@/components/common/CustomDropDown/CustomDropDown';
+import {
+  semesterLabel,
+  semesterName,
+} from '@/pages/AdminPage/utils/semesterName';
 import { Award, SemesterTerm, SemesterTermType } from '@/types/club';
+import useAwardEditor from '../../../hooks/useAwardEditor';
+import useEditableRows from '../../../hooks/useEditableRows';
+import { FieldLabel } from '../../FieldLabel';
 import * as Styled from './AwardEditor.styles';
+import KeyboardSelect from './KeyboardSelect';
 
 interface AwardEditorProps {
   awards: Award[];
@@ -11,17 +17,6 @@ interface AwardEditorProps {
 }
 
 const START_YEAR = 2020;
-
-const getSemesterSortValue = (award: Award): number => {
-  const semesterValue = award.semesterTerm === SemesterTerm.FIRST ? 1 : 2;
-  return award.year * 10 + semesterValue;
-};
-
-const formatSemesterLabel = (award: Award): string => {
-  const semesterLabel =
-    award.semesterTerm === SemesterTerm.FIRST ? '1학기' : '2학기';
-  return `${award.year} ${semesterLabel}`;
-};
 
 const generateYearOptions = (currentYear: number) => {
   const years = Array.from(
@@ -45,21 +40,8 @@ const AwardEditor = ({ awards, onChange }: AwardEditorProps) => {
   const [selectedSemester, setSelectedSemester] = useState<SemesterTermType>(
     SemesterTerm.FIRST,
   );
-  const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false);
-  const [isSemesterDropdownOpen, setIsSemesterDropdownOpen] = useState(false);
-  const [lastAddedKey, setLastAddedKey] = useState<string | null>(null);
-  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-
+  const editor = useAwardEditor(awards, onChange, 'desc');
   const yearOptions = generateYearOptions(currentYear);
-
-  const sortedAwards = [...awards].sort(
-    (awardA, awardB) =>
-      getSemesterSortValue(awardB) - getSemesterSortValue(awardA),
-  );
-
-  const getAwardKey = (award: Award, index: number): string =>
-    `${award.year}-${award.semesterTerm}-${index}`;
-
   const handleAddSemester = () => {
     const year = parseInt(selectedYear, 10);
 
@@ -71,218 +53,133 @@ const AwardEditor = ({ awards, onChange }: AwardEditorProps) => {
       return;
     }
 
-    const newAward: Award = {
-      year,
-      semesterTerm: selectedSemester,
-      achievements: [''],
-    };
-
-    const newAwards = [...awards, newAward];
-    onChange(newAwards);
-    setLastAddedKey(getAwardKey(newAward, newAwards.length - 1));
+    editor.add(year, selectedSemester);
   };
-
-  const handleRemoveSemester = (semesterIndex: number) => {
-    onChange(awards.filter((_, index) => index !== semesterIndex));
-  };
-
-  const handleAddAchievement = (semesterIndex: number) => {
-    const updatedAwards = awards.map((award, index) =>
-      index === semesterIndex
-        ? { ...award, achievements: [...award.achievements, ''] }
-        : award,
-    );
-    onChange(updatedAwards);
-    setLastAddedKey(getAwardKey(awards[semesterIndex], semesterIndex));
-  };
-
-  const handleRemoveAchievement = (
-    semesterIndex: number,
-    achievementIndex: number,
-  ) => {
-    const updatedAwards = awards.map((award, index) =>
-      index === semesterIndex
-        ? {
-            ...award,
-            achievements: award.achievements.filter(
-              (_, achvIndex) => achvIndex !== achievementIndex,
-            ),
-          }
-        : award,
-    );
-    onChange(updatedAwards);
-  };
-
-  const handleUpdateAchievement = (
-    semesterIndex: number,
-    achievementIndex: number,
-    value: string,
-  ) => {
-    const updatedAwards = awards.map((award, index) =>
-      index === semesterIndex
-        ? {
-            ...award,
-            achievements: award.achievements.map((achievement, achvIndex) =>
-              achvIndex === achievementIndex ? value : achievement,
-            ),
-          }
-        : award,
-    );
-    onChange(updatedAwards);
-  };
-
-  useEffect(() => {
-    if (lastAddedKey) {
-      const awardIndex = awards.findIndex(
-        (award, index) => getAwardKey(award, index) === lastAddedKey,
-      );
-      const award = awardIndex !== -1 ? awards[awardIndex] : null;
-      if (award) {
-        const lastIndex = award.achievements.length - 1;
-        const key = `${lastAddedKey}-${lastIndex}`;
-        const inputRef = inputRefs.current[key];
-        if (inputRef) {
-          inputRef.focus();
-        }
-      }
-      setLastAddedKey(null);
-    }
-  }, [awards, lastAddedKey]);
 
   return (
     <Styled.Container>
       <Styled.Label>이런 상을 받았어요</Styled.Label>
 
       <Styled.AddSemesterSection>
-        <CustomDropDown
+        <KeyboardSelect
+          label='연도'
+          width={120}
           options={yearOptions}
-          selected={selectedYear}
+          value={selectedYear}
           onSelect={setSelectedYear}
-          open={isYearDropdownOpen}
-          onToggle={(isOpen) => setIsYearDropdownOpen(!isOpen)}
-          style={{ width: '120px' }}
-        >
-          <CustomDropDown.Trigger>
-            <Styled.DropdownTrigger>
-              <span>
-                {
-                  yearOptions.find((option) => option.value === selectedYear)
-                    ?.label
-                }
-              </span>
-              <img src={selectIcon} alt='선택' />
-            </Styled.DropdownTrigger>
-          </CustomDropDown.Trigger>
-          <CustomDropDown.Menu>
-            {yearOptions.map((option) => (
-              <CustomDropDown.Item key={option.value} value={option.value}>
-                {option.label}
-              </CustomDropDown.Item>
-            ))}
-          </CustomDropDown.Menu>
-        </CustomDropDown>
-
-        <CustomDropDown
+        />
+        <KeyboardSelect
+          label='학기'
+          width={100}
           options={SEMESTER_OPTIONS}
-          selected={selectedSemester}
-          onSelect={(value) => setSelectedSemester(value as SemesterTermType)}
-          open={isSemesterDropdownOpen}
-          onToggle={(isOpen) => setIsSemesterDropdownOpen(!isOpen)}
-          style={{ width: '100px' }}
+          value={selectedSemester}
+          onSelect={setSelectedSemester}
+        />
+        <Styled.AddButton
+          ref={(el) => editor.rows.registerAdd(el)}
+          onClick={handleAddSemester}
         >
-          <CustomDropDown.Trigger>
-            <Styled.DropdownTrigger>
-              <span>
-                {
-                  SEMESTER_OPTIONS.find(
-                    (option) => option.value === selectedSemester,
-                  )?.label
-                }
-              </span>
-              <img src={selectIcon} alt='선택' />
-            </Styled.DropdownTrigger>
-          </CustomDropDown.Trigger>
-          <CustomDropDown.Menu>
-            {SEMESTER_OPTIONS.map((option) => (
-              <CustomDropDown.Item key={option.value} value={option.value}>
-                {option.label}
-              </CustomDropDown.Item>
-            ))}
-          </CustomDropDown.Menu>
-        </CustomDropDown>
-
-        <Styled.AddButton onClick={handleAddSemester}>
           학기 추가
         </Styled.AddButton>
       </Styled.AddSemesterSection>
 
       <Styled.AwardsList>
-        {sortedAwards.map((award) => {
-          const originalIndex = awards.findIndex(
-            (originalAward) =>
-              originalAward.year === award.year &&
-              originalAward.semesterTerm === award.semesterTerm &&
-              originalAward.achievements === award.achievements,
-          );
-          const awardKey = getAwardKey(award, originalIndex);
-          return (
-            <Styled.AwardItem key={awardKey}>
-              <Styled.SemesterHeader>
-                <Styled.SemesterTitle>
-                  {formatSemesterLabel(award)}
-                </Styled.SemesterTitle>
-                <Styled.RemoveButton
-                  onClick={() => handleRemoveSemester(originalIndex)}
-                >
-                  <img src={clearButton} alt='삭제' />
-                </Styled.RemoveButton>
-              </Styled.SemesterHeader>
-
-              <Styled.AchievementsList>
-                {award.achievements.map((achievement, achievementIndex) => (
-                  <Styled.AchievementItem key={achievementIndex}>
-                    <Styled.AchievementInput
-                      ref={(element) => {
-                        const key = `${awardKey}-${achievementIndex}`;
-                        inputRefs.current[key] = element;
-                      }}
-                      placeholder='수상 내역을 입력하세요'
-                      value={achievement}
-                      onChange={(event) =>
-                        handleUpdateAchievement(
-                          originalIndex,
-                          achievementIndex,
-                          event.target.value,
-                        )
-                      }
-                    />
-                    {award.achievements.length > 1 && (
-                      <Styled.AchievementRemoveButton
-                        onClick={() =>
-                          handleRemoveAchievement(
-                            originalIndex,
-                            achievementIndex,
-                          )
-                        }
-                      >
-                        <img src={clearButton} alt='삭제' />
-                      </Styled.AchievementRemoveButton>
-                    )}
-                  </Styled.AchievementItem>
-                ))}
-              </Styled.AchievementsList>
-
-              <Styled.AddAchievementButton
-                onClick={() => handleAddAchievement(originalIndex)}
-              >
-                + 수상 내역 추가
-              </Styled.AddAchievementButton>
-            </Styled.AwardItem>
-          );
-        })}
+        {editor.sortedAwards.map(({ award, sourceIndex }, index) => (
+          <SemesterItem
+            key={editor.rows.keys[sourceIndex]}
+            award={award}
+            index={index}
+            editor={editor}
+          />
+        ))}
       </Styled.AwardsList>
     </Styled.Container>
   );
 };
 
+function SemesterItem({
+  award,
+  index,
+  editor,
+}: {
+  award: Award;
+  index: number;
+  editor: ReturnType<typeof useAwardEditor>;
+}) {
+  const { achievements } = award;
+  const rows = useEditableRows(achievements.length);
+  const semester = semesterName(award);
+  const id = useId();
+  const add = () => {
+    rows.focusAfterAdd();
+    editor.update(index, [...achievements, '']);
+  };
+  const remove = (row: number) => {
+    rows.removeRow(row);
+    editor.update(
+      index,
+      achievements.filter((_, i) => i !== row),
+    );
+  };
+  const firstRef = (el: HTMLElement | null) => editor.rows.register(index, el);
+  return (
+    <Styled.AwardItem>
+      <Styled.SemesterHeader>
+        <Styled.SemesterTitle>{semesterLabel(award)}</Styled.SemesterTitle>
+        <Styled.RemoveButton
+          type='button'
+          aria-label={semester + ' 삭제'}
+          onClick={() => editor.remove(index)}
+        >
+          <img src={clearButton} alt='' />
+        </Styled.RemoveButton>
+      </Styled.SemesterHeader>
+      <Styled.AchievementsList>
+        {achievements.map((value, row) => {
+          const name = `${semester} 수상 내역 ${row + 1}번`;
+          const inputId = id + '-' + rows.keys[row];
+          return (
+            <Styled.AchievementItem key={rows.keys[row]}>
+              <FieldLabel htmlFor={inputId}>{name}</FieldLabel>
+              <Styled.AchievementInput
+                id={inputId}
+                ref={(el) => {
+                  rows.register(row, el);
+                  if (row === 0) firstRef(el);
+                }}
+                placeholder='수상 내역을 입력하세요'
+                value={value}
+                onChange={(e) =>
+                  editor.update(
+                    index,
+                    achievements.map((v, i) =>
+                      i === row ? e.target.value : v,
+                    ),
+                  )
+                }
+              />
+              {achievements.length > 1 && (
+                <Styled.AchievementRemoveButton
+                  type='button'
+                  aria-label={name + ' 삭제'}
+                  onClick={() => remove(row)}
+                >
+                  <img src={clearButton} alt='' />
+                </Styled.AchievementRemoveButton>
+              )}
+            </Styled.AchievementItem>
+          );
+        })}
+      </Styled.AchievementsList>
+      <Styled.AddAchievementButton
+        ref={achievements.length ? undefined : firstRef}
+        type='button'
+        aria-label={semester + ' 수상 내역 추가'}
+        onClick={add}
+      >
+        + 수상 내역 추가
+      </Styled.AddAchievementButton>
+    </Styled.AwardItem>
+  );
+}
 export default AwardEditor;

@@ -111,6 +111,7 @@ npm run codex:check      # 위 결과와 .codex/skills가 같은지 검사 (CI�
 - `src/styles/` ★ - 전역 스타일·테마·브레이크포인트
 - `src/constants/` ★ - 상수 관리 (queryKeys, storageKeys, status 등)
 - `src/utils/` ★ - 유틸리티 함수 + 외부 SDK 초기화
+- `src/experiments/` ★ - A/B 실험 배정·노출 이벤트·종료 실험 정리
 - `src/mocks/` - 정적 목 데이터 (`data/festivalMock.ts`)
 - `src/errors/` - 커스텀 에러 클래스
 - `src/types/` - 공용 타입 정의
@@ -151,6 +152,7 @@ npm run codex:check      # 위 결과와 .codex/skills가 같은지 검사 (CI�
 - MSW 목 핸들러는 실제 API 연동 완료로 제거됨. 개발 서버·Storybook 모두 실서버로 붙는다. `msw` 의존성과 `public/mockServiceWorker.js`는 재도입 대비로 남겨 뒀고, 다시 쓸 땐 워커 파일 버전이 설치된 `msw` 버전과 맞는지 확인할 것(`npx msw init public/`)
 - Storybook: 컴포넌트 독립 개발 환경(포트 6006), Chromatic으로 시각적 회귀 테스트
   - 툴바: 뷰포트 선택지는 `mediaQuery.ts`의 `BREAKPOINT` 폭이고, `웹뷰` 토글을 켜면 userAgent에 `MoadongApp`을 붙이고 `WebviewGlobalStyles`를 깐다(`isInAppWebView()` 분기 확인용). 토글을 바꾸면 스토리를 다시 마운트하지만, 모듈 최상위에서 한 번만 판정하는 코드는 토글을 따라오지 않는다
+  - Chromatic은 스냅샷 한도 때문에 `src/components/common/` 스토리만 찍는다. `preview.tsx`가 전역으로 `disableSnapshot: true`를 주고, common 스토리 meta가 `disableSnapshot: false`와 modes(`.storybook/modes.ts`)를 켠다. 대부분은 `responsiveModes`(375·1280 두 장), 웹뷰에서만 뜨는 컴포넌트는 `webview` 모드다. 모드 하나가 스냅샷 한 장이라 찍는 범위를 넓히기 전에 한도를 먼저 본다. develop-fe → main 릴리스 PR에서는 돌지 않는다
   - 접근성 패널(`addon-a11y`)은 위반을 보여 주기만 하고 빌드·Chromatic을 막지 않는다(`a11y.test: 'todo'`)
   - 시안 대조 매핑(`*.figma.json`)이 있는 스토리 export에 `parameters.design`을 붙이면 Design 패널에서 시안을 같이 본다. 자동으로 붙지 않는다 → [`.claude/skills/figma-story-diff/SKILL.md`](.claude/skills/figma-story-diff/SKILL.md)
 
@@ -173,6 +175,8 @@ npm run codex:check      # 위 결과와 .codex/skills가 같은지 검사 (CI�
 | UI·테마·브레이크포인트·날짜 | [`src/styles/CLAUDE.md`](src/styles/CLAUDE.md) |
 | 웹/웹뷰 통합 라우팅 | [`src/layouts/CLAUDE.md`](src/layouts/CLAUDE.md) |
 | 유틸리티·외부 SDK 초기화 | [`src/utils/CLAUDE.md`](src/utils/CLAUDE.md) |
+| A/B 실험 배정·노출 | [`src/experiments/CLAUDE.md`](src/experiments/CLAUDE.md) |
 | OG 태그 (`middleware.ts`) | [`docs/claude/og.md`](docs/claude/og.md) |
 | Figma 시안 ↔ Storybook 대조 | [`scripts/figma-story-diff/CLAUDE.md`](scripts/figma-story-diff/CLAUDE.md) |
 | 버튼 인벤토리·시안 대조·before/after | [`scripts/button-migration/CLAUDE.md`](scripts/button-migration/CLAUDE.md) |
+| 모아동 런너 게임 페이지 | [`src/pages/RunnerGamePage/CLAUDE.md`](src/pages/RunnerGamePage/CLAUDE.md) |

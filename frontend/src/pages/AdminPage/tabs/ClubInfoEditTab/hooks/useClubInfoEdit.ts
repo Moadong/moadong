@@ -1,31 +1,13 @@
-import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import type { SetStateAction } from 'react';
 import { ADMIN_EVENT, PAGE_VIEW } from '@/constants/eventName';
 import { requestFeedbackPrompt } from '@/feedbackPrompt/feedbackPromptController';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
-import { useUpdateClubDetail } from '@/hooks/Queries/useClub';
+import useClubInfoDraft from '@/pages/AdminPage/hooks/useClubInfoDraft';
 import { TAG_COLORS } from '@/styles/clubTags';
-import { ClubDetail, SNSPlatform } from '@/types/club';
+import { SNSPlatform } from '@/types/club';
+import { createUuid } from '@/utils/createUuid';
 import { validateSocialLink } from '@/utils/validateSocialLink';
-
-const DIVISION_LABELS: Record<string, string> = {
-  중동: '중앙동아리',
-  과동: '과동아리',
-};
-
-export const divisions = [
-  {
-    value: '중동',
-    label: DIVISION_LABELS['중동'],
-    color: TAG_COLORS['중동'],
-  },
-  {
-    value: '과동',
-    label: DIVISION_LABELS['과동'],
-    color: TAG_COLORS['과동'],
-  },
-];
 
 export const categories = [
   { value: '봉사', label: '봉사', color: TAG_COLORS['봉사'] },
@@ -36,244 +18,103 @@ export const categories = [
   { value: '공연', label: '공연', color: TAG_COLORS['공연'] },
 ];
 
-interface InitialValues {
-  clubName: string;
-  introduction: string;
-  selectedDivision: string;
-  selectedCategory: string;
-  clubTags: string[];
-  socialLinks: Record<SNSPlatform, string>;
-}
+export const EDITABLE_SNS_PLATFORMS = ['instagram', 'youtube'] as const;
 
 const useClubInfoEdit = () => {
   const trackEvent = useMixpanelTrack();
   useTrackPageView(PAGE_VIEW.CLUB_INFO_EDIT_PAGE);
-
-  const clubDetail = useOutletContext<ClubDetail | null>();
-  const { mutate: updateClub } = useUpdateClubDetail();
-
-  const [initialValues, setInitialValues] = useState<InitialValues | null>(
-    null,
-  );
-
-  const [clubName, setClubName] = useState('');
-  const [clubPresidentName, setClubPresidentName] = useState('');
-  const [telephoneNumber, setTelephoneNumber] = useState('');
-  const [introduction, setIntroduction] = useState('');
-  const [selectedDivision, setSelectedDivision] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [clubTags, setClubTags] = useState<string[]>(() => ['', '']);
-  const [socialLinks, setSocialLinks] = useState<Record<SNSPlatform, string>>({
-    instagram: '',
-    youtube: '',
-    x: '',
-  });
-
-  const [snsErrors, setSnsErrors] = useState<Record<SNSPlatform, string>>({
-    instagram: '',
-    youtube: '',
-    x: '',
-  });
-
-  const isDirty =
-    initialValues !== null &&
-    (clubName !== initialValues.clubName ||
-      introduction !== initialValues.introduction ||
-      selectedDivision !== initialValues.selectedDivision ||
-      selectedCategory !== initialValues.selectedCategory ||
-      clubTags.join(',') !== initialValues.clubTags.join(',') ||
-      socialLinks.instagram !== initialValues.socialLinks.instagram ||
-      socialLinks.youtube !== initialValues.socialLinks.youtube ||
-      socialLinks.x !== initialValues.socialLinks.x);
-
-  useEffect(() => {
-    // 배너/로고 업로드 등으로 clubDetail이 refetch돼도, 편집 중(isDirty)이면
-    // 서버 값으로 덮어쓰지 않는다. (미저장 입력 유실 방지)
-    if (clubDetail && !isDirty) {
-      const tags =
-        clubDetail.tags.length >= 2
-          ? clubDetail.tags
-          : [...clubDetail.tags, ''];
-      const links = {
-        instagram: clubDetail.socialLinks?.instagram || '',
-        youtube: clubDetail.socialLinks?.youtube || '',
-        x: clubDetail.socialLinks?.x || '',
-      };
-
-      setClubName(clubDetail.name);
-      setClubPresidentName(clubDetail.presidentName);
-      setTelephoneNumber(clubDetail.presidentPhoneNumber);
-      setIntroduction(clubDetail.introduction);
-      setSelectedDivision(clubDetail.division);
-      setSelectedCategory(clubDetail.category);
-      setClubTags(tags);
-      setSocialLinks(links);
-
-      setInitialValues({
-        clubName: clubDetail.name,
-        introduction: clubDetail.introduction,
-        selectedDivision: clubDetail.division,
-        selectedCategory: clubDetail.category,
-        clubTags: tags,
-        socialLinks: links,
-      });
-    }
-    // isDirty는 의도적으로 deps에서 제외한다 — clubDetail이 refetch되는 시점의
-    // 현재 편집 상태만 확인하면 되고, deps에 넣으면 재동기화 루프가 생긴다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clubDetail]);
-
-  const handleSocialLinkChange = (key: SNSPlatform, value: string) => {
-    const errorMsg = validateSocialLink(key, value);
-    setSnsErrors((prev) => ({ ...prev, [key]: errorMsg }));
-    setSocialLinks((prev) => ({ ...prev, [key]: value }));
+  const {
+    clubDetail,
+    draft,
+    saved,
+    edit,
+    submit,
+    isDirty,
+    saveLabel,
+    hasConflict,
+    isPending,
+    conflict,
+    isLocked,
+    resume,
+    setSubpageOpen,
+  } = useClubInfoDraft();
+  const socialLinks = {
+    instagram: draft.instagram,
+    youtube: draft.youtube,
+    x: clubDetail?.socialLinks?.x ?? '',
   };
-
+  const snsErrors = {
+    instagram:
+      draft.instagram === saved.instagram
+        ? ''
+        : validateSocialLink('instagram', draft.instagram),
+    youtube:
+      draft.youtube === saved.youtube
+        ? ''
+        : validateSocialLink('youtube', draft.youtube),
+  };
   const handleUpdateClub = () => {
     trackEvent(ADMIN_EVENT.CLUB_UPDATE_BUTTON_CLICKED, { section: 'info' });
-
-    if (!clubDetail || !clubDetail.id) {
-      alert('클럽 정보가 로드되지 않았습니다.');
-      console.error(
-        '[ERROR] clubDetail or clubDetail.id is undefined:',
-        clubDetail,
-      );
-      return;
-    }
-
-    const hasSnsErrors = Object.values(snsErrors).some((error) => error !== '');
-    if (hasSnsErrors) {
+    if (!hasConflict && Object.values(snsErrors).some(Boolean)) {
       alert('SNS 링크에 오류가 있어요. 수정 후 다시 시도해주세요!');
       return;
     }
-
-    const updatedData = {
-      id: clubDetail.id,
-      name: clubName,
-      category: selectedCategory,
-      division: selectedDivision,
-      tags: clubTags,
-      introduction: introduction,
-      presidentName: clubPresidentName,
-      presidentPhoneNumber: telephoneNumber,
-      socialLinks: socialLinks,
-      description: clubDetail.description,
-    };
-
-    updateClub(updatedData, {
-      onSuccess: () => {
-        alert('동아리 정보가 성공적으로 수정되었습니다.');
+    submit('동아리 정보 수정에 실패했습니다: ', undefined, () => {
+      alert('동아리 정보가 성공적으로 수정되었습니다.');
+      if (clubDetail)
         void requestFeedbackPrompt({
-          eventId: crypto.randomUUID(),
+          eventId: createUuid(),
           triggerType: 'ADMIN_CLUB_INFO_UPDATED',
           clubId: clubDetail.id,
           sourcePath: window.location.pathname,
           accessToken: localStorage.getItem('accessToken') ?? undefined,
         });
-        setInitialValues({
-          clubName,
-          introduction,
-          selectedDivision,
-          selectedCategory,
-          clubTags,
-          socialLinks,
-        });
-      },
-      onError: (error) => {
-        alert(`동아리 정보 수정에 실패했습니다: ${error.message}`);
-      },
     });
   };
-
-  const handleUpdateClubWithLinks = (newLinks: {
-    instagram: string;
-    youtube: string;
-  }) => {
-    if (!clubDetail || !clubDetail.id) return;
-
-    const mergedLinks = { ...socialLinks, ...newLinks };
-
-    updateClub(
-      {
-        id: clubDetail.id,
-        name: clubName,
-        category: selectedCategory,
-        division: selectedDivision,
-        tags: clubTags,
-        introduction: introduction,
-        presidentName: clubPresidentName,
-        presidentPhoneNumber: telephoneNumber,
-        socialLinks: mergedLinks,
-        description: clubDetail.description,
-      },
-      {
-        onSuccess: () => {
-          setInitialValues((prev) =>
-            prev ? { ...prev, socialLinks: mergedLinks } : null,
-          );
-        },
-        onError: (error) => {
-          alert(`링크 저장에 실패했습니다: ${error.message}`);
-        },
-      },
-    );
-  };
-
-  const handleUpdateClubWithTags = (newTags: string[]) => {
-    if (!clubDetail || !clubDetail.id) return;
-
-    updateClub(
-      {
-        id: clubDetail.id,
-        name: clubName,
-        category: selectedCategory,
-        division: selectedDivision,
-        tags: newTags,
-        introduction: introduction,
-        presidentName: clubPresidentName,
-        presidentPhoneNumber: telephoneNumber,
-        socialLinks: socialLinks,
-        description: clubDetail.description,
-      },
-      {
-        onSuccess: () => {
-          setInitialValues((prev) =>
-            prev ? { ...prev, clubTags: newTags } : null,
-          );
-        },
-        onError: (error) => {
-          alert(`자유태그 저장에 실패했습니다: ${error.message}`);
-        },
-      },
-    );
-  };
-
   return {
     clubDetail,
-    clubName,
-    setClubName,
-    clubPresidentName,
-    setClubPresidentName,
-    telephoneNumber,
-    setTelephoneNumber,
-    introduction,
-    setIntroduction,
-    selectedDivision,
-    setSelectedDivision,
-    selectedCategory,
-    setSelectedCategory,
-    clubTags,
-    setClubTags,
+    clubName: draft.name,
+    setClubName: (name: string) => edit({ name }),
+    introduction: draft.introduction,
+    setIntroduction: (introduction: string) => edit({ introduction }),
+    savedDivision: saved.division,
+    selectedDivision: draft.division,
+    setSelectedDivision: (division: string) => edit({ division }),
+    selectedCategory: draft.category,
+    setSelectedCategory: (category: string) => edit({ category }),
+    clubTags: [
+      ...draft.tags,
+      ...Array<string>(Math.max(0, 2 - draft.tags.length)).fill(''),
+    ],
+    setClubTags: (tags: string[]) => edit({ tags }),
     socialLinks,
-    setSocialLinks,
     snsErrors,
-    setSnsErrors,
-    handleSocialLinkChange,
+    setSocialLinks: (value: SetStateAction<Record<SNSPlatform, string>>) => {
+      const { instagram, youtube } =
+        typeof value === 'function' ? value(socialLinks) : value;
+      edit({ instagram, youtube });
+    },
+    handleSocialLinkChange: (
+      key: (typeof EDITABLE_SNS_PLATFORMS)[number],
+      value: string,
+    ) => edit({ [key]: value }),
     handleUpdateClub,
-    handleUpdateClubWithLinks,
-    handleUpdateClubWithTags,
+    handleUpdateClubWithLinks: (
+      links: Pick<typeof socialLinks, 'instagram' | 'youtube'>,
+    ) =>
+      submit('링크 저장에 실패했습니다: ', {
+        instagram: links.instagram,
+        youtube: links.youtube,
+      }),
+    handleUpdateClubWithTags: (tags: string[]) =>
+      submit('자유태그 저장에 실패했습니다: ', { tags }),
     isDirty,
+    saveLabel,
+    isPending,
+    conflict,
+    isLocked,
+    resume,
+    setSubpageOpen,
   };
 };
-
 export default useClubInfoEdit;

@@ -1,5 +1,6 @@
 import API_BASE_URL from '@/constants/api';
 import { studentFetch } from './auth/studentFetch';
+import { uploadToStorage } from './image';
 import { handleResponse } from './utils/apiHelpers';
 
 const PROFILE_URL = `${API_BASE_URL}/api/student/profile`;
@@ -49,12 +50,7 @@ export const uploadProfileImage = async (file: File): Promise<string> => {
 
   const { presignedUrl, finalUrl, requiredHeaders } = urlData;
 
-  const uploadResponse = await fetch(presignedUrl, {
-    method: 'PUT',
-    headers: requiredHeaders,
-    body: file,
-  });
-  await handleResponse(uploadResponse, 'S3 이미지 업로드에 실패했습니다.');
+  await uploadToStorage(presignedUrl, file, requiredHeaders);
 
   const completeResponse = await studentFetch(`${PROFILE_IMAGE_URL}/complete`, {
     method: 'POST',

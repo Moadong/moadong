@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import ScrollToTopIcon from '@/assets/images/icons/scroll_to_top_icon.svg?react';
 import ShareFloatingIcon from '@/assets/images/icons/share_floating_icon.svg?react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import * as Styled from './FloatingButtonGroup.styles';
 
 // FloatingButtonGroup은 내부 스크롤 훅으로 가시성이 제어되므로
@@ -36,6 +37,7 @@ const meta = {
   title: 'Components/Common/FloatingButtonGroup',
   component: FloatingButtonGroupDemo,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'fullscreen',
   },
   tags: ['autodocs'],

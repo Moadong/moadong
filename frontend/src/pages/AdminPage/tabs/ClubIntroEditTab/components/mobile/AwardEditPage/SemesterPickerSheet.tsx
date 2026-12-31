@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Award, SemesterTermType } from '@/types/club';
 import { generateSemesterOptions, SemesterOption } from '@/utils/awardHelpers';
 import { getSemesterTerm } from '@/utils/semester';
@@ -35,14 +35,16 @@ const SemesterPickerSheet = ({
     getDefaultIndex(options),
   );
   const scrollRef = useRef<HTMLDivElement>(null);
-  const isInitialized = useRef(false);
+  const id = useId();
+  const initialIndex = useRef(selectedIndex);
+  const confirmRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (scrollRef.current && !isInitialized.current) {
-      scrollRef.current.scrollTop = selectedIndex * ITEM_HEIGHT;
-      isInitialized.current = true;
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = initialIndex.current * ITEM_HEIGHT;
+      scrollRef.current.focus();
     }
-  }, [selectedIndex]);
+  }, []);
 
   const handleScroll = () => {
     if (!scrollRef.current) return;
@@ -50,6 +52,11 @@ const SemesterPickerSheet = ({
     setSelectedIndex(Math.max(0, Math.min(index, options.length - 1)));
   };
 
+  const select = (index: number) => {
+    const next = Math.max(0, Math.min(index, options.length - 1));
+    setSelectedIndex(next);
+    if (scrollRef.current) scrollRef.current.scrollTop = next * ITEM_HEIGHT;
+  };
   const handleAdd = () => {
     const selected = options[selectedIndex];
     if (selected) {
@@ -61,15 +68,67 @@ const SemesterPickerSheet = ({
 
   return (
     <Styled.Overlay onClick={onClose}>
-      <Styled.Sheet onClick={(e) => e.stopPropagation()}>
-        <Styled.SheetTitle>학기를 선택해주세요</Styled.SheetTitle>
+      <Styled.Sheet
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby={id}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            onClose();
+          }
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            (e.target === scrollRef.current
+              ? confirmRef
+              : scrollRef
+            ).current?.focus();
+          }
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Styled.SheetTitle id={id}>학기를 선택해주세요</Styled.SheetTitle>
 
         <Styled.PickerWrapper>
           <Styled.SelectedHighlight />
-          <Styled.ScrollContainer ref={scrollRef} onScroll={handleScroll}>
+          <Styled.ScrollContainer
+            role='listbox'
+            tabIndex={0}
+            aria-labelledby={id}
+            aria-activedescendant={id + '-' + selectedIndex}
+            onKeyDown={(e) => {
+              switch (e.key) {
+                case 'ArrowUp':
+                  select(selectedIndex - 1);
+                  break;
+                case 'ArrowDown':
+                  select(selectedIndex + 1);
+                  break;
+                case 'Home':
+                  select(0);
+                  break;
+                case 'End':
+                  select(options.length - 1);
+                  break;
+                case 'Enter':
+                case ' ':
+                  confirmRef.current?.focus();
+                  break;
+                default:
+                  return;
+              }
+              e.preventDefault();
+            }}
+            ref={scrollRef}
+            onScroll={handleScroll}
+          >
             <Styled.ScrollSpacer />
             {options.map((opt, i) => (
               <Styled.PickerItem
+                role='option'
+                id={id + '-' + i}
+                aria-selected={i === selectedIndex}
+                onClick={() => select(i)}
                 key={`${opt.year}-${opt.semesterTerm}`}
                 $isSelected={i === selectedIndex}
                 $distance={Math.abs(i - selectedIndex)}
@@ -81,7 +140,7 @@ const SemesterPickerSheet = ({
           </Styled.ScrollContainer>
         </Styled.PickerWrapper>
 
-        <Styled.ConfirmButton onClick={handleAdd}>
+        <Styled.ConfirmButton ref={confirmRef} onClick={handleAdd}>
           추가하기
         </Styled.ConfirmButton>
       </Styled.Sheet>

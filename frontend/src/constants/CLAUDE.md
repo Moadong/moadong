@@ -3,7 +3,7 @@
 여러 파일이 공유하는 상수는 이 디렉토리에서 중앙 관리. 한 파일에서만 쓰는 상수는 그 파일 상단에 둔다. 문자열 하드코딩 금지.
 
 - `queryKeys.ts` - React Query 쿼리 키 (도메인.액션 형식)
-- `storageKeys.ts` - localStorage 키 (`accessToken`, `studentAccessToken`, `hasConsentedPersonalInfo`, `MOADONG_QUERY_CACHE`)
+- `storageKeys.ts` - localStorage 키 (`accessToken`, `studentAccessToken`, `hasConsentedPersonalInfo`, `MOADONG_QUERY_CACHE`). sessionStorage 키도 여기 두고 주석에 `(sessionStorage)`를 붙인다(`STALE_CHUNK_RELOADED_AT`)
 - `status.ts` - 지원 상태 목록 `AVAILABLE_STATUSES` (SUBMITTED, INTERVIEW_SCHEDULED, ACCEPTED, DECLINED). enum `ApplicationStatus`는 `src/types/applicants.ts`
 - `eventName.ts` - Mixpanel 이벤트명 (`USER_EVENT` 학생, `ADMIN_EVENT` 관리자, `PAGE_EVENT` + `PAGE_VIEW` 페이지뷰). 값은 영문, 상수마다 한글 JSDoc (규칙: `docs/features/analytics/mixpanel-naming-convention.md`). 평화축제 퀴즈 이벤트(`QUIZ_*`·`RECOMMENDED_CLUB_CLICKED`, `PEACE_*_PAGE`)는 2026-10 행사 종료 후 제거 대상
 - `api.ts` - API 엔드포인트 URL

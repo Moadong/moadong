@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Reorder } from 'framer-motion';
 import {
   createApplication,
   generateApplicationDraft,
   updateApplication,
 } from '@/apis/application';
+import { getServerErrorMessage } from '@/apis/utils/getServerErrorMessage';
 import Button from '@/components/common/Button/Button';
 import CustomTextArea from '@/components/common/CustomTextArea/CustomTextArea';
 import Spinner from '@/components/common/Spinner/Spinner';
@@ -17,8 +18,10 @@ import {
 import { ADMIN_EVENT } from '@/constants/eventName';
 import INITIAL_FORM_DATA from '@/constants/initialFormData';
 import { queryKeys } from '@/constants/queryKeys';
-import { ApiError, HttpError } from '@/errors';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { ApiError, HttpError, NetworkError } from '@/errors';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
+import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import {
   useAiDraftQuota,
   useGetApplication,
@@ -40,9 +43,13 @@ import {
 import * as Styled from './ApplicationEditTab.styles';
 import { QuestionDivider } from './ApplicationEditTab.styles';
 import ApplicationEditTabMobile from './ApplicationEditTabMobile';
+import AiDraftCoachmark from './components/AiDraftCoachmark/AiDraftCoachmark';
 import { useQuestionEditor } from './hooks/useQuestionEditor';
 import { getSaveFailureType } from './utils/getSaveFailureType';
 import { hasUserInput } from './utils/hasUserInput';
+
+const AI_DRAFT_LIMIT_ID = 'ai-draft-limit';
+const AI_DRAFT_COACHMARK_DESCRIPTION_ID = 'ai-draft-coachmark-description';
 
 const ApplicationEditTab = () => {
   const { applicationFormId: formId } = useParams<{
@@ -125,10 +132,25 @@ const ApplicationEditor = ({
     !isMobileLayout &&
     !formId &&
     applicationFormMode === ApplicationFormMode.INTERNAL;
-  const { data: draftQuota } = useAiDraftQuota(clubId, isDraftButtonVisible);
+  const { data: draftQuota, resetAt } = useAiDraftQuota(
+    clubId,
+    isDraftButtonVisible,
+  );
   // 생성 성공/429로 갱신된 값을 즉시 반영 (quota 조회 전·실패 시에도 동작)
-  const [remainingOverride, setRemainingOverride] = useState<number>();
-  const remaining = remainingOverride ?? draftQuota?.remaining;
+  const [remainingOverride, setRemainingOverride] = useState<{
+    clubId: typeof clubId;
+    resetAt: number;
+    previousQuota: typeof draftQuota;
+    remaining: number;
+  }>();
+  const isOverrideCurrent =
+    remainingOverride !== undefined &&
+    remainingOverride.clubId === clubId &&
+    remainingOverride.resetAt === resetAt &&
+    remainingOverride.previousQuota === draftQuota;
+  const remaining = isOverrideCurrent
+    ? remainingOverride.remaining
+    : draftQuota?.remaining;
   const isDraftLimitReached = remaining === 0;
   // 저장된 지원서가 AI 초안에서 출발했는지 구분한다
   const [draftSource, setDraftSource] = useState<'manual' | 'ai' | 'template'>(
@@ -142,6 +164,38 @@ const ApplicationEditor = ({
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_VIEWED);
   }, [isDraftButtonVisible, trackEvent]);
 
+  // 한 번 본 코치마크는 다시 띄우지 않으므로 마운트 때 저장값만 읽는다
+  const [isCoachmarkSeen, setIsCoachmarkSeen] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN) === 'true',
+  );
+  // 한도를 다 쓴 상태에서는 버튼이 비활성이라 안내가 의미 없고, 봤다고 기록하면 다음 달에도 못 본다.
+  // 남은 횟수를 받기 전에 띄우면 한도를 다 쓴 계정에서 잠깐 떴다 사라지므로 조회가 끝난 뒤에만 띄운다
+  const isCoachmarkVisible =
+    isDraftButtonVisible &&
+    typeof remaining === 'number' &&
+    remaining > 0 &&
+    !isCoachmarkSeen;
+  const isCoachmarkViewTracked = useRef(false);
+  useEffect(() => {
+    if (!isCoachmarkVisible || isCoachmarkViewTracked.current) return;
+    isCoachmarkViewTracked.current = true;
+    trackEvent(ADMIN_EVENT.AI_DRAFT_COACHMARK_VIEWED);
+  }, [isCoachmarkVisible, trackEvent]);
+
+  const markCoachmarkSeen = () => {
+    setIsCoachmarkSeen(true);
+    try {
+      localStorage.setItem(STORAGE_KEYS.AI_DRAFT_COACHMARK_SEEN, 'true');
+    } catch {
+      // 저장소가 가득 차 쓰기가 실패해도 닫기와 AI 생성은 이어져야 한다. 다음 방문에 한 번 더 뜨는 것뿐이다
+    }
+  };
+
+  const handleCoachmarkDismiss = () => {
+    trackEvent(ADMIN_EVENT.AI_DRAFT_COACHMARK_DISMISSED);
+    markCoachmarkSeen();
+  };
+
   // 저장 실패가 얼마나 자주, 어떤 원인으로 일어나는지 보려고 남긴다
   const trackSaveFailed = (err: Error, isEdit: boolean) => {
     trackEvent(ADMIN_EVENT.APPLICATION_FORM_SAVE_FAILED, {
@@ -153,7 +207,7 @@ const ApplicationEditor = ({
     });
   };
 
-  const { mutate: createMutate } = useMutation({
+  const { mutate: createMutate } = useAdminMutation({
     mutationFn: (payload: ApplicationFormData) => createApplication(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.application.all });
@@ -171,7 +225,7 @@ const ApplicationEditor = ({
     },
   });
 
-  const { mutate: updateMutate } = useMutation({
+  const { mutate: updateMutate } = useAdminMutation({
     mutationFn: ({
       data,
       applicationFormId,
@@ -198,9 +252,27 @@ const ApplicationEditor = ({
     },
   });
 
-  const { mutate: generateDraft, isPending: isGenerating } = useMutation({
+  const applyRemainingAndRefetch = (
+    period: { clubId: typeof clubId; resetAt: number },
+    remaining?: number,
+  ) => {
+    const filter = {
+      queryKey: queryKeys.application.aiDraftQuotas(period.clubId || 'unknown'),
+    };
+    // 최초 조회가 늦게 도착해 생성 결과를 되돌리지 않도록 먼저 취소한다.
+    void queryClient.cancelQueries(filter);
+    if (typeof remaining === 'number') {
+      setRemainingOverride({ ...period, remaining, previousQuota: draftQuota });
+    }
+    // 서버가 다음 달에 차감했을 수 있어 요청을 시작한 동아리의 현재 활성 월을 다시 읽는다.
+    void queryClient.invalidateQueries(filter);
+  };
+
+  const { mutate: generateDraft, isPending: isGenerating } = useAdminMutation({
     mutationFn: generateApplicationDraft,
-    onSuccess: (draft) => {
+    // 월말에 시작한 요청이 다음 달에 끝나도 새 달의 횟수를 덮어쓰지 않는다.
+    onMutate: () => ({ clubId, resetAt }),
+    onSuccess: (draft, _, period) => {
       if (!draft) return;
       const nameQuestion = { ...INITIAL_FORM_DATA.questions![0] };
       const draftQuestions = draft.questions.map((q, index) => ({
@@ -219,31 +291,59 @@ const ApplicationEditor = ({
         question_count: draftQuestions.length,
         remaining: draft.remaining,
       });
-      if (typeof draft.remaining === 'number') {
-        setRemainingOverride(draft.remaining);
-      }
+      applyRemainingAndRefetch(period, draft.remaining);
       if (!draft.aiGenerated) {
         alert(
           'AI 생성에 실패해 기본 템플릿을 제공했어요. 질문을 직접 다듬어주세요.',
         );
       }
     },
-    onError: (err: Error) => {
+    onError: (err: Error, _, period) => {
       if (err instanceof ApiError && err.status === 429) {
-        setRemainingOverride(0);
+        if (period) applyRemainingAndRefetch(period, 0);
         trackEvent(ADMIN_EVENT.AI_DRAFT_LIMIT_REACHED);
         alert('이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.');
         return;
       }
       trackEvent(ADMIN_EVENT.AI_DRAFT_GENERATION_FAILED, {
         status: err instanceof ApiError ? err.status : undefined,
+        error_code: err instanceof ApiError ? err.errorCode : undefined,
         message: err.message,
       });
-      alert(`지원서 초안 생성에 실패했습니다: ${err.message}`);
+      // err.message는 handleResponse가 기본 문구로 덮어써 서버 문구가 data에만 남는다.
+      // 60초 타임아웃·연결 끊김은 NetworkError 문구가 이유를 말해 주므로 그대로 보여 준다.
+      alert(
+        getServerErrorMessage(
+          err,
+          err instanceof NetworkError
+            ? err.message
+            : '지원서 초안 생성에 실패했습니다.',
+        ),
+      );
     },
   });
 
+  const showDraftLimit = !isGenerating && isDraftLimitReached;
+
+  const getDraftButtonLabel = () => {
+    if (isGenerating) return '초안 생성 중…';
+    if (showDraftLimit) return '이번 달 0회 남음';
+    return (
+      <>
+        <span aria-hidden='true'>✦</span> AI로 초안 생성
+      </>
+    );
+  };
+
+  const getDraftButtonDescriptionId = () => {
+    if (showDraftLimit) return AI_DRAFT_LIMIT_ID;
+    if (isCoachmarkVisible) return AI_DRAFT_COACHMARK_DESCRIPTION_ID;
+    return undefined;
+  };
+
   const handleGenerateDraft = () => {
+    // 보이는지가 아니라 본 적 있는지로 판단한다. 남은 횟수를 받기 전에 눌러도 생성 응답의 남은 횟수로 나중에 뜨지 않게 하려는 것이다
+    if (!isCoachmarkSeen) markCoachmarkSeen();
     const hasWrittenContent = hasUserInput(formData);
     trackEvent(ADMIN_EVENT.AI_DRAFT_BUTTON_CLICKED, {
       has_user_input: hasWrittenContent,
@@ -325,7 +425,9 @@ const ApplicationEditor = ({
       {isGenerating && (
         <Styled.AiLoadingOverlay>
           <Spinner height='auto' />
-          <Styled.AiLoadingText>지원서 자동 생성 중...</Styled.AiLoadingText>
+          <Styled.AiLoadingText role='status'>
+            지원서 자동 생성 중...
+          </Styled.AiLoadingText>
         </Styled.AiLoadingOverlay>
       )}
       <PageContainer>
@@ -350,22 +452,43 @@ const ApplicationEditor = ({
           </Styled.ChangeButtonWrapper>
           {isDraftButtonVisible && (
             <Styled.AiDraftActions>
-              {typeof remaining === 'number' && (
-                <Styled.AiDraftRemaining>
-                  이번 달 {remaining}회 남음
+              {showDraftLimit ? (
+                <Styled.AiDraftRemaining id={AI_DRAFT_LIMIT_ID}>
+                  다음 달에 다시 이용할 수 있어요.
                 </Styled.AiDraftRemaining>
+              ) : (
+                typeof remaining === 'number' &&
+                remaining > 0 && (
+                  <Styled.AiDraftRemaining>
+                    이번 달 {remaining}회 남음
+                  </Styled.AiDraftRemaining>
+                )
               )}
               <Styled.AiDraftButton
+                type='button'
                 onClick={handleGenerateDraft}
                 disabled={isGenerating || isDraftLimitReached}
+                aria-busy={isGenerating}
+                aria-label={
+                  showDraftLimit
+                    ? 'AI로 초안 생성, 이번 달 0회 남음'
+                    : undefined
+                }
                 title={
-                  isDraftLimitReached
+                  showDraftLimit
                     ? '이번 달 AI 초안 생성 횟수(3회)를 모두 사용했어요.'
                     : undefined
                 }
+                aria-describedby={getDraftButtonDescriptionId()}
               >
-                ✨ AI로 초안 생성
+                {getDraftButtonLabel()}
               </Styled.AiDraftButton>
+              {isCoachmarkVisible && (
+                <AiDraftCoachmark
+                  descriptionId={AI_DRAFT_COACHMARK_DESCRIPTION_ID}
+                  onDismiss={handleCoachmarkDismiss}
+                />
+              )}
             </Styled.AiDraftActions>
           )}
         </Styled.HeaderContainer>

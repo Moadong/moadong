@@ -297,7 +297,9 @@ const ApplicationEditTabMobile = ({
           {isInternal ? renderInternal() : renderExternal()}
         </Styled.Content>
       </Styled.MobileContainer>
-      <FixedBottomButtonArea onClick={onSubmit}>저장하기</FixedBottomButtonArea>
+      <FixedBottomButtonArea variant='save' onClick={onSubmit}>
+        저장하기
+      </FixedBottomButtonArea>
       <ConfirmModal
         isOpen={pendingDeleteId !== undefined}
         onClose={() => setPendingDeleteInstantly(undefined)}

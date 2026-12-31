@@ -12,11 +12,18 @@ import * as Styled from './AdminPeriodButton.styles';
 
 interface AdminPeriodButtonProps {
   clubDetail: ClubDetail;
+  isAdminVerified: boolean;
+  isPeriodModalOpen: boolean;
+  onEditingChange: (open: boolean) => void;
 }
 
-const AdminPeriodButton = ({ clubDetail }: AdminPeriodButtonProps) => {
+const AdminPeriodButton = ({
+  clubDetail,
+  isPeriodModalOpen,
+  isAdminVerified,
+  onEditingChange,
+}: AdminPeriodButtonProps) => {
   const trackEvent = useMixpanelTrack();
-  const [isPeriodModalOpen, setIsPeriodModalOpen] = useState(false);
   const [isSuccessToastOpen, setIsSuccessToastOpen] = useState(false);
 
   const { recruitmentStatus } = clubDetail;
@@ -43,30 +50,33 @@ const AdminPeriodButton = ({ clubDetail }: AdminPeriodButtonProps) => {
 
   return (
     <>
-      <Styled.ButtonArea>
-        <Styled.StatusInfo>
-          <Styled.StatusDot />
-          <Styled.StatusText>{statusText}</Styled.StatusText>
-          {dateRangeText && (
-            <Styled.StatusDate>{dateRangeText}</Styled.StatusDate>
-          )}
-        </Styled.StatusInfo>
-        <Styled.ChangePeriodButton
-          type='button'
-          onClick={() => {
-            trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_CHANGE_BUTTON_CLICKED, {
-              club_id: clubDetail.id,
-            });
-            setIsPeriodModalOpen(true);
-          }}
-        >
-          모집 기간 변경
-        </Styled.ChangePeriodButton>
-      </Styled.ButtonArea>
+      {isAdminVerified && (
+        <Styled.ButtonArea>
+          <Styled.StatusInfo>
+            <Styled.StatusDot />
+            <Styled.StatusText>{statusText}</Styled.StatusText>
+            {dateRangeText && (
+              <Styled.StatusDate>{dateRangeText}</Styled.StatusDate>
+            )}
+          </Styled.StatusInfo>
+          <Styled.ChangePeriodButton
+            type='button'
+            onClick={() => {
+              trackEvent(ADMIN_EVENT.RECRUITMENT_PERIOD_CHANGE_BUTTON_CLICKED, {
+                club_id: clubDetail.id,
+              });
+              onEditingChange(true);
+            }}
+          >
+            모집 기간 변경
+          </Styled.ChangePeriodButton>
+        </Styled.ButtonArea>
+      )}
 
       <RecruitmentPeriodModal
+        isAdminVerified={isAdminVerified}
         isOpen={isPeriodModalOpen}
-        onClose={() => setIsPeriodModalOpen(false)}
+        onClose={() => onEditingChange(false)}
         clubDetail={clubDetail}
         onSuccess={() => setIsSuccessToastOpen(true)}
       />

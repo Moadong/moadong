@@ -82,6 +82,10 @@ export const FAQNumber = styled.span`
 `;
 
 export const QuestionInput = styled.input`
+  &:focus-visible {
+    outline: 2px solid ${colors.gray[800]};
+    outline-offset: 2px;
+  }
   border: none;
   outline: none;
   background: transparent;

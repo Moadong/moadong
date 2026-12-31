@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { responsiveModes } from '../../../../.storybook/modes';
 import ConfirmModal from './ConfirmModal';
 
 const meta = {
   title: 'Components/Common/ConfirmModal',
   component: ConfirmModal,
   parameters: {
+    chromatic: { disableSnapshot: false, modes: responsiveModes },
     layout: 'centered',
   },
   args: {
