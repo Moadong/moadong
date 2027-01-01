@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudentAccountActivity {
-    private final MongoTemplate mongo;
+    private final MongoTemplate mongoTemplate;
 
     // 계정 조회만 하면 탈퇴와 별도 문서 삽입이 동시에 커밋될 수 있다.
     // 같은 트랜잭션에서 계정도 갱신해 탈퇴와 겹친 쓰기를 충돌로 처리한다.
@@ -25,7 +25,7 @@ public class StudentAccountActivity {
     public void touch(String accountId) {
         var account = query(where("_id").is(accountId).and("status").is(UserStatus.ACTIVE)
                 .and("provider").ne(null));
-        if (mongo.updateFirst(account, new Update().currentDate("lastSeenAt"), StudentUser.class)
+        if (mongoTemplate.updateFirst(account, new Update().currentDate("lastSeenAt"), StudentUser.class)
                 .getMatchedCount() != 1) {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
