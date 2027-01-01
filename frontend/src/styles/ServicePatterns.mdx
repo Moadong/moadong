@@ -1,0 +1,24 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title='Design System/Service Patterns' />
+
+# 서비스 화면에서의 사용 기준
+
+## 검색 입력
+
+- 학생 홈처럼 제출 시 검색하는 화면은 [SearchField의 제출형](?path=/story/components-common-searchfield--keyboard)을 쓴다. 입력 중인 값과 제출한 값을 구분하고 지울 때는 두 값 모두 초기화한다.
+- 지원자 모바일 목록처럼 즉시 필터링하는 화면은 [장식형](?path=/story/components-common-searchfield--decorative)을 쓴다. 돋보기에 제출 동작을 붙이지 않는다.
+- 지우기 동작은 `onClear`로 연결한다. 화면은 검색 조건만 지우고 입력 초점은 SearchField가 복원한다. 본문에 같은 버튼을 추가하지 않는다.
+
+## 확인창
+
+- 편지 삭제와 일정 연동 해제에는 [위험 동작 예시](?path=/story/components-common-confirmmodal--delete)처럼 실행 버튼에 `danger`, 첫 초점에 `initialFocus="secondary"`를 지정한다. 취소 버튼을 먼저 둔다. 닫히면 열었던 버튼으로 돌아와야 한다.
+- [일반 저장](?path=/story/components-common-confirmmodal--save)은 기본 초점을 유지한다. 경고 아이콘만 보고 위험 동작을 지정하지 않는다.
+
+## 일정 반복 목록
+
+주기 목록이 열려 있으면 첫 Escape로 목록만 닫고 주기 버튼으로 돌아간다. 제목, 시작일, 요일을 유지한다. 상위 입력창과 같은 키 입력으로 두 곳을 동시에 닫지 않는다. 한글 조합 중 Escape도 입력창 취소로 처리하지 않는다.
+
+## 지원자 현황
+
+폼별 조회가 성공했을 때만 원본 0명과 검색·필터 결과 0명을 구분한다. 원본이 비어 있으면 ‘아직 지원자가 없어요’를 표시한다. 결과만 비었다면 검색어를 먼저 지우고, 필터가 남아 있으면 ‘필터 해제’를 제공한다. 폼, 정렬과 선택을 유지한다. 지원서 생성은 실제 지원서 목록이 비었을 때만 안내한다.
