@@ -10,17 +10,17 @@ src/pages/RunnerGamePage/
 ├── RunnerGamePage.styles.ts     # 페이지 레이아웃 styled-components
 ├── runnerCanvas.ts              # 게임 상수·타입·draw* 순수 함수·충돌 감지
 ├── utils/
-│   ├── runnerAssets.ts          # Vite 이미지 로딩을 분리해 Jest에서 로더만 대체
-│   └── subscribeRunnerResume.ts # 화면 복귀 이벤트 구독과 해제
+│   └── runnerAssets.ts          # Vite 이미지 로딩을 분리해 Jest에서 로더만 대체
 ├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
 ├── components/
 │   ├── RunnerLeaderboard/       # 이번 주 랭킹 목록 (카운트다운 포함)
 │   └── RunnerChampions/         # 지난주 챔피언 포디엄
 └── hooks/
-    ├── useRunnerDayRollover.ts  # 게임 세션의 KST 자정 타이머와 복귀 시 날짜 확인
-    ├── useRunnerRankings.ts     # 주차별 랭킹 조회와 복귀 시 중복 조회 방지
+    ├── useRunnerRankings.ts     # 이번 주 랭킹과 지난주 챔피언 조회
     └── useRunnerGame.ts         # 게임 루프, 점프/저장 핸들러, 로컬스토리지 상태
 ```
+
+메인 배너와 게임 화면은 `src/hooks/useRunnerDayRollover.ts`에서 한국 시간 자정과 화면 복귀 시 날짜를 확인한다. `src/hooks/useRunnerRankingRefresh.ts`는 `src/utils/subscribeRunnerResume.ts`로 복귀 이벤트를 구독하고 중복 조회를 막는다.
 
 ## 핵심 구조
 
@@ -81,7 +81,8 @@ src/pages/RunnerGamePage/
 - 이번 주 랭킹은 한국 시간 월요일 00시에 바뀐다. 지난주 챔피언은 최대 3명을 표시하고 기록이 없으면 숨긴다.
 - 개인 최고점과 제출 이력은 매일 한국 자정에 초기화한다. 열린 화면에서는 닉네임을 이어 쓰며 진행 중이거나 일시정지한 판은 그대로 둔다. 일요일에 시작해 월요일에 끝난 판은 새 세션의 점수와 비교한다.
 - 닉네임을 정하지 않은 신기록의 등록 기한은 토큰 발급 후 1시간과 한국 자정 중 이른 시각이다. 토큰 시각을 알 수 없으면 자정을 안내한다.
-- 화면 복귀 시 날짜를 다시 확인한다. 같은 주에 500ms 안에 이어지는 복귀 이벤트는 두 목록을 각각 한 번만 갱신한다.
+- 메인 배너는 이번 주 랭킹만 조회하고 게임 화면은 지난주 챔피언도 조회한다. 배너에서는 게임 세션을 갱신하지 않는다.
+- 월요일 자정이 지나면 새 주차 키로 조회한다. 같은 주에는 첫 조회와 복귀 조회 후 500ms 미만의 후속 이벤트를 무시하고 진행 중인 요청을 재사용한다.
 
 ## API
 

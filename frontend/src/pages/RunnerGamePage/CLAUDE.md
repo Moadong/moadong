@@ -12,18 +12,18 @@ RunnerGamePage/
 ├── RunnerGamePage.styles.ts     # 페이지 레이아웃 styled-components
 ├── runnerCanvas.ts              # 게임 상수·타입·draw* 순수 함수·충돌 감지
 ├── utils/
-│   ├── runnerAssets.ts          # Vite 이미지 로딩을 분리해 Jest에서 로더만 대체
-│   └── subscribeRunnerResume.ts # 화면 복귀 이벤트 구독과 해제
+│   └── runnerAssets.ts          # Vite 이미지 로딩을 분리해 Jest에서 로더만 대체
 ├── runnerAudio.ts               # Web Audio API 효과음 순수 함수
 ├── runnerSession.ts             # 로컬스토리지 세션 키·KST 자정 만료 (runnerSession.test.ts)
 ├── components/
 │   ├── RunnerLeaderboard/       # 이번 주 랭킹 목록 (주간 리셋 카운트다운 포함)
 │   └── RunnerChampions/         # 지난 주 챔피언 포디엄
 └── hooks/
-    ├── useRunnerDayRollover.ts  # 게임 세션의 KST 자정 타이머와 복귀 시 날짜 확인
-    ├── useRunnerRankings.ts     # 주차별 랭킹 조회와 복귀 시 중복 조회 방지
+    ├── useRunnerRankings.ts     # 이번 주 랭킹과 지난주 챔피언 조회
     └── useRunnerGame.ts         # 게임 루프, 점프/저장 핸들러, 로컬스토리지 상태
 ```
+
+메인 배너와 게임 화면은 `src/hooks/useRunnerDayRollover.ts`에서 한국 시간 자정과 화면 복귀 시 날짜를 확인한다. `src/hooks/useRunnerRankingRefresh.ts`는 `src/utils/subscribeRunnerResume.ts`로 복귀 이벤트를 구독하고 중복 조회를 막는다.
 
 ## 주요 게임 상수 (`runnerCanvas.ts`)
 

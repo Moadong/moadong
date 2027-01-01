@@ -6,6 +6,7 @@
  *   또는 element.winners = [{ nickname, score }, ...]
  *
  * - winners: 점수 높은 순으로 1~3명. 비어 있으면 "지금 달리면 바로 1등!" 빈 슬롯 장면을 그린다.
+ * - data-state="loading" 또는 "unavailable"이면 빈 슬롯에 순위 대신 상태별 문구를 표시한다.
  * - 폭 500px 미만이면 모바일(750x400), 이상이면 웹(1288x345) 비율로 자동 전환.
  * - layout="web" | "mobile" 로 고정할 수 있다.
  * - element.replay() 로 처음부터 다시 재생.
@@ -304,8 +305,8 @@
     [1, 3, '#f0a565', '#c8722e', '#fff3e8f8', 88, 0.7],
   ];
   const go2 = '<div class="go2"><div>▶ 지금 달리기</div></div>';
-  const emptyScene = () =>
-    `<div class="tag">지금 달리면 바로 1등!</div>` +
+  const emptyScene = (label) =>
+    `<div class="tag">${label}</div>` +
     SLOTS.map(
       ([k, r, c, l, f, h, w]) =>
         `<div class="co ${r == 1 ? 'w' : ''}" style="--k:${k};--c:${c};--l:${l};--f:${f};--h:${h}px;--w:${w}s"><div class="slot"><div class="face"></div><div class="dash"></div><div class="q">?</div><div class="rk">${r}등</div></div>${r == 1 ? cr() + twk() : ''}</div>`,
@@ -375,7 +376,7 @@
   };
 
   class WinnerBanner extends HTMLElement {
-    static observedAttributes = ['winners', 'layout'];
+    static observedAttributes = ['winners', 'layout', 'data-state'];
     #list = [];
     #mob = false;
     #seen = false;
@@ -459,6 +460,12 @@
       b.style.display = '';
       this.#mob = this.#isMob();
       b.className = 'ban' + (this.#mob ? ' mob' : '');
+      const emptyLabel =
+        this.dataset.state === 'loading'
+          ? '랭킹 불러오는 중'
+          : this.dataset.state === 'unavailable'
+            ? '모아동 러너에 도전!'
+            : '지금 달리면 바로 1등!';
       b.setAttribute(
         'aria-label',
         list.length
@@ -466,13 +473,13 @@
               list
                 .map((x, i) => `${i + 1}등 ${x.nickname} ${x.score}점`)
                 .join(', ')
-          : '지금 달리면 바로 1등!',
+          : emptyLabel,
       );
       // 화면에 보이고 글꼴이 준비된 뒤에 재생을 시작한다. 그 전에는 배경만 보인다.
       const isEmpty = !list.length;
       const bgVariant = isEmpty ? 'E1bg' : '';
       const slotVariant = isEmpty ? 'E1 empty' : 'E1';
-      b.innerHTML = `<div class="st ${bgVariant}"><div class="sky"></div><div class="bg"></div><div class="C ${slotVariant}" style="inset:0">${this.#seen && this.#ready ? (isEmpty ? emptyScene() : scene(list)) : ''}</div></div>`;
+      b.innerHTML = `<div class="st ${bgVariant}"><div class="sky"></div><div class="bg"></div><div class="C ${slotVariant}" style="inset:0">${this.#seen && this.#ready ? (isEmpty ? emptyScene(emptyLabel) : scene(list)) : ''}</div></div>`;
       this.#fit();
       b.querySelectorAll('.nk').forEach((e) => {
         const w = e.firstChild.offsetWidth,

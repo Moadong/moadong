@@ -187,6 +187,7 @@ it.each([0, 1])(
 
 it('같은 주에 복귀해도 두 목록을 다시 확인하고 기존 캐시 키를 재사용한다', async () => {
   const client = await openPage();
+  await advance(500);
   fireEvent.focus(window);
   await advance(10);
   expect(screen.getByText('새주')).toBeTruthy();
@@ -354,8 +355,24 @@ it.each([0, 30, 60, 90])(
   },
 );
 
-it('첫 pageshow는 건너뛰고 100ms 간격의 복귀 이벤트는 한 번만 조회한다', async () => {
+it('첫 조회 직후의 focus는 병합하고 500ms부터 두 목록을 다시 조회한다', async () => {
   await openPage();
+  await advance(489);
+  fireEvent.focus(window);
+  expect(current).toHaveBeenCalledTimes(1);
+  expect(previous).toHaveBeenCalledTimes(1);
+  await advance(1);
+  fireEvent.focus(window);
+  await advance(10);
+  expect(current).toHaveBeenCalledTimes(2);
+  expect(previous).toHaveBeenCalledTimes(2);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('첫 pageshow는 건너뛰고 100ms 간격의 복귀 이벤트는 한 번만 조회한다', async () => {
+  jest.setSystemTime(monday - 5000);
+  await openPage();
+  await advance(500);
   fireEvent(window, Object.assign(new Event('pageshow'), { persisted: false }));
   await advance(20);
   expect(current).toHaveBeenCalledTimes(1);
