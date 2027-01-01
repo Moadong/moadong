@@ -56,6 +56,12 @@ export const TableFooter = styled.div`
 
 export const ApplicantListHeader = styled.div`
   display: flex;
+  flex-wrap: wrap;
+
+  > form {
+    flex: 1 1 180px;
+  }
+
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
