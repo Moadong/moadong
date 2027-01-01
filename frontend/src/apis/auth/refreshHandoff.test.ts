@@ -292,6 +292,62 @@ it('기존 세션에서 401 뒤 900ms에 도착한 토큰을 지우지 않는다
   expect(attempts).toEqual([body, body]);
 });
 
+it.each([
+  ['완료 직후', 100, 0, true],
+  ['전파 기한 경계', 1000, 0, true],
+  ['늦은 401', 1100, 10, true],
+  ['요청 시작 전에 만료된 기록', 1100, -2000, false],
+  ['미래 기록', 1100, 5000, false],
+  ['다른 로그인', 1100, 10, false],
+  ['다른 완료 마커', 1100, 10, false],
+] as const)(
+  '동일 토큰 갱신 후 최초 401 지연 시 완료 기록을 검증한다 (%s)',
+  async (mode, delay, offset, reuse) => {
+    const channel = mockChannel();
+    try {
+      const started = Date.now();
+      const fetchMock = jest.mocked(global.fetch);
+      const respond = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        if (url !== '/info') return respond(url, init);
+        attempts.push(String(init?.body));
+        if (attempts.length === 1) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          return response(401);
+        }
+        return response(200);
+      });
+      const result = save().catch((e) => e);
+      await jest.advanceTimersByTimeAsync(delay + 1);
+      localStorage.setItem(marker, 'current');
+      channel.send({
+        epoch:
+          mode === '다른 로그인' ? 'other' : localStorage.getItem(epochKey),
+        from: null,
+        to: mode === '다른 완료 마커' ? 'old' : 'current',
+        completed: started + offset,
+        sameToken: true,
+      });
+      await jest.advanceTimersByTimeAsync(2500);
+      if (reuse) {
+        expect((await result).status).toBe(200);
+        expect(
+          fetchMock.mock.calls.some(([url]) =>
+            String(url).endsWith('/find/club'),
+          ),
+        ).toBe(true);
+        expect(attempts).toEqual([body, body]);
+      } else {
+        expect(await result).toBeInstanceOf(AuthCheckUnavailable);
+        expect(attempts).toEqual([body]);
+      }
+      expect(refreshes).toBe(0);
+    } finally {
+      channel.restore();
+    }
+  },
+);
+
 it.each(['future', 'expired', 'badTime', 'emptyMarker', 'otherLogin'] as const)(
   '유효하지 않은 완료 기록(%s)은 갱신을 막지 않는다',
   async (mode) => {

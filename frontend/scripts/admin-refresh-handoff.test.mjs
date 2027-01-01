@@ -6,9 +6,9 @@ import { chromium } from 'playwright';
 
 const origin = 'https://qa.invalid';
 const clubId = 'a'.repeat(24);
-const jwt = (n) =>
+const jwt = (n, sub = 'A') =>
   'mock.' +
-  Buffer.from(JSON.stringify({ sub: 'A', n })).toString('base64url') +
+  Buffer.from(JSON.stringify({ sub, n })).toString('base64url') +
   '.mock';
 let browser, bundle;
 before(async () => {
@@ -50,6 +50,8 @@ for (const mode of [
   'late-legacy',
   'late-no-storage',
   'same-token',
+  'same-delayed',
+  'same-delayed-wrong-owner',
   'missing',
   'no-channel',
   'no-indexeddb',
@@ -62,7 +64,11 @@ for (const mode of [
     const tabs = [await ctx.newPage(), await ctx.newPage()];
     const attempts = [[], []];
     const verifications = [0, 0];
-    const same = mode === 'same-token' || mode === 'same-wrong-owner';
+    const same = mode.startsWith('same-');
+    const delayed401 = mode.startsWith('same-delayed');
+    const wrongOwner = mode.endsWith('wrong-owner');
+    const secondSent = signal();
+    const release401 = signal();
     const authorizations = [[], []];
     let refreshes = 0;
     let release;
@@ -81,10 +87,7 @@ for (const mode of [
         });
       if (url.pathname === '/auth/user/find/club') {
         verifications[index]++;
-        const mismatch =
-          mode === 'same-wrong-owner' &&
-          index === 1 &&
-          verifications[index] > 1;
+        const mismatch = wrongOwner && index === 1 && verifications[index] > 1;
         return route.fulfill({
           json: { data: { clubId: mismatch ? 'b'.repeat(24) : clubId } },
         });
@@ -99,6 +102,10 @@ for (const mode of [
       if (url.pathname !== '/draft') return route.abort();
       attempts[index].push(req.postDataJSON());
       authorizations[index].push(req.headers().authorization);
+      if (delayed401 && index === 1 && attempts[index].length === 1) {
+        secondSent.resolve();
+        await release401.promise;
+      }
       return route.fulfill({
         status: attempts[index].length === 1 ? 401 : 200,
         json: {},
@@ -119,7 +126,7 @@ for (const mode of [
             ['no-indexeddb', 'both-disabled', 'late-no-storage'].includes(mode)
           )
             Object.defineProperty(window, 'indexedDB', { value: undefined });
-          if (!index) return;
+          if (!index || mode.startsWith('same-delayed')) return;
           // 잠금 획득 뒤에도 이전 저장값만 보이는 탭을 재현한다. 알림만으로 재전송할 수 없다.
           const read = Storage.prototype.getItem;
           let lag = true;
@@ -178,21 +185,28 @@ for (const mode of [
         await new Promise((resolve) => setTimeout(resolve, 30));
       }
       const second = save(1);
-      await tabs[1].waitForFunction(() => window.queued, null, {
-        timeout: 2000,
-      });
-      release();
+      if (delayed401) {
+        // 두 번째 요청을 보낸 뒤 첫 탭의 갱신이 끝나고 전파 기한도 지난 시점에 401을 돌려준다.
+        await secondSent.promise;
+        release();
+        await first;
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        release401.resolve();
+      } else {
+        await tabs[1].waitForFunction(() => window.queued, null, {
+          timeout: 2000,
+        });
+        release();
+      }
       const result = await Promise.all([first, second]);
       assert.equal(refreshes, 1);
       assert.equal(result[0], 200);
       if (mode === 'missing')
         assert.match(result[1], /계정을 확인할 수 없어요/);
-      else if (mode === 'same-wrong-owner')
-        assert.match(result[1], /계정이 변경/);
+      else if (wrongOwner) assert.match(result[1], /계정이 변경/);
       else assert.equal(result[1], 200);
       for (const [i, requests] of attempts.entries()) {
-        const blocked =
-          i === 1 && ['missing', 'same-wrong-owner'].includes(mode);
+        const blocked = i === 1 && (mode === 'missing' || wrongOwner);
         assert.deepEqual(
           requests,
           Array(blocked ? 1 : 2).fill({ clubId, index: i }),
@@ -204,17 +218,170 @@ for (const mode of [
       }
     } finally {
       release();
+      release401.resolve();
     }
   });
 }
 
-// CI의 Node 20에서도 첫 요청과 잠금 대기 순서를 직접 제어한다.
+for (const newerLogin of [false, true]) {
+  test(
+    `로그인 2xx 후 임대권 상실 - 새 로그인 ${newerLogin}`,
+    { timeout: 10000 },
+    async (t) => {
+      const ctx = await browser.newContext({ serviceWorkers: 'block' });
+      t.after(() => ctx.close());
+      const page = await ctx.newPage();
+      const calls = [];
+      await ctx.route('**/*', async (route) => {
+        const req = route.request();
+        const url = new URL(req.url());
+        if (url.origin !== origin) return route.abort();
+        if (url.pathname === '/')
+          return route.fulfill({
+            contentType: 'text/html',
+            body: '<!doctype html>',
+          });
+        calls.push([url.pathname, req.headers().authorization]);
+        if (url.pathname === '/auth/user/login')
+          return route.fulfill({
+            headers: {
+              'set-cookie': 'refreshToken=next; Secure; HttpOnly; Path=/',
+            },
+            json: { data: { accessToken: 'mock-B', clubId: 'b'.repeat(24) } },
+          });
+        return route.fulfill({ json: {} });
+      });
+      await page.goto(origin);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'locks', { value: undefined });
+        localStorage.setItem('accessToken', 'mock-A');
+        localStorage.setItem('adminSessionEpoch', 'initial');
+      });
+      await page.addScriptTag({ content: bundle });
+      const outcome = await page.evaluate(async (newer) => {
+        const read = Response.prototype.text;
+        Response.prototype.text = function () {
+          // 응답 헤더가 쿠키를 교체하고 본문을 소비하는 사이 다른 탭이 임대를 가져간다.
+          localStorage.setItem('adminRefreshLease', 'other');
+          if (newer) {
+            localStorage.setItem('adminSessionEpoch', 'newer');
+            localStorage.setItem('accessToken', 'mock-C');
+          }
+          return read.call(this);
+        };
+        const login = await window.api.login('sample', 'sample').then(
+          () => 'ok',
+          () => 'blocked',
+        );
+        Response.prototype.text = read;
+        const protectedRead = await window.api.secureFetch('/protected').then(
+          (r) => r.status,
+          () => 'blocked',
+        );
+        return {
+          login,
+          protectedRead,
+          lease: localStorage.getItem('adminRefreshLease'),
+        };
+      }, newerLogin);
+      assert.equal(
+        (await ctx.cookies(origin)).find((c) => c.name === 'refreshToken')
+          ?.value,
+        'next',
+      );
+      assert.equal(outcome.login, 'blocked');
+      assert.equal(outcome.lease, 'other');
+      assert.equal(outcome.protectedRead, newerLogin ? 200 : 'blocked');
+      const expected = [['/auth/user/login', undefined]];
+      if (newerLogin) expected.push(['/protected', 'Bearer mock-C']);
+      assert.deepEqual(calls, expected);
+    },
+  );
+}
+
+// CI의 Node 20에는 Promise.withResolvers()가 없어 직접 만든다.
 function signal() {
   let resolve;
   const promise = new Promise((done) => {
     resolve = done;
   });
   return { promise, resolve };
+}
+
+// 구버전 탭은 로그인 식별자를 쓰지 않는다. 계정 교체 직후 갱신하면 마커만 새로 남는다.
+for (const [mode, legacy, updated, marker] of [
+  ['구버전 계정 교체 후 갱신', true, jwt(2, 'B'), 'next'],
+  ['기존 식별자가 남은 계정 교체 후 갱신', false, jwt(2, 'B'), 'next'],
+  ['해석할 수 없는 토큰', true, 'invalid', 'next'],
+  ['공백 마커', false, jwt(2), ' '],
+]) {
+  test(
+    '로그인 대기 중 재시도 안내 생략 - ' + mode,
+    { timeout: 10000 },
+    async (t) => {
+      const ctx = await browser.newContext({ serviceWorkers: 'block' });
+      t.after(() => ctx.close());
+      let requests = 0;
+      await ctx.route('**/*', (route) => {
+        if (route.request().url() === origin + '/')
+          return route.fulfill({
+            contentType: 'text/html',
+            body: '<!doctype html>',
+          });
+        requests++;
+        return route.abort();
+      });
+      const peer = await ctx.newPage();
+      const page = await ctx.newPage();
+      await peer.goto(origin);
+      await peer.evaluate(
+        ({ legacy, initial }) => {
+          if (!legacy) localStorage.setItem('adminSessionEpoch', 'initial');
+          localStorage.setItem('accessToken', initial);
+          localStorage.setItem('adminTokenRotation', 'previous');
+          navigator.locks.request(
+            'moadong-admin-refresh',
+            () =>
+              new Promise((resolve) => {
+                window.release = resolve;
+              }),
+          );
+        },
+        { legacy, initial: jwt(1) },
+      );
+      await peer.waitForFunction(() => !!window.release);
+      await page.goto(origin);
+      await page.addScriptTag({ content: bundle });
+      const pending = page.evaluate(async () => {
+        try {
+          await window.api.login('sample', 'sample');
+          return 'sent';
+        } catch (error) {
+          return error.message;
+        }
+      });
+      await peer.waitForFunction(async () =>
+        (await navigator.locks.query()).pending.some(
+          (lock) => lock.name === 'moadong-admin-refresh',
+        ),
+      );
+      await peer.evaluate(
+        ({ marker, updated }) => {
+          localStorage.removeItem('adminTokenRotation');
+          localStorage.setItem('adminTokenRotation', marker);
+          localStorage.setItem('accessToken', updated);
+          window.release();
+        },
+        { marker, updated },
+      );
+      assert.match(await pending, /계정이 변경/);
+      assert.equal(requests, 0);
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('accessToken')),
+        updated,
+      );
+    },
+  );
 }
 
 // 첫 응답을 붙잡고 두 번째 탭이 실제로 같은 Web Lock에 진입을 요청한 후에만 돌려준다.
@@ -230,6 +397,11 @@ for (const [first, second, expected, fault] of [
   ['refresh', 'password', ['refresh', 'password']],
   ['refresh', 'logout', ['refresh', 'logout']],
   ['refresh', 'login', ['refresh', 'login']],
+  ['refresh', 'login', ['refresh'], 'login-screen'],
+  ['refresh', 'login', ['refresh'], 'login-screen-legacy'],
+  ['refresh', 'login', ['refresh', 'login'], 'login-screen-same-token'],
+  ['login', 'login', ['login'], 'login-screen'],
+  ['logout', 'login', ['logout'], 'login-screen'],
   ['expired', 'refresh', ['expired', 'refresh', 'password']],
   ['expired', 'logout', ['expired', 'logout']],
   ['expired', 'login', ['expired', 'login']],
@@ -257,6 +429,8 @@ for (const [first, second, expected, fault] of [
       const tabs = [await ctx.newPage(), await ctx.newPage()];
       const calls = [];
       const cookies = [];
+      const loginScreen = fault?.startsWith('login-screen');
+      const refreshedToken = jwt(fault === 'login-screen-same-token' ? 1 : 2);
       const draftTargets = [];
       const passwordTargets = [];
       const gate = signal();
@@ -313,7 +487,7 @@ for (const [first, second, expected, fault] of [
                 clubId: 'b'.repeat(24),
                 allowedPersonalInformation: fault !== 'consent-failed',
               }
-            : { accessToken: jwt(2) };
+            : { accessToken: refreshedToken };
         return route.fulfill({
           headers: {
             'set-cookie':
@@ -331,9 +505,15 @@ for (const [first, second, expected, fault] of [
               if (!legacy)
                 localStorage.setItem('adminSessionEpoch', crypto.randomUUID());
             },
-            { initial: jwt(1), legacy: fault === 'legacy-session' },
+            {
+              initial: jwt(1),
+              legacy:
+                fault === 'legacy-session' || fault === 'login-screen-legacy',
+            },
           );
         await tab.addScriptTag({ content: bundle });
+        // 이미 열려 있던 로그인 화면은 다른 탭의 동아리 소유자를 확인하지 않았다.
+        if (loginScreen && index === 1) continue;
         await tab.evaluate(
           (id) => window.api.confirmOwner(window.api.sessionRevision(), id),
           clubId,
@@ -343,7 +523,7 @@ for (const [first, second, expected, fault] of [
         fault?.startsWith('put-') || fault === 'refresh-503';
       const run = (tab, action) =>
         tab.evaluate(
-          async ({ action, clubId, checkRejection }) => {
+          async ({ action, clubId, checkRejection, loginScreen }) => {
             const api = window.api;
             const revision = api.sessionRevision();
             try {
@@ -358,11 +538,12 @@ for (const [first, second, expected, fault] of [
               else await api.changePassword({ password: 'sample' }, revision);
               return 'ok';
             } catch (error) {
+              if (action === 'login' && loginScreen) return error.message;
               if (checkRejection && action === 'password') return error.message;
               return 'blocked';
             }
           },
-          { action, clubId, checkRejection },
+          { action, clubId, checkRejection, loginScreen },
         );
       const partial = fault === 'consent-failed' || fault === 'token-failed';
       if (fault?.endsWith('-failed')) {
@@ -383,7 +564,7 @@ for (const [first, second, expected, fault] of [
             set.call(this, key, value);
           };
         }, fault);
-      } else if (fault && !checkRejection) {
+      } else if (fault && !checkRejection && !loginScreen) {
         await tabs[1].evaluate((mode) => {
           if (mode === 'no-channel' || mode === 'both-disabled')
             delete window.BroadcastChannel;
@@ -439,6 +620,33 @@ for (const [first, second, expected, fault] of [
       }
       const result = await Promise.all([one, two]);
       assert.deepEqual(calls, expected);
+      if (loginScreen && expected.length === 1) {
+        assert.equal(result[0], 'ok');
+        if (first === 'refresh') {
+          assert.equal(
+            result[1],
+            '로그인 상태가 변경됐어요. 다시 로그인해 주세요.',
+          );
+          assert.deepEqual(draftTargets, [
+            'Bearer ' + jwt(1),
+            'Bearer ' + refreshedToken,
+          ]);
+          assert.equal(
+            await tabs[1].evaluate(() => localStorage.getItem('accessToken')),
+            refreshedToken,
+          );
+          assert.equal(await run(tabs[1], 'login'), 'ok');
+          assert.deepEqual(calls, ['refresh', 'login']);
+          assert.equal(cookies[1], 'refreshToken=refresh');
+        } else {
+          assert.match(result[1], /계정이 변경/);
+          const active = await tabs[1].evaluate(() =>
+            localStorage.getItem('accessToken'),
+          );
+          assert.equal(active, first === 'login' ? 'mock-B' : null);
+        }
+        return;
+      }
       if (checkRejection) {
         assert.notEqual(result[0], 'ok');
         const uncertain = fault === 'put-503';
@@ -504,7 +712,7 @@ for (const [first, second, expected, fault] of [
       if (expected.includes('refresh'))
         assert.deepEqual(draftTargets, [
           'Bearer ' + jwt(1),
-          'Bearer ' + jwt(2),
+          'Bearer ' + refreshedToken,
         ]);
     },
   );

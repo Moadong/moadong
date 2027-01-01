@@ -9,11 +9,13 @@ import {
   AuthCheckUnavailable,
   currentSessionToken,
   invalidateLogin,
+  loginRetrySnapshot,
+  sameUserRotationMarker,
   sessionRevision,
   startSession,
   verifiedOwner,
 } from './auth/adminSession';
-import { LoginStateError } from './auth/authErrors';
+import { LoginRetryRequired, LoginStateError } from './auth/authErrors';
 import { refreshSnapshot } from './auth/refreshHandoff';
 import { withAdminAuthLock } from './auth/refreshLock';
 import { refreshAfter401, secureFetch } from './auth/secureFetch';
@@ -37,8 +39,15 @@ interface ChangePasswordPayload {
 // 화면 이동과 알림은 호출자가 완료된 세션 번호를 다시 확인한 뒤 처리한다.
 export function login(userId: string, password: string) {
   const revision = sessionRevision();
+  const before = loginRetrySnapshot();
   return withAdminAuthLock(async (assertHeld) => {
-    assertSessionRevision(revision);
+    const current = sessionRevision();
+    if (current !== revision) {
+      // 로그인 화면은 소유자를 확인하지 못해 정상 갱신도 세션 변경으로 볼 수 있다.
+      const marker = sameUserRotationMarker(before, loginRetrySnapshot());
+      if (marker) throw new LoginRetryRequired(current, marker);
+      throw new AdminSessionChanged();
+    }
     assertHeld(DEFAULT_TIMEOUT_MS);
     let cookieChanged = false;
     let data: LoginResponseData | undefined;
@@ -64,9 +73,11 @@ export function login(userId: string, password: string) {
       if (!cookieChanged) throw error;
       // 2xx 응답 본문이 끊기면 쿠키는 바뀌었어도 새 계정을 확인할 수 없다.
     }
-    assertHeld();
+    // 다른 탭이 이미 교체한 세션은 이전 로그인 응답으로 무효화하지 않는다.
     assertSessionRevision(revision);
     try {
+      // 2xx 헤더로 쿠키가 바뀐 뒤 임대를 잃었다면 이전 계정 요청도 차단한다.
+      assertHeld();
       if (
         !data ||
         typeof data.accessToken !== 'string' ||
