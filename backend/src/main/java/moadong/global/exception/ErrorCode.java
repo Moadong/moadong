@@ -78,6 +78,7 @@ public enum ErrorCode {
     APPLICANT_NOT_FOUND(HttpStatus.NOT_FOUND, "900-2", "지원서가 존재하지 않습니다."),
     
     // 901xx: FCM 관련 오류
+    FCMTOKEN_CLEANUP_PENDING(HttpStatus.CONFLICT, "901-8", "이전 계정의 알림을 정리하고 있습니다. 잠시 후 다시 시도해 주세요."),
     FCMTOKEN_CONFLICT(HttpStatus.CONFLICT, "901-3", "다른 사용자에게 연결된 기기입니다."),
     FCMTOKEN_NOT_FOUND(HttpStatus.NOT_FOUND, "901-1", "존재하지 않는 토큰입니다."),
     FCMTOKEN_SUBSCRIBE_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "901-2", "동아리 구독중에 오류가 발생 하였습니다."),
@@ -149,6 +150,7 @@ public enum ErrorCode {
     // 980xx: 소셜 로그인 오류
     SOCIAL_OAUTH_TOKEN_FAILED(HttpStatus.BAD_REQUEST, "980-1", "소셜 로그인 토큰 교환에 실패했습니다."),
     SOCIAL_OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "980-2", "소셜 로그인 사용자 정보 조회에 실패했습니다."),
+    STUDENT_ACCOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "980-4", "가입한 소셜 계정으로 다시 인증해 주세요."),
     STUDENT_USER_NOT_FOUND(HttpStatus.UNAUTHORIZED, "980-3", "존재하지 않는 학생 사용자입니다."),
 
     // 990xx: 러너 게임 오류

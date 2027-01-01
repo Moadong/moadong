@@ -44,8 +44,7 @@ public class StudentFcmController {
         if (studentId.matches(RegexConstants.UUID_V4)) {
             response = studentFcmTokenService.rotateFcmToken(studentId, request.fcmToken());
         } else {
-            String previous = request.previousAccessToken() == null ? null
-                    : studentJwtService.extractStudentId("Bearer " + request.previousAccessToken());
+            String previous = studentJwtService.previousAnonymousId(request.previousAccessToken());
             response = studentFcmTokenService.registerAccountDevice(studentId, request.fcmToken(), previous);
         }
         return Response.ok(response);

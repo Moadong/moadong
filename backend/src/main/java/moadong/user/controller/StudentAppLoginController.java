@@ -9,6 +9,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import moadong.global.RegexConstants;
 import moadong.global.payload.Response;
+import moadong.user.payload.request.StudentAppTicketRequest;
 import moadong.user.service.StudentAppLoginService;
 import moadong.user.service.StudentOAuthService;
 import org.springframework.http.ResponseEntity;
@@ -26,8 +27,6 @@ public class StudentAppLoginController {
     public record Complete(@NotNull @Pattern(regexp = RegexConstants.UUID_V4) String state,
                            @NotBlank @Size(max = 4096) String code,
                            @NotNull @Pattern(regexp = "https://((www|develop)[.])?moadong[.]com/login/callback") String redirectUri) {}
-    public record Exchange(@NotNull @Pattern(regexp = RegexConstants.UUID_V4) String ticket,
-                           @NotNull @Pattern(regexp = "[A-Za-z0-9._~-]{43,128}") String verifier) {}
     public record Cancel(@NotNull @Pattern(regexp = RegexConstants.UUID_V4) String state,
                          @NotNull @Pattern(regexp = "[A-Za-z0-9._~-]{43,128}") String verifier) {}
     public record Credentials(@NotBlank @Size(max = 4096) String refreshToken) {}
@@ -43,7 +42,7 @@ public class StudentAppLoginController {
     }
 
     @PostMapping("/exchange")
-    public ResponseEntity<?> exchange(@Valid @RequestBody Exchange request) {
+    public ResponseEntity<?> exchange(@Valid @RequestBody StudentAppTicketRequest request) {
         return Response.ok(login.exchange(request.ticket(), request.verifier()));
     }
 

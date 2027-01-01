@@ -7,6 +7,7 @@ import moadong.user.entity.StudentUser;
 import moadong.user.payload.response.StudentProfileResponse;
 import moadong.user.repository.StudentUserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +20,7 @@ public class StudentProfileService {
         return new StudentProfileResponse(student.getNickname(), student.getProfileImageUrl());
     }
 
+    @Transactional
     public void updateProfile(String studentId, String nickname) {
         StudentUser student = getStudent(studentId);
         student.updateNickname(nickname.strip());

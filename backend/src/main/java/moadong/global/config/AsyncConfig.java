@@ -1,17 +1,32 @@
 package moadong.global.config;
 
+import java.util.concurrent.ThreadPoolExecutor;
+import org.springframework.boot.task.ThreadPoolTaskSchedulerBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-
-import java.util.concurrent.ThreadPoolExecutor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 @Configuration
 @EnableAsync
 public class AsyncConfig {
+
+    // 전용 스케줄러를 등록하면 Boot의 자동 구성이 꺼지므로 기존 작업의 기본 설정을 유지한다.
+    @Bean
+    @Primary
+    public ThreadPoolTaskScheduler taskScheduler(ThreadPoolTaskSchedulerBuilder builder) {
+        return builder.build();
+    }
+
+    @Bean
+    @DependsOn("mongoTemplate")
+    public ThreadPoolTaskScheduler studentDeletionScheduler(ThreadPoolTaskSchedulerBuilder builder) {
+        return builder.poolSize(1).threadNamePrefix("student-deletion-").build();
+    }
 
     @Bean(name = "fcmAsync")
     public TaskExecutor taskExecutor() {

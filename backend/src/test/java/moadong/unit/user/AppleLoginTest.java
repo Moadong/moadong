@@ -127,7 +127,8 @@ class AppleLoginTest {
         var existing = StudentUser.builder().id("local-id").provider(SocialProvider.APPLE).socialId("student").build();
         when(users.findByProviderAndSocialId(SocialProvider.APPLE, "student"))
                 .thenReturn(newStudent ? Optional.empty() : Optional.of(existing));
-        when(users.save(any(StudentUser.class))).thenReturn(existing);
+        if (newStudent) when(users.save(any(StudentUser.class))).thenReturn(existing);
+        when(users.appendRefreshToken(any(), any())).thenReturn(1L);
         when(jwt.generateAccessToken("local-id")).thenReturn("local-access");
         when(jwt.generateRefreshToken("local-id")).thenReturn(new RefreshToken("local-refresh", new Date()));
         var login = service.loginWithApple("test-code", REDIRECT, response);
@@ -137,7 +138,8 @@ class AppleLoginTest {
                 .contains("refreshToken=local-refresh", "Path=/auth/student/oauth", "Max-Age=7200",
                         "HttpOnly", "Secure", "SameSite=None")
                 .doesNotContain("Domain=");
-        verify(users, times(newStudent ? 2 : 1)).save(any(StudentUser.class));
+        verify(users, times(newStudent ? 1 : 0)).save(any(StudentUser.class));
+        verify(users).appendRefreshToken(any(), any());
         server.verify();
     }
 
