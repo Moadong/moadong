@@ -7,6 +7,7 @@ import {
   usePatchRunnerNickname,
   usePostRunnerRun,
 } from '@/hooks/Queries/useRunnerLeaderboard';
+import { useRunnerDayRollover } from '@/hooks/useRunnerDayRollover';
 import { isCurrentRunnerSession } from '@/utils/runnerSessionGuard';
 import { runnerDayStart } from '@/utils/runnerTime';
 import {
@@ -68,7 +69,6 @@ import {
   removeStoredBestScore,
 } from '../runnerSession';
 import { loadAsset } from '../utils/runnerAssets';
-import { useRunnerDayRollover } from './useRunnerDayRollover';
 
 const SCROLL_KEYS = new Set([
   'Space',
