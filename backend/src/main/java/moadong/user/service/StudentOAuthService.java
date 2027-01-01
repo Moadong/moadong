@@ -92,12 +92,18 @@ public class StudentOAuthService {
     }
 
     private StudentAppSession login(SocialProvider provider, String code, String redirectUri) {
-        String socialId = identify(provider, code, redirectUri).socialId();
+        Identity identity = identify(provider, code, redirectUri);
+        String socialId = identity.socialId();
         var existing = studentUserRepository.findByProviderAndSocialId(provider, socialId);
-        return issueTokens(existing.orElseGet(() -> buildStudentUser(provider, socialId)), existing.isEmpty());
+        return issueTokens(existing.orElseGet(() -> buildStudentUser(provider, socialId)), existing.isEmpty(),
+                identity.appleAuthenticatedAt());
     }
 
-    record Identity(String socialId, String appleAccessToken) {}
+    record Identity(String socialId, String appleAccessToken, Long appleAuthenticatedAt) {
+        Identity(String socialId, String appleAccessToken) {
+            this(socialId, appleAccessToken, null);
+        }
+    }
 
     // 탈퇴 본인 확인에서는 조회만 하며 가입이나 세션 발급을 하지 않는다.
     Identity identify(SocialProvider provider, String code, String redirectUri) {
@@ -195,7 +201,12 @@ public class StudentOAuthService {
         if (!StringUtils.hasText(idToken)) {
             throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
         }
-        return new Identity(appleIdTokenVerifier.verifyAndGetSubject(idToken), asString(res.getBody().get("access_token")));
+        var verified = appleIdTokenVerifier.verifyIdToken(idToken);
+        long authenticatedAt = verified.getIssuedAt().toEpochMilli();
+        if (verified.getClaim("auth_time") instanceof Number time) {
+            authenticatedAt = Math.min(authenticatedAt, time.longValue() * 1000);
+        }
+        return new Identity(verified.getSubject(), asString(res.getBody().get("access_token")), authenticatedAt);
     }
 
     private String exchangeGoogleToken(String code, String redirectUri) {
@@ -325,8 +336,11 @@ public class StudentOAuthService {
         StudentUser student = studentUserRepository.findByRefreshTokens_Token(refreshToken)
                 .orElseThrow(() -> new RestApiException(ErrorCode.TOKEN_INVALID));
 
-        String newAccessToken = jwtProvider.generateAccessToken(student.getId());
-        RefreshToken newRefreshToken = jwtProvider.generateRefreshToken(student.getId());
+        var previous = student.getRefreshTokens().stream().filter(t -> refreshToken.equals(t.getToken()))
+                .findFirst().orElseThrow(() -> new RestApiException(ErrorCode.TOKEN_INVALID));
+        Long authenticatedAt = previous.getAppleAuthenticatedAt();
+        String newAccessToken = accessToken(student.getId(), authenticatedAt);
+        RefreshToken newRefreshToken = refreshToken(student.getId(), authenticatedAt);
 
         student.replaceRefreshToken(refreshToken, newRefreshToken);
         studentUserRepository.save(student);
@@ -334,16 +348,34 @@ public class StudentOAuthService {
         return new StudentAppSession(newAccessToken, newRefreshToken.getToken(), false);
     }
 
-    private StudentAppSession issueTokens(StudentUser student, boolean isNewUser) {
+    private String accessToken(String id, Long authenticatedAt) {
+        return authenticatedAt == null ? jwtProvider.generateAccessToken(id)
+                : jwtProvider.generateAccessToken(id, authenticatedAt);
+    }
+
+    private RefreshToken refreshToken(String id, Long authenticatedAt) {
+        var token = jwtProvider.generateRefreshToken(id);
+        return authenticatedAt == null ? token : token.toBuilder().appleAuthenticatedAt(authenticatedAt).build();
+    }
+
+    private StudentAppSession issueTokens(StudentUser student, boolean isNewUser, Long appleAuthenticatedAt) {
+        if (student.getAppleRevokedAt() != null &&
+                (appleAuthenticatedAt == null || appleAuthenticatedAt <= student.getAppleRevokedAt())) {
+            throw new RestApiException(ErrorCode.TOKEN_INVALID);
+        }
         if (student.getId() == null) {
             student = studentUserRepository.save(student);
         }
 
-        String accessToken = jwtProvider.generateAccessToken(student.getId());
-        RefreshToken refreshToken = jwtProvider.generateRefreshToken(student.getId());
+        String accessToken = accessToken(student.getId(), appleAuthenticatedAt);
+        RefreshToken refreshToken = refreshToken(student.getId(), appleAuthenticatedAt);
 
         // 조회 직후 탈퇴한 계정을 save의 upsert로 다시 만들지 않는다.
-        if (studentUserRepository.appendRefreshToken(student.getId(), refreshToken) != 1) {
+        long updated = appleAuthenticatedAt == null
+                ? studentUserRepository.appendRefreshToken(student.getId(), refreshToken)
+                : studentUserRepository.appendAppleRefreshToken(student.getId(), student.getAppleRevokedAt(),
+                        refreshToken, appleAuthenticatedAt);
+        if (updated != 1) {
             throw new RestApiException(ErrorCode.STUDENT_USER_NOT_FOUND);
         }
 

@@ -48,6 +48,13 @@ public class StudentFcmToken {
     @Builder.Default
     private LocalDateTime timestamp = LocalDateTime.now();
 
+    // 기기 등록에 사용한 세션의 Apple 인증 시각(ms). 다른 제공사와 기존 기기는 null이다.
+    private Long appleAuthenticatedAt;
+
+    public void recordAuthentication(Long authenticatedAt) {
+        this.appleAuthenticatedAt = authenticatedAt;
+    }
+
     public void updateStudentId(String studentId) {
         this.studentId = studentId;
     }

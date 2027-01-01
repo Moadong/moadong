@@ -80,7 +80,7 @@ class StudentDeviceLifecycleTest {
     @Test
     void 학생_기기_이력이_없으면_구버전_기기에만_있는_구독을_한번_가져온다() {
         legacy.save(FcmToken.builder().token(token).clubIds(List.of("A", "B")).build());
-        service.registerAccountDevice(account, token, null);
+        service.registerAccountDevice(account, null, token, null);
         assertThat(service.getSubscribedClubs(account).clubIds()).containsExactlyInAnyOrder("A", "B");
         assertThat(legacy.findFcmTokenByToken(token)).isEmpty();
         var saved = devices.findByToken(token).orElseThrow();
@@ -101,7 +101,7 @@ class StudentDeviceLifecycleTest {
         assertThat(task).isNotNull();
         assertThat(task.clubIds()).containsExactlyInAnyOrder("A", "B", "C");
         assertThat(task.topicsOnly()).isTrue();
-        assertThatThrownBy(() -> service.registerAccountDevice(account, token, null))
+        assertThatThrownBy(() -> service.registerAccountDevice(account, null, token, null))
                 .isInstanceOf(RestApiException.class);
     }
 
@@ -109,7 +109,7 @@ class StudentDeviceLifecycleTest {
     void 기기_등록이_롤백되면_외부_구독을_시작하지_않는다() {
         devices.save(StudentFcmToken.builder().studentId(anon).token(token).clubIds(List.of("A", "B")).build());
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            service.registerAccountDevice(account, token, anon);
+            service.registerAccountDevice(account, null, token, anon);
             tx.setRollbackOnly();
         });
         verifyNoInteractions(firebase, worker);
@@ -120,7 +120,7 @@ class StudentDeviceLifecycleTest {
     void 인수_전에_시작한_익명_구독_요청으로_계정의_구독을_덮어쓸_수_없다() {
         var phone = devices.save(StudentFcmToken.builder().studentId(anon).token(token).clubIds(List.of("A")).build());
         when(clubs.countByIdIn(List.of("X"))).thenAnswer(call -> {
-            service.registerAccountDevice(account, token, anon);
+            service.registerAccountDevice(account, null, token, anon);
             return 1L;
         });
 
@@ -136,7 +136,7 @@ class StudentDeviceLifecycleTest {
         var revision = Instant.now().plusSeconds(60);
         var old = devices.save(StudentFcmToken.builder().studentId(anon).token(token)
                 .clubIds(List.of("A")).pendingClubIds(List.of("B")).subscriptionRetryUntil(revision).build());
-        service.registerAccountDevice(account, token, anon);
+        service.registerAccountDevice(account, null, token, anon);
         assertThat(devices.completeSubscriptionSync(old)).isFalse();
         var saved = devices.findByToken(token).orElseThrow();
         assertThat(saved.getPendingClubIds()).containsExactlyInAnyOrder("A", "B");
