@@ -21,7 +21,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import moadong.global.RegexConstants;
-import moadong.user.entity.enums.UserStatus;
+import moadong.user.service.StudentAccountActivity;
 import java.util.Optional;
 import java.util.Set;
 
@@ -35,6 +35,7 @@ public class StudentFcmTokenService {
     private final StudentFcmSubscriptionService studentFcmSubscriptionService;
     private final FcmAsyncService fcmAsyncService;
     private final ClubRepository clubRepository;
+    private final StudentAccountActivity activity;
 
     @Transactional
     public StudentFcmTokenRotateResponse rotateFcmToken(String studentId, String newFcmToken) {
@@ -71,7 +72,7 @@ public class StudentFcmTokenService {
 
     @Transactional
     public StudentFcmTokenRotateResponse registerAccountDevice(String accountId, String phone, String previousSubject) {
-        requireAccount(accountId);
+        activity.touch(accountId);
         StudentFcmToken current = studentFcmTokenRepository.findByStudentId(accountId).orElse(null);
         if (current != null && phone.equals(current.getToken())) {
             return new StudentFcmTokenRotateResponse(phone, false, current.getTimestamp(), false);
@@ -123,7 +124,7 @@ public class StudentFcmTokenService {
 
     @Transactional
     public void disconnectDevice(String accountId, String phone) {
-        requireAccount(accountId);
+        activity.touch(accountId);
         studentFcmTokenRepository.findByStudentId(accountId)
                 .filter(device -> device.getToken().equals(phone))
                 .ifPresent(device -> {
@@ -135,12 +136,6 @@ public class StudentFcmTokenService {
                     studentFcmSubscriptionService.disconnect(accountId, phone, List.copyOf(topics));
                     studentFcmTokenRepository.delete(device);
                 });
-    }
-
-    private void requireAccount(String accountId) {
-        studentUserRepository.findById(accountId)
-                .filter(user -> user.getProvider() != null && user.getStatus() == UserStatus.ACTIVE)
-                .orElseThrow(() -> new RestApiException(ErrorCode.TOKEN_INVALID));
     }
 
     @Transactional(readOnly = true)

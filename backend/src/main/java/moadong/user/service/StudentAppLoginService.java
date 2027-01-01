@@ -40,15 +40,22 @@ public class StudentAppLoginService {
         return ticket;
     }
 
-    public StudentAppSession exchange(String ticket, String verifier) {
+    record OAuthCode(String provider, String code, String redirectUri) {}
+
+    OAuthCode consumeTicket(String ticket, String verifier) {
         String challenge = challenge(verifier);
         String[] payload = consume("ticket:" + ticket + ":" + challenge).split("\n", 2);
         consume("active:" + payload[0] + ":" + challenge);
         String[] data = payload[1].split("\n", 3);
-        return switch (data[0]) {
-            case "kakao" -> oauth.loginWithKakao(data[2], data[1]);
-            case "google" -> oauth.loginWithGoogle(data[2], data[1]);
-            case "apple" -> oauth.loginWithApple(data[2], data[1]);
+        return new OAuthCode(data[0], data[2], data[1]);
+    }
+
+    public StudentAppSession exchange(String ticket, String verifier) {
+        OAuthCode data = consumeTicket(ticket, verifier);
+        return switch (data.provider()) {
+            case "kakao" -> oauth.loginWithKakao(data.code(), data.redirectUri());
+            case "google" -> oauth.loginWithGoogle(data.code(), data.redirectUri());
+            case "apple" -> oauth.loginWithApple(data.code(), data.redirectUri());
             default -> throw new RestApiException(ErrorCode.TOKEN_INVALID);
         };
     }

@@ -18,6 +18,7 @@ import moadong.media.dto.PresignedUploadResponse;
 import moadong.user.entity.StudentUser;
 import moadong.user.repository.StudentUserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
@@ -119,6 +120,7 @@ public class StudentProfileImageService {
         }
     }
 
+    @Transactional
     public void completeImageUpload(String studentId, String imageUrl) {
         StudentUser student = studentUserRepository.findById(studentId)
                 .orElseThrow(() -> new RestApiException(ErrorCode.STUDENT_USER_NOT_FOUND));
@@ -133,6 +135,7 @@ public class StudentProfileImageService {
         }
     }
 
+    @Transactional
     public void deleteProfileImage(String studentId) {
         StudentUser student = studentUserRepository.findById(studentId)
                 .orElseThrow(() -> new RestApiException(ErrorCode.STUDENT_USER_NOT_FOUND));

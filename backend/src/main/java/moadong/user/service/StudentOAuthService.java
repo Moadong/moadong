@@ -69,20 +69,7 @@ public class StudentOAuthService {
     }
 
     StudentAppSession loginWithKakao(String code, String redirectUri) {
-        String kakaoAccessToken = exchangeKakaoToken(code, redirectUri);
-        Map<String, Object> userInfo = fetchKakaoUserInfo(kakaoAccessToken);
-
-        String socialId = String.valueOf(userInfo.get("id"));
-
-        boolean[] isNew = {false};
-        StudentUser student = studentUserRepository
-                .findByProviderAndSocialId(SocialProvider.KAKAO, socialId)
-                .orElseGet(() -> {
-                    isNew[0] = true;
-                    return buildStudentUser(SocialProvider.KAKAO, socialId);
-                });
-
-        return issueTokens(student, isNew[0]);
+        return login(SocialProvider.KAKAO, code, redirectUri);
     }
 
     public StudentLoginResponse loginWithGoogle(String code, String redirectUri, HttpServletResponse response) {
@@ -92,20 +79,7 @@ public class StudentOAuthService {
     }
 
     StudentAppSession loginWithGoogle(String code, String redirectUri) {
-        String googleAccessToken = exchangeGoogleToken(code, redirectUri);
-        Map<String, Object> userInfo = fetchGoogleUserInfo(googleAccessToken);
-
-        String socialId = asString(userInfo.get("id"));
-
-        boolean[] isNew = {false};
-        StudentUser student = studentUserRepository
-                .findByProviderAndSocialId(SocialProvider.GOOGLE, socialId)
-                .orElseGet(() -> {
-                    isNew[0] = true;
-                    return buildStudentUser(SocialProvider.GOOGLE, socialId);
-                });
-
-        return issueTokens(student, isNew[0]);
+        return login(SocialProvider.GOOGLE, code, redirectUri);
     }
 
     public StudentLoginResponse loginWithApple(String code, String redirectUri, HttpServletResponse response) {
@@ -115,18 +89,58 @@ public class StudentOAuthService {
     }
 
     StudentAppSession loginWithApple(String code, String redirectUri) {
-        String clientSecret = buildAppleClientSecret();
-        String socialId = exchangeAppleTokenAndGetSub(code, redirectUri, clientSecret);
+        return login(SocialProvider.APPLE, code, redirectUri);
+    }
 
-        boolean[] isNew = {false};
-        StudentUser student = studentUserRepository
-                .findByProviderAndSocialId(SocialProvider.APPLE, socialId)
-                .orElseGet(() -> {
-                    isNew[0] = true;
-                    return buildStudentUser(SocialProvider.APPLE, socialId);
-                });
+    private StudentAppSession login(SocialProvider provider, String code, String redirectUri) {
+        String socialId = identify(provider, code, redirectUri).socialId();
+        var existing = studentUserRepository.findByProviderAndSocialId(provider, socialId);
+        return issueTokens(existing.orElseGet(() -> buildStudentUser(provider, socialId)), existing.isEmpty());
+    }
 
-        return issueTokens(student, isNew[0]);
+    record Identity(String socialId, String appleAccessToken) {}
+
+    // 탈퇴 본인 확인에서는 조회만 하며 가입이나 세션 발급을 하지 않는다.
+    Identity identify(SocialProvider provider, String code, String redirectUri) {
+        try {
+            Identity identity = switch (provider) {
+                case KAKAO -> {
+                    Object id = fetchKakaoUserInfo(exchangeKakaoToken(code, redirectUri)).get("id");
+                    yield new Identity(id instanceof Number ? id.toString() : asString(id), null);
+                }
+                case GOOGLE -> new Identity(asString(fetchGoogleUserInfo(exchangeGoogleToken(code, redirectUri))
+                        .get("id")), null);
+                case APPLE -> exchangeAppleToken(code, redirectUri, buildAppleClientSecret());
+            };
+            if (!StringUtils.hasText(identity.socialId())) {
+                throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
+            }
+            return identity;
+        } catch (RestClientException e) {
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
+        }
+    }
+
+    void revokeApple(String accessToken) {
+        if (!StringUtils.hasText(accessToken)) {
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("client_id", appleLoginProperties.clientId());
+        form.add("client_secret", buildAppleClientSecret());
+        form.add("token", accessToken);
+        form.add("token_type_hint", "access_token");
+        try {
+            var result = restTemplate.postForEntity("https://appleid.apple.com/auth/revoke",
+                    new HttpEntity<>(form, headers), Void.class);
+            if (result.getStatusCode().value() != 200) {
+                throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
+            }
+        } catch (RestClientException e) {
+            throw new RestApiException(ErrorCode.SOCIAL_OAUTH_FAILED);
+        }
     }
 
     private String buildAppleClientSecret() {
@@ -154,7 +168,7 @@ public class StudentOAuthService {
         }
     }
 
-    private String exchangeAppleTokenAndGetSub(String code, String redirectUri, String clientSecret) {
+    private Identity exchangeAppleToken(String code, String redirectUri, String clientSecret) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 
@@ -182,7 +196,7 @@ public class StudentOAuthService {
         if (!StringUtils.hasText(idToken)) {
             throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
         }
-        return appleIdTokenVerifier.verifyAndGetSubject(idToken);
+        return new Identity(appleIdTokenVerifier.verifyAndGetSubject(idToken), asString(res.getBody().get("access_token")));
     }
 
     private String exchangeGoogleToken(String code, String redirectUri) {
@@ -207,7 +221,7 @@ public class StudentOAuthService {
             }
             return accessToken;
         } catch (HttpStatusCodeException e) {
-            log.warn("구글 토큰 교환 실패. status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.warn("구글 토큰 교환 실패. status={}", e.getStatusCode());
             throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
         }
     }
@@ -253,7 +267,7 @@ public class StudentOAuthService {
             }
             return accessToken;
         } catch (HttpStatusCodeException e) {
-            log.warn("카카오 토큰 교환 실패. status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.warn("카카오 토큰 교환 실패. status={}", e.getStatusCode());
             throw new RestApiException(ErrorCode.SOCIAL_OAUTH_TOKEN_FAILED);
         }
     }
@@ -336,8 +350,10 @@ public class StudentOAuthService {
         String accessToken = jwtProvider.generateAccessToken(student.getId());
         RefreshToken refreshToken = jwtProvider.generateRefreshToken(student.getId());
 
-        student.addRefreshToken(refreshToken);
-        studentUserRepository.save(student);
+        // 조회 직후 탈퇴한 계정을 save의 upsert로 다시 만들지 않는다.
+        if (studentUserRepository.appendRefreshToken(student.getId(), refreshToken) != 1) {
+            throw new RestApiException(ErrorCode.STUDENT_USER_NOT_FOUND);
+        }
 
         return new StudentAppSession(accessToken, refreshToken.getToken(), isNewUser);
     }

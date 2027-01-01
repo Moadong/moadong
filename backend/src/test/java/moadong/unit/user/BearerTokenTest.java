@@ -1,5 +1,6 @@
 package moadong.unit.user;
 
+import moadong.user.repository.StudentUserRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -134,6 +135,14 @@ class BearerTokenTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void 삭제한_소셜_계정은_만료_전에도_학생_API와_구독을_사용하지_못한다() throws Exception {
+        String token = jwt.generateAccessToken("removed-student");
+        mvc.perform(get(STUDENT).header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+        subscribe(token).andExpect(status().isUnauthorized());
+    }
+
     private Object typeOf(String token) {
         return Jwts.parserBuilder().setSigningKey(KEY).build().parseClaimsJws(token).getBody().get("type");
     }
@@ -169,6 +178,11 @@ class BearerTokenTest {
     @Import({SecurityConfig.class, PrincipalController.class, FcmV2Controller.class,
             StudentJwtService.class, GlobalExceptionHandler.class})
     static class Config {
+        @Bean
+        StudentUserRepository students() {
+            return mock(StudentUserRepository.class);
+        }
+
         @Bean
         JwtProvider jwtProvider() {
             return new JwtProvider(new JwtProperties(Encoders.BASE64.encode(KEY.getEncoded()),
