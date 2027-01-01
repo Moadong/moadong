@@ -92,8 +92,13 @@ class RefreshTokenMigrationTest {
                     .andExpect(status().isOk()).andReturn().getResponse();
             String access = json.readTree(response.getContentAsByteArray()).at("/data/accessToken").asText();
             assertThat(jwt.extractAdminBearerSubject(access)).isEqualTo(userId);
-            assertThat(admins.findUserByRefreshTokens_Token(legacy.getToken())).isEmpty();
-            assertThat(admins.findUserByRefreshTokens_Token(response.getCookie("refreshToken").getValue())).isPresent();
+            var rotated = response.getCookie("refreshToken");
+            assertThat(rotated).isNotNull();
+            var sessions = admins.findById(admin.getId()).orElseThrow().getRefreshTokens();
+            assertThat(sessions).hasSize(1);
+            String stored = sessions.get(0).getToken();
+            assertThat(legacy.getToken().equals(stored)).isFalse();
+            assertThat(rotated.getValue().equals(stored)).isTrue();
         } finally {
             admins.deleteById(admin.getId());
         }
@@ -106,14 +111,17 @@ class RefreshTokenMigrationTest {
         var admin = User.builder().userId(userId).clubId(new ObjectId().toHexString()).build();
         // 과거 갱신 로직은 JWT 만료 시각 대신 교체 시각을 저장했다.
         admin.addRefreshToken(new RefreshToken(legacy.getToken(), new Date(0)));
-        admin.addRefreshToken(jwt.generateRefreshToken(userId));
+        var otherDevice = jwt.generateRefreshToken(userId);
+        admin.addRefreshToken(otherDevice);
         admins.insert(admin);
         try {
             var cookie = new Cookie("refreshToken", legacy.getToken());
             mvc.perform(get("/auth/user/logout").cookie(cookie))
                     .andExpect(status().isOk()).andExpect(cookie().maxAge("refreshToken", 0));
             mvc.perform(post("/auth/user/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
-            assertThat(admins.findById(admin.getId()).orElseThrow().getRefreshTokens()).hasSize(1);
+            var sessions = admins.findById(admin.getId()).orElseThrow().getRefreshTokens();
+            assertThat(sessions).hasSize(1);
+            assertThat(otherDevice.getToken().equals(sessions.get(0).getToken())).isTrue();
         } finally {
             admins.deleteById(admin.getId());
         }
@@ -140,8 +148,10 @@ class RefreshTokenMigrationTest {
                         .isEqualTo("701-1");
                 assertThat(response.getHeader("Set-Cookie")).isNull();
                 assertThat(response.getContentAsString()).doesNotContain("accessToken");
-                assertThat(admins.findById(admin.getId()).orElseThrow().getRefreshTokens()).hasSize(2);
-                assertThat(admins.findUserByRefreshTokens_Token(expired.getToken())).isPresent();
+                var sessions = admins.findById(admin.getId()).orElseThrow().getRefreshTokens();
+                assertThat(sessions).hasSize(2);
+                assertThat(sessions.stream().anyMatch(t -> expired.getToken().equals(t.getToken()))).isTrue();
+                assertThat(sessions.stream().anyMatch(t -> valid.getToken().equals(t.getToken()))).isTrue();
             }
             mvc.perform(post("/auth/user/refresh").cookie(new Cookie("refreshToken", valid.getToken())))
                     .andExpect(status().isOk());

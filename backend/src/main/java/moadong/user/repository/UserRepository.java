@@ -13,8 +13,6 @@ import org.springframework.stereotype.Repository;
 public interface UserRepository extends MongoRepository<User, String> {
     Optional<User> findUserByUserId(String userId);
 
-    Optional<User> findUserByRefreshTokens_Token(String token);
-
     // 소유자 확인에만 사용한다. 과거 배열의 null 항목과 무관하게 일치하는 세션만 찾는다.
     @Query(value = "{ 'userId': ?0, 'refreshTokens.token': ?1 }", fields = "{ '_id': 1, 'userId': 1 }")
     Optional<User> findSessionOwner(String userId, String token);
