@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import useTopmostEscape from '@/hooks/useTopmostEscape';
 import type { RecurrenceFrequency } from '@/types/club';
 import {
   formatKoreanDateWithWeekday,
@@ -40,6 +41,12 @@ const RecurrenceFields = ({
 }: RecurrenceFieldsProps) => {
   const [isDropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const frequencyButtonRef = useRef<HTMLButtonElement>(null);
+
+  useTopmostEscape(isDropdownOpen, () => {
+    setDropdownOpen(false);
+    frequencyButtonRef.current?.focus({ preventScroll: true });
+  });
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -66,6 +73,7 @@ const RecurrenceFields = ({
         <Styled.RowLabel>반복 유형</Styled.RowLabel>
         <Styled.DropdownAnchor ref={dropdownRef}>
           <Styled.RowValueButton
+            ref={frequencyButtonRef}
             type='button'
             aria-expanded={isDropdownOpen}
             onClick={() => setDropdownOpen((prev) => !prev)}
