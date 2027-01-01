@@ -9,6 +9,7 @@ import moadong.fcm.repository.FcmTokenRepository;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
@@ -19,8 +20,11 @@ public class FcmService {
     private final FcmTokenRepository fcmTokenRepository;
     private final FcmAsyncService fcmAsyncService;
     private final ClubRepository clubRepository;
+    private final FcmTokenRegistrationGuard registrationGuard;
 
+    @Transactional
     public void saveFcmToken(String token) {
+        registrationGuard.prepareLegacyRegistration(token);
         FcmToken existToken = fcmTokenRepository.findFcmTokenByToken(token).orElse(null);
 
         if (existToken == null) {

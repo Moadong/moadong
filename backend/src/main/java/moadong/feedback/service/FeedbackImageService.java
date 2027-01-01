@@ -10,6 +10,7 @@ import moadong.global.exception.RestApiException;
 import moadong.global.util.RandomStringUtil;
 import moadong.media.dto.PresignedUploadResponse;
 import moadong.media.dto.UploadUrlRequest;
+import moadong.media.service.StudentImageUploadGuard;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
@@ -70,6 +71,7 @@ public class FeedbackImageService {
     private final AwsProperties awsProperties;
     private final ServerProperties serverProperties;
     private final StringRedisTemplate stringRedisTemplate;
+    private final StudentImageUploadGuard uploadGuard;
 
     private String normalizedViewEndpoint;
 
@@ -155,9 +157,10 @@ public class FeedbackImageService {
                 .putObjectRequest(putObjectRequest)
                 .build();
 
-        String presignedUrl = s3Presigner.presignPutObject(presignRequest).url().toString();
+        var signed = s3Presigner.presignPutObject(presignRequest);
+        uploadGuard.recordExpiration(studentId, signed.expiration());
         return new PresignedUploadResponse(
-                presignedUrl,
+                signed.url().toString(),
                 normalizedViewEndpoint + "/" + key,
                 Map.of("Content-Type", request.contentType()),
                 true,

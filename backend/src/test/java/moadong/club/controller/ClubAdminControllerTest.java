@@ -1,5 +1,6 @@
 package moadong.club.controller;
 
+import moadong.user.repository.StudentUserRepository;
 import moadong.club.enums.ClubState;
 import moadong.club.payload.request.ClubStateUpdateRequest;
 import moadong.club.service.ClubProfileService;
@@ -154,6 +155,11 @@ class ClubAdminControllerTest {
     @EnableWebMvc
     @Import({SecurityConfig.class, ClubProfileController.class})
     static class TestConfig {
+
+        @Bean
+        StudentUserRepository students() {
+            return mock(StudentUserRepository.class);
+        }
 
         @Bean
         JwtProvider jwtProvider() {

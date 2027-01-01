@@ -15,7 +15,11 @@ import moadong.feedback.repository.FeedbackRepository;
 import moadong.feedback.repository.LetterRepository;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
+import moadong.global.RegexConstants;
+import moadong.user.service.StudentAccountActivity;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -27,12 +31,17 @@ public class FeedbackService {
     private final LetterRepository letterRepository;
     private final FeedbackImageService feedbackImageService;
 
+    private final StudentAccountActivity studentAccountActivity;
+
+    @Transactional
     public FeedbackCreateResponse createFeedback(String studentId, FeedbackCreateRequest request) {
+        var images = feedbackImageService.validateImages(studentId, request.images());
+        if (!studentId.matches(RegexConstants.UUID_V4)) studentAccountActivity.touch(studentId);
         Feedback feedback = feedbackRepository.save(Feedback.builder()
                 .studentId(studentId)
                 .type(request.type())
                 .content(request.content())
-                .images(feedbackImageService.validateImages(studentId, request.images()))
+                .images(images)
                 .build());
 
         return new FeedbackCreateResponse(feedback.getId());
@@ -68,8 +77,11 @@ public class FeedbackService {
         return SentFeedbackResponse.from(feedback);
     }
 
+    @Retryable(interceptor = "mongoWriteConflictRetry")
+    @Transactional
     public void markLetterRead(String studentId, String letterId) {
         getReadableLetter(studentId, letterId);
+        if (!studentId.matches(RegexConstants.UUID_V4)) studentAccountActivity.touch(studentId);
         letterRepository.markRead(letterId, studentId);
     }
 

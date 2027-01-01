@@ -18,6 +18,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.unit.DataSize;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -119,6 +121,28 @@ class StudentProfileImageServiceTest {
 
         assertEquals(ErrorCode.FILE_TOO_LARGE, exception.getErrorCode());
         verify(s3Client).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void 프로필_교체와_삭제는_커밋_후에만_기존_이미지를_지운다(boolean replace) {
+        var student = StudentUser.builder().id(STUDENT_ID).build();
+        student.updateProfileImage(IMAGE_URL);
+        when(studentUserRepository.findById(STUDENT_ID)).thenReturn(Optional.of(student));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            if (replace) {
+                givenStoredObject("image/png", 1024L);
+                studentProfileImageService.completeImageUpload(STUDENT_ID, IMAGE_URL + ".png");
+            } else {
+                studentProfileImageService.deleteProfileImage(STUDENT_ID);
+            }
+            verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(s3Client).deleteObject(DeleteObjectRequest.builder().bucket("moadong-dev").key(KEY).build());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     private void givenStoredObject(String contentType, long contentLength) {

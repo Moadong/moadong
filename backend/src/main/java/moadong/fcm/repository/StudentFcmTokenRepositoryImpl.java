@@ -19,19 +19,20 @@ public class StudentFcmTokenRepositoryImpl implements StudentFcmTokenRepositoryC
     private final MongoTemplate mongoTemplate;
 
     @Override
-    public void requestSubscriptionSync(String id, List<String> clubIds, Collection<String> changedClubIds, Instant retryUntil) {
+    public boolean requestSubscriptionSync(StudentFcmToken device, List<String> clubIds,
+                                    Collection<String> changedClubIds, Instant retryUntil) {
         Update update = new Update()
                 .set("clubIds", clubIds)
                 .set("subscriptionRetryUntil", retryUntil);
         update.addToSet("pendingClubIds").each(changedClubIds.toArray());
 
-        mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(id)), update, StudentFcmToken.class);
+        return mongoTemplate.updateFirst(Query.query(sameDevice(device)), update, StudentFcmToken.class).getMatchedCount() == 1;
     }
 
     @Override
-    public boolean completeSubscriptionSync(String id, Instant retryUntil) {
+    public boolean completeSubscriptionSync(StudentFcmToken device) {
         return mongoTemplate.updateFirst(
-                unchangedSince(id, retryUntil),
+                unchangedSince(device),
                 new Update().unset("pendingClubIds").unset("subscriptionRetryUntil"),
                 StudentFcmToken.class
         ).getMatchedCount() > 0;
@@ -52,15 +53,23 @@ public class StudentFcmTokenRepositoryImpl implements StudentFcmTokenRepositoryC
     }
 
     @Override
-    public boolean stopSubscriptionRetry(String id, Instant retryUntil) {
+    public boolean stopSubscriptionRetry(StudentFcmToken device) {
         return mongoTemplate.updateFirst(
-                unchangedSince(id, retryUntil),
+                unchangedSince(device),
                 new Update().unset("subscriptionRetryUntil"),
                 StudentFcmToken.class
         ).getMatchedCount() > 0;
     }
 
-    private Query unchangedSince(String id, Instant retryUntil) {
-        return Query.query(Criteria.where("_id").is(id).and("subscriptionRetryUntil").is(retryUntil));
+    private Criteria sameDevice(StudentFcmToken device) {
+        return Criteria.where("_id").is(device.getId())
+                .and("studentId").is(device.getStudentId())
+                .and("token").is(device.getToken());
+    }
+
+    private Query unchangedSince(StudentFcmToken device) {
+        return Query.query(sameDevice(device)
+                .and("clubIds").is(device.getClubIds())
+                .and("subscriptionRetryUntil").is(device.getSubscriptionRetryUntil()));
     }
 }

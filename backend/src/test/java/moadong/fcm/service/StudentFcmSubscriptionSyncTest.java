@@ -11,6 +11,7 @@ import moadong.club.repository.ClubRepository;
 import moadong.fcm.entity.StudentFcmToken;
 import moadong.fcm.repository.StudentFcmTokenRepository;
 import moadong.global.exception.RestApiException;
+import moadong.user.entity.StudentDeletionCleanup;
 import moadong.util.annotations.IntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,8 @@ import org.springframework.test.context.TestPropertySource;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,7 +54,7 @@ import static org.mockito.Mockito.when;
 class StudentFcmSubscriptionSyncTest {
 
     private static final String STUDENT_ID = "sync-test-student";
-    private static final String TOKEN = "sync-test-token";
+    private final String token = "sync-test-token-" + UUID.randomUUID();
 
     @TestConfiguration
     static class TestAsyncConfig {
@@ -70,6 +73,9 @@ class StudentFcmSubscriptionSyncTest {
 
     @Autowired
     private FcmAsyncService fcmAsyncService;
+
+    @Autowired
+    private StudentTopicCleanup topicCleanup;
 
     // 테스트 도중 실제 크론이 끼어들지 않게 막는다.
     @MockBean
@@ -91,7 +97,7 @@ class StudentFcmSubscriptionSyncTest {
         cleanUp();
         retryScheduler = new StudentFcmSubscriptionRetryScheduler(studentFcmTokenRepository, fcmAsyncService);
         club = clubRepository.save(Club.builder().name("sync-club").build());
-        studentFcmTokenRepository.save(StudentFcmToken.builder().studentId(STUDENT_ID).token(TOKEN).build());
+        studentFcmTokenRepository.save(StudentFcmToken.builder().studentId(STUDENT_ID).token(token).build());
     }
 
     @AfterEach
@@ -116,13 +122,16 @@ class StudentFcmSubscriptionSyncTest {
         SettableApiFuture<TopicManagementResponse> noResponse = SettableApiFuture.create();
         fcmSubscribeReturns(noResponse);
         subscribe(club.getId());
-        assertThat(noResponse.isCancelled()).isTrue();
+        assertThat(noResponse.isDone()).isFalse();
+        retryScheduler.retryPendingSubscriptions();
+        verify(firebaseMessaging).subscribeToTopicAsync(eq(List.of(token)), anyString());
+        noResponse.setException(new IllegalStateException("timeout"));
         assertThat(savedToken().getPendingClubIds()).containsExactly(club.getId());
 
         fcmSubscribeReturns(success());
         retryScheduler.retryPendingSubscriptions();
 
-        verify(firebaseMessaging, times(2)).subscribeToTopicAsync(eq(List.of(TOKEN)), anyString());
+        verify(firebaseMessaging, times(2)).subscribeToTopicAsync(eq(List.of(token)), anyString());
         assertSynced(club.getId());
     }
 
@@ -134,17 +143,16 @@ class StudentFcmSubscriptionSyncTest {
         when(firebaseMessaging.unsubscribeFromTopicAsync(anyList(), anyString())).thenReturn(success());
         subscribe();
 
-        verify(firebaseMessaging).unsubscribeFromTopicAsync(eq(List.of(TOKEN)), anyString());
+        verify(firebaseMessaging).unsubscribeFromTopicAsync(eq(List.of(token)), anyString());
         assertSynced();
     }
 
     @Test
-    void 이전_구독_요청이_이후_해지보다_늦게_성공하면_다시_해지한다() {
+    void 이전_구독_요청이_끝난_뒤_대기중인_해지를_처리한다() {
         when(firebaseMessaging.unsubscribeFromTopicAsync(anyList(), anyString())).thenAnswer(invocation -> success());
         when(firebaseMessaging.subscribeToTopicAsync(anyList(), anyString())).thenAnswer(invocation -> {
-            // 첫 요청이 FCM 응답을 기다리는 동안 구독을 끄고 해지 반영까지 끝난 상황
+            // 구독 요청이 반환되기 전에 사용자가 구독을 해지한다.
             subscribe();
-            assertSynced();
             return success();
         });
 
@@ -152,8 +160,9 @@ class StudentFcmSubscriptionSyncTest {
         assertThat(savedToken().getClubIds()).isEmpty();
         assertThat(savedToken().getPendingClubIds()).containsExactly(club.getId());
 
+        verify(firebaseMessaging, never()).unsubscribeFromTopicAsync(anyList(), anyString());
         retryScheduler.retryPendingSubscriptions();
-        verify(firebaseMessaging, times(2)).unsubscribeFromTopicAsync(eq(List.of(TOKEN)), anyString());
+        verify(firebaseMessaging).unsubscribeFromTopicAsync(eq(List.of(token)), anyString());
         assertSynced();
     }
 
@@ -165,11 +174,10 @@ class StudentFcmSubscriptionSyncTest {
         when(firebaseMessaging.subscribeToTopicAsync(anyList(), anyString()))
                 .thenAnswer(invocation -> {
                     subscribe();
-                    assertSynced();
                     return success();
                 })
                 .thenReturn(failed);
-        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of("club-a", "club-b"),
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken(), List.of("club-a", "club-b"),
                 List.of("club-a", "club-b"), Instant.now().plusSeconds(3600));
 
         fcmAsyncService.syncStudentSubscriptions(savedToken().getId());
@@ -180,17 +188,23 @@ class StudentFcmSubscriptionSyncTest {
     }
 
     @Test
-    void 일부만_실패해도_응답을_기다리던_나머지_요청을_취소한다() {
+    void 일부_실패_후에도_나머지_요청이_끝날_때까지_새_작업을_보류한다() {
         SettableApiFuture<TopicManagementResponse> noResponse = SettableApiFuture.create();
         when(firebaseMessaging.subscribeToTopicAsync(anyList(), anyString()))
                 .thenReturn(noResponse)
                 .thenReturn(ApiFutures.immediateFailedFuture(new IllegalStateException("dns")));
-        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of("club-a", "club-b"),
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken(), List.of("club-a", "club-b"),
                 List.of("club-a", "club-b"), Instant.now().plusSeconds(3600));
 
         fcmAsyncService.syncStudentSubscriptions(savedToken().getId());
 
-        assertThat(noResponse.isCancelled()).isTrue();
+        assertThat(noResponse.isDone()).isFalse();
+        retryScheduler.retryPendingSubscriptions();
+        verify(firebaseMessaging, times(2)).subscribeToTopicAsync(anyList(), anyString());
+        noResponse.set(mock(TopicManagementResponse.class));
+        fcmSubscribeReturns(success());
+        retryScheduler.retryPendingSubscriptions();
+        assertSynced("club-a", "club-b");
     }
 
     @Test
@@ -216,14 +230,14 @@ class StudentFcmSubscriptionSyncTest {
         when(firebaseMessaging.unsubscribeFromTopicAsync(anyList(), anyString()))
                 .thenReturn(temporary)
                 .thenReturn(success());
-        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of("club-a"),
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken(), List.of("club-a"),
                 List.of("club-a", "club-b"), Instant.now().plusSeconds(3600));
 
         fcmAsyncService.syncStudentSubscriptions(savedToken().getId());
         assertThat(savedToken().getSubscriptionRetryUntil()).isNotNull();
 
         retryScheduler.retryPendingSubscriptions();
-        verify(firebaseMessaging, times(2)).unsubscribeFromTopicAsync(eq(List.of(TOKEN)), anyString());
+        verify(firebaseMessaging, times(2)).unsubscribeFromTopicAsync(eq(List.of(token)), anyString());
         assertThat(savedToken().getSubscriptionRetryUntil()).isNull();
     }
 
@@ -239,7 +253,7 @@ class StudentFcmSubscriptionSyncTest {
 
     @Test
     void 재시도_기한이_지난_구독은_다시_시도하지_않는다() {
-        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of(club.getId()),
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken(), List.of(club.getId()),
                 List.of(club.getId()), Instant.now().minusSeconds(1));
 
         retryScheduler.retryPendingSubscriptions();
@@ -270,17 +284,17 @@ class StudentFcmSubscriptionSyncTest {
         assertThatThrownBy(() -> studentFcmTokenService.rotateFcmToken(STUDENT_ID, "sync-test-new-token"))
                 .isInstanceOf(RestApiException.class);
 
-        assertThat(savedToken().getToken()).isEqualTo(TOKEN);
+        assertThat(savedToken().getToken()).isEqualTo(token);
         assertThat(savedToken().getPendingClubIds()).containsExactly(club.getId());
         assertThat(savedToken().getSubscriptionRetryUntil()).isNotNull();
     }
 
     @Test
     void 토큰_교체_중_들어온_구독_변경은_덮어써지지_않는다() throws Exception {
-        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of("club-a"), List.of(), Instant.now());
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken(), List.of("club-a"), List.of(), Instant.now());
         when(firebaseMessaging.subscribeToTopic(anyList(), anyString())).thenAnswer(invocation -> {
             // 교체 트랜잭션이 문서를 읽은 뒤 저장하기 전에, 트랜잭션 밖의 다른 요청이 구독을 바꾼 상황
-            CompletableFuture.runAsync(() -> studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(),
+            CompletableFuture.runAsync(() -> studentFcmTokenRepository.requestSubscriptionSync(savedToken(),
                     List.of("club-a", "club-b"), List.of("club-b"), Instant.now().plusSeconds(3600))).join();
             return mock(TopicManagementResponse.class);
         });
@@ -297,12 +311,32 @@ class StudentFcmSubscriptionSyncTest {
 
     @Test
     void 반영_대기가_없는데_재시도_기한만_남은_문서는_정리한다() {
-        studentFcmTokenRepository.requestSubscriptionSync(savedToken().getId(), List.of(), List.of(),
+        studentFcmTokenRepository.requestSubscriptionSync(savedToken(), List.of(), List.of(),
                 Instant.now().plusSeconds(3600));
 
         retryScheduler.retryPendingSubscriptions();
 
         assertSynced();
+    }
+
+    @Test
+    void 탈퇴_전에_전송된_구독이_완료될_때까지_최종_해지를_보류한다() {
+        var job = new StudentDeletionCleanup(STUDENT_ID, token, Set.of(club.getId()),
+                Instant.now(), Instant.EPOCH);
+        when(firebaseMessaging.unsubscribeFromTopicAsync(anyList(), anyString())).thenReturn(success());
+        var attempted = new CompletableFuture<Boolean>();
+        when(firebaseMessaging.subscribeToTopicAsync(anyList(), anyString())).thenAnswer(call -> {
+            studentFcmTokenRepository.delete(savedToken());
+            attempted.complete(topicCleanup.unsubscribe(job));
+            return success();
+        });
+
+        subscribe(club.getId());
+
+        assertThat(attempted).isCompletedWithValue(false);
+        verify(firebaseMessaging, never()).unsubscribeFromTopicAsync(anyList(), anyString());
+        assertThat(topicCleanup.unsubscribe(job)).isTrue();
+        verify(firebaseMessaging).unsubscribeFromTopicAsync(eq(List.of(token)), anyString());
     }
 
     private void subscribe(String... clubIds) {

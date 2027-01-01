@@ -14,6 +14,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -42,6 +43,8 @@ public class StudentUser {
 
     private String profileImageUrl;
 
+    private Instant imageUploadExpiresAt;
+
     @Builder.Default
     @NotNull
     private UserStatus status = UserStatus.ACTIVE;
@@ -63,6 +66,18 @@ public class StudentUser {
     private Date lastSeenAt = new Date();
 
     private String currentFcmToken;
+
+    @Builder.Default
+    private List<String> disconnectedClubIds = new ArrayList<>();
+
+    public void disconnectDevice(List<String> clubs) {
+        disconnectedClubIds = new ArrayList<>(clubs);
+        updateCurrentFcmToken(null);
+    }
+
+    public void clearDisconnectedClubs() {
+        disconnectedClubIds = new ArrayList<>();
+    }
 
     public void updateNickname(String nickname) {
         this.nickname = nickname;

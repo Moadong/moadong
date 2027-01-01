@@ -12,6 +12,7 @@ import moadong.fcm.util.FcmTopicResolver;
 import moadong.global.config.properties.FcmProperties;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
+import net.javacrumbs.shedlock.core.LockProvider;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -49,6 +50,7 @@ public class FcmAsyncService {
     private final FcmTopicResolver fcmTopicResolver;
 
     private final FcmProperties fcmProperties;
+    private final LockProvider locks;
 
     /**
      * @deprecated
@@ -75,23 +77,31 @@ public class FcmAsyncService {
      */
     @Async("fcmAsync")
     public void syncStudentSubscriptions(String studentFcmTokenId) {
-        StudentFcmToken studentFcmToken = studentFcmTokenRepository.findById(studentFcmTokenId).orElse(null);
-        // subscriptionRetryUntil이 없으면 이미 반영됐거나 거부되어 재시도를 멈춘 상태다.
-        if (studentFcmToken == null || studentFcmToken.getSubscriptionRetryUntil() == null) {
-            return;
+        var initial = studentFcmTokenRepository.findById(studentFcmTokenId).orElse(null);
+        if (initial == null || initial.getSubscriptionRetryUntil() == null) return;
+        try (var batch = new StudentTopicBatch(locks, initial.getToken())) {
+            // 실행 중이면 최신 선택은 반영 대기 상태로 남아 스케줄러가 처리한다.
+            if (!batch.acquired()) return;
+            var device = studentFcmTokenRepository.findById(studentFcmTokenId).orElse(null);
+            if (device == null || !initial.getToken().equals(device.getToken())
+                    || device.getSubscriptionRetryUntil() == null) return;
+            syncDevice(device, batch.requests());
         }
+    }
 
+    private void syncDevice(StudentFcmToken studentFcmToken, List<ApiFuture<TopicManagementResponse>> futures) {
+        String studentFcmTokenId = studentFcmToken.getId();
         String token = studentFcmToken.getToken();
         List<String> pendingClubIds = studentFcmToken.getPendingClubIds();
         Instant retryUntil = studentFcmToken.getSubscriptionRetryUntil();
         if (pendingClubIds.isEmpty()) {
             // 겹친 요청이 이미 대기를 비워 기한만 남은 문서가 재시도 대상 수를 차지하지 않게 한다.
-            studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil);
+            studentFcmTokenRepository.stopSubscriptionRetry(studentFcmToken);
             return;
         }
         if (firebaseMessaging == null) {
             log.warn("FCM feature disabled. Skipping subscription update.");
-            studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil);
+            studentFcmTokenRepository.stopSubscriptionRetry(studentFcmToken);
             return;
         }
 
@@ -100,7 +110,7 @@ public class FcmAsyncService {
         Set<String> clubsToUnsubscribe = new HashSet<>(pendingClubIds);
         clubsToUnsubscribe.removeAll(studentFcmToken.getClubIds());
 
-        List<ApiFuture<TopicManagementResponse>> futures = requestTopicChanges(token, clubsToSubscribe, clubsToUnsubscribe);
+        requestTopicChanges(token, clubsToSubscribe, clubsToUnsubscribe, futures);
         try {
             Set<String> failureReasons = ApiFutures.allAsList(futures)
                     .get(fcmProperties.timeoutSeconds(), TimeUnit.SECONDS).stream()
@@ -110,7 +120,7 @@ public class FcmAsyncService {
                     .collect(Collectors.toSet());
 
             if (failureReasons.isEmpty()) {
-                if (!studentFcmTokenRepository.completeSubscriptionSync(studentFcmTokenId, retryUntil)) {
+                if (!studentFcmTokenRepository.completeSubscriptionSync(studentFcmToken)) {
                     requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
                 }
             } else if (failureReasons.contains(NOT_REGISTERED_REASON)) {
@@ -118,7 +128,7 @@ public class FcmAsyncService {
             } else if (REJECTED_REASONS.containsAll(failureReasons)) {
                 // 일시적 실패가 섞여 있으면 그 동아리가 반영될 때까지 재시도하고, 거부만 남았을 때 멈춘다.
                 log.error("FCM topic sub rejected for {}. reasons={}", mask(token), failureReasons);
-                if (!studentFcmTokenRepository.stopSubscriptionRetry(studentFcmTokenId, retryUntil)) {
+                if (!studentFcmTokenRepository.stopSubscriptionRetry(studentFcmToken)) {
                     requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
                 }
             } else {
@@ -126,12 +136,9 @@ public class FcmAsyncService {
                 logRetryableFailure(token, retryUntil, failureReasons.toString());
             }
         } catch (ExecutionException | TimeoutException e) {
-            // 늦게 처리된 요청이 이후의 구독 변경을 뒤집을 가능성을 줄인다. 이미 전송된 요청까지 막지는 못한다.
-            futures.forEach(future -> future.cancel(true));
             requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
             logRetryableFailure(token, retryUntil, e.getClass().getSimpleName());
         } catch (InterruptedException e) {
-            futures.forEach(future -> future.cancel(true));
             requeueIfChanged(studentFcmTokenId, token, pendingClubIds, retryUntil);
             Thread.currentThread().interrupt();
         }
@@ -162,7 +169,8 @@ public class FcmAsyncService {
             return CompletableFuture.completedFuture(null);
         }
 
-        List<ApiFuture<TopicManagementResponse>> futures = requestTopicChanges(token, clubsToSubscribe, clubsToUnsubscribe);
+        List<ApiFuture<TopicManagementResponse>> futures = new ArrayList<>();
+        requestTopicChanges(token, clubsToSubscribe, clubsToUnsubscribe, futures);
 
         try {
             if (futures.isEmpty()) return CompletableFuture.completedFuture(null);
@@ -197,8 +205,8 @@ public class FcmAsyncService {
         return CompletableFuture.completedFuture(null);
     }
 
-    private List<ApiFuture<TopicManagementResponse>> requestTopicChanges(String token, Set<String> clubsToSubscribe, Set<String> clubsToUnsubscribe) {
-        List<ApiFuture<TopicManagementResponse>> futures = new ArrayList<>();
+    private void requestTopicChanges(String token, Set<String> clubsToSubscribe, Set<String> clubsToUnsubscribe,
+                                     List<ApiFuture<TopicManagementResponse>> futures) {
 
         // 새로운 동아리 구독
         if (!clubsToSubscribe.isEmpty()) {
@@ -216,7 +224,6 @@ public class FcmAsyncService {
             }
         }
 
-        return futures;
     }
 
     private String mask(String token) {
