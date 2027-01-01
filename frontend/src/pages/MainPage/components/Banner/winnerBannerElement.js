@@ -45,13 +45,13 @@
 @keyframes pop{0%{transform:scale(0)}60%{transform:scale(1.25)}to{transform:none}}
 
 .C .tag{left:50%;transform:translateX(-50%);top:8px}.mob .C .tag{top:34px}.cr{width:64px;height:36px}
-.C .co{bottom:calc(100% - var(--g) - 4px);width:202px;height:calc(var(--h) + 60px);left:50%;margin-left:calc(var(--k)*191px - 101px)}
-.mob .C .co{width:182px;margin-left:calc(var(--k)*171px - 91px)}
+.C .co{bottom:calc(100% - var(--g) - 4px);width:240px;height:calc(var(--h) + 60px);left:50%;margin-left:calc(var(--k)*230px - 120px)}
+.mob .C .co{width:210px;margin-left:calc(var(--k)*200px - 105px)}
 .C .bx{left:0;right:0;bottom:0;height:var(--h);overflow:hidden}
 .C .bx>div{inset:0;background:var(--c);border:5px solid var(--ink);box-shadow:inset 0 10px #ffffff66;text-align:center;animation:rise .5s steps(8) var(--w) both}
 .C .bx b{left:0;right:0;top:15px;font-size:20px}.C .bx .sc{left:0;right:0;bottom:9px;font-size:26px}
 .C .w .bx b{top:17px;font-size:30px}.C .w .bx .sc{font-size:42px;bottom:10px}
-.C .nk{left:10px;right:10px;bottom:calc(var(--h) + 8px);height:38px;display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:pop .4s steps(5) calc(var(--w) + .4s) both;text-shadow:3px 0 #fff,-3px 0 #fff,0 3px #fff,0 -3px #fff}
+.C .nk{left:10px;right:10px;bottom:calc(var(--h) + 8px);height:38px;display:flex;align-items:center;justify-content:center;font-size:26px;overflow:visible;white-space:nowrap;animation:pop .4s steps(5) calc(var(--w) + .4s) both;text-shadow:3px 0 #fff,-3px 0 #fff,0 3px #fff,0 -3px #fff}
 .C .w{z-index:2}.C .w .nk{font-size:32px;height:46px;color:#1a237e}
 .C .cr{left:50%;margin-left:-32px;bottom:calc(var(--h) + 70px);animation:crown .5s 1s both}.C .cr div{animation:bob 1.2s steps(3) 1.5s infinite}
 .C .fw{inset:0;width:100%;height:100%;image-rendering:pixelated}
@@ -70,8 +70,8 @@
 .ban:not(.mob) .E1 .go2{left:76px;bottom:auto;top:160px;margin:0;width:232px;animation:none;opacity:1;transform:none}
 .mob .E1.empty .tag{top:28px}
 .mob .E1 .go2{width:190px;margin-left:-95px;bottom:13px}.mob .E1 .go2 div{font-size:20px;padding:8px 0}
-.E1 .co{left:790px;width:202px;margin-left:calc(var(--k)*191px - 101px)}
-.mob .E1 .co{left:50%;width:182px;margin-left:calc(var(--k)*171px - 91px)}
+.E1 .co{left:790px;width:240px;margin-left:calc(var(--k)*230px - 120px)}
+.mob .E1 .co{left:50%;width:210px;margin-left:calc(var(--k)*200px - 105px)}
 .E1 .slot{left:0;right:0;bottom:8px;height:calc(var(--h) - 8px);animation:pop .45s steps(6) var(--w) both;transform-origin:50% 100%}
 .E1 .face{inset:0;background:var(--f);clip-path:polygon(8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px),0 8px,4px 8px,4px 4px,8px 4px)}
 .E1 .dash{inset:0;--p:repeating-linear-gradient(90deg,var(--l) 0 12px,#0000 12px 20px);--q:repeating-linear-gradient(var(--l) 0 12px,#0000 12px 20px);background:var(--p) 0 0/200% 4px repeat-x,var(--p) 0 100%/200% 4px repeat-x,var(--q) 0 0/4px 200% repeat-y,var(--q) 100% 0/4px 200% repeat-y}
@@ -282,7 +282,7 @@
   const pad = (n) => String(n).padStart(5, '0');
   const truncate = (s, max) => {
     const chars = [...s];
-    return chars.length > max ? chars.slice(0, max).join('') + '…' : s;
+    return chars.length > max ? chars.slice(0, max).join('') + '...' : s;
   };
   const letters = (s, max = 6) => {
     const t = truncate(s, max);
@@ -325,7 +325,7 @@
         const entry = list[r - 1];
         if (entry) {
           const { nickname, score } = entry;
-          return `<div class="co ${r === 1 ? 'w' : ''}" style="--k:${k};--c:${c};--h:${h}px;--w:${w}s"><div class="bx"><div><b>${r}등</b><div class="sc" ${r === 1 ? `data-n="${score}" data-w="400"` : ''}>${pad(score)}</div></div></div>${r === 1 ? cr() + twk() : ''}<div class="nk">${letters(nickname, r === 1 ? 7 : 5)}</div></div>`;
+          return `<div class="co ${r === 1 ? 'w' : ''}" style="--k:${k};--c:${c};--h:${h}px;--w:${w}s"><div class="bx"><div><b>${r}등</b><div class="sc" ${r === 1 ? `data-n="${score}" data-w="400"` : ''}>${pad(score)}</div></div></div>${r === 1 ? cr() + twk() : ''}<div class="nk">${letters(nickname, 5)}</div></div>`;
         }
         return `<div class="co ${r === 1 ? 'w' : ''}" style="--k:${k};--c:${c};--l:${l};--f:${f};--h:${h}px;--w:${w}s"><div class="slot"><div class="face"></div><div class="dash"></div><div class="q">?</div><div class="rk">${r}등</div></div></div>`;
       }).join('') +
