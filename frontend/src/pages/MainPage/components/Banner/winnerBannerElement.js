@@ -280,7 +280,10 @@
     requestAnimationFrame(f);
   };
   const pad = (n) => String(n).padStart(5, '0');
-  const truncate = (s, max) => (s.length > max ? s.slice(0, max) + '…' : s);
+  const truncate = (s, max) => {
+    const chars = [...s];
+    return chars.length > max ? chars.slice(0, max).join('') + '…' : s;
+  };
   const letters = (s, max = 6) => {
     const t = truncate(s, max);
     return `<div class="t">${[...t].map((c, i) => `<i style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('')}</div>`;
