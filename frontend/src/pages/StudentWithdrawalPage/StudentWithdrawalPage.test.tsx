@@ -102,6 +102,7 @@ it('웹 콜백에서 가입 없이 계정을 확인하고, 최종 확인해야 �
     .mockResolvedValueOnce(response(verified))
     .mockResolvedValueOnce(response('ok'));
   callback();
+  expect(screen.getByRole('status')).toHaveTextContent(/계정을 확인/);
   const confirm = await screen.findByRole('button', { name: '회원 탈퇴 확정' });
   expect(screen.getByText(/모아님/)).toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -128,6 +129,8 @@ it('웹 콜백에서 가입 없이 계정을 확인하고, 최종 확인해야 �
     expect(JSON.stringify(value)).not.toContain(verified.proof);
   }
   fireEvent.click(confirm);
+  expect(confirm).toBeDisabled();
+  expect(screen.getByRole('button', { name: '취소' })).toBeDisabled();
   fireEvent.click(confirm);
   expect(await screen.findByText(/탈퇴가 완료/)).toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -255,8 +258,12 @@ it('3분이 지나면 다시 인증해야 하며 기존 확인 버튼을 없앤�
   try {
     fetchMock.mockResolvedValueOnce(response(verified));
     callback();
-    await screen.findByRole('button', { name: '회원 탈퇴 확정' });
-    act(() => jest.advanceTimersByTime(180_000));
+    expect(await screen.findByText(/3분 안에/)).toBeInTheDocument();
+    act(() => jest.advanceTimersByTime(179_000));
+    expect(
+      screen.getByRole('button', { name: '회원 탈퇴 확정' }),
+    ).toBeEnabled();
+    act(() => jest.advanceTimersByTime(1_000));
     expect(screen.queryByText('회원 탈퇴 확정')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/인증 시간/);
     expect(fetchMock).toHaveBeenCalledTimes(1);

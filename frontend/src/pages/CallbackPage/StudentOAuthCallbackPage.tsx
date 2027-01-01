@@ -5,8 +5,8 @@ import {
   exchangeStudentOAuthCode,
   type OAuthProvider,
 } from '@/apis/studentAuth';
+import StudentWithdrawal from '@/components/StudentWithdrawal/StudentWithdrawal';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
-import StudentWithdrawalPage from '@/pages/StudentWithdrawalPage/StudentWithdrawalPage';
 import { returnToStudentApp } from '@/routes/studentAppLink';
 
 const VALID_PROVIDERS: OAuthProvider[] = ['kakao', 'google', 'apple'];
@@ -22,7 +22,7 @@ const StudentOAuthCallbackPage = () => {
         .get('state')
         ?.startsWith('withdrawal:'),
   );
-  return withdrawal ? <StudentWithdrawalPage callback /> : <LoginCallback />;
+  return withdrawal ? <StudentWithdrawal callback /> : <LoginCallback />;
 };
 
 const LoginCallback = () => {

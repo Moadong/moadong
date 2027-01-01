@@ -148,7 +148,7 @@ export const AccountActions = styled.div`
   background: ${colors.base.white};
   border: 1px solid ${colors.gray[300]};
   border-radius: 14px;
-  box-shadow: 0 4px 18px rgb(0 0 0 / 10%);
+  box-shadow: 0 4px 18px ${colors.shadow.dropdown};
 
   button,
   a {
