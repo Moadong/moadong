@@ -146,18 +146,56 @@ export const allowPersonalInformation = async (
   assertSessionRevision(revision);
 };
 
+const passwordChangeKey = STORAGE_KEYS.ADMIN_PASSWORD_CHANGE;
+// 서버에서 변경을 거절했음을 확인할 수 있는 응답만 예약을 되돌린다.
+const passwordRejections = new Set([400, 401, 403, 409, 422]);
+
+function reservePasswordChange(previous: string | null) {
+  const epoch = localStorage.getItem(STORAGE_KEYS.ADMIN_SESSION_EPOCH) ?? '';
+  const prefix = 'pending:' + epoch + ':';
+  const current = localStorage.getItem(passwordChangeKey);
+  if (current?.startsWith(prefix))
+    throw new Error(
+      '비밀번호 변경 결과를 확인할 수 없어요. 다시 로그인해 주세요.',
+    );
+  // 앞선 요청이 거절되어 예약 전의 값으로 돌아갔을 수도 있다.
+  if (previous?.startsWith(prefix))
+    throw new Error(
+      '다른 요청과 겹쳤어요. 결과를 확인한 후 다시 시도해 주세요.',
+    );
+  if (current !== previous)
+    throw new Error('이미 비밀번호가 변경됐어요. 다시 확인해 주세요.');
+
+  const pending = prefix + createUuid();
+  try {
+    localStorage.setItem(passwordChangeKey, pending);
+  } catch {
+    throw new AuthCheckUnavailable();
+  }
+
+  return (response: Response) => {
+    // 응답 유실이나 서버 오류로 결과가 불확실하면 예약을 유지한다.
+    try {
+      if (localStorage.getItem(passwordChangeKey) !== pending) return;
+      if (response.ok) {
+        localStorage.setItem(passwordChangeKey, createUuid());
+      } else if (passwordRejections.has(response.status)) {
+        if (previous === null) localStorage.removeItem(passwordChangeKey);
+        else localStorage.setItem(passwordChangeKey, previous);
+      }
+    } catch {
+      // 성공한 변경은 그대로 반환하고 예약을 복원하지 못한 401은 재시도하지 않는다.
+      if (response.status === 401) throw new AuthCheckUnavailable();
+    }
+  };
+}
+
 export const changePassword = async (
   payload: ChangePasswordPayload,
   revision: number,
 ): Promise<void> => {
   // 비밀번호 변경은 갱신 쿠키만 교체한다. 초안 세션이나 접근 토큰 갱신 기록은 바꾸지 않는다.
-  const key = STORAGE_KEYS.ADMIN_PASSWORD_CHANGE;
-  let previous = localStorage.getItem(key);
-  const prefix =
-    'pending:' +
-    (localStorage.getItem(STORAGE_KEYS.ADMIN_SESSION_EPOCH) ?? '') +
-    ':';
-  const pending = prefix + createUuid();
+  const previous = localStorage.getItem(passwordChangeKey);
   const owner = verifiedOwner();
   const attempt = () =>
     withAdminAuthLock(async (assertHeld) => {
@@ -165,58 +203,33 @@ export const changePassword = async (
       assertSession(revision);
       if (!token || !owner || verifiedOwner() !== owner)
         throw new AdminSessionChanged();
-      if (localStorage.getItem(key) !== previous)
-        throw new Error('이미 비밀번호가 변경됐어요. 다시 확인해 주세요.');
-      // 완료 기록을 쓸 수 없었던 세션에서는 성공 여부를 확인하기 전 다시 전송하지 않는다.
-      if (previous?.startsWith(prefix))
-        throw new Error(
-          '비밀번호 변경 결과를 확인할 수 없어요. 다시 로그인해 주세요.',
-        );
       assertHeld(DEFAULT_TIMEOUT_MS);
-      try {
-        localStorage.setItem(key, pending);
-      } catch {
-        throw new AuthCheckUnavailable();
-      }
       const snapshot = refreshSnapshot();
-      let expired: boolean;
-      try {
-        expired = await fetchAndReadWithTimeout(
-          `${API_BASE_URL}/auth/user/`,
-          {
-            method: 'PUT',
-            credentials: 'include',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: 'Bearer ' + token,
-            },
-            body: JSON.stringify(payload),
+      const finish = reservePasswordChange(previous);
+      const expired = await fetchAndReadWithTimeout(
+        `${API_BASE_URL}/auth/user/`,
+        {
+          method: 'PUT',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token,
           },
-          DEFAULT_TIMEOUT_MS,
-          async (response) => {
-            if (response.status === 401) return true;
-            if (!response.ok)
-              await handleResponse(response, '비밀번호 변경에 실패했습니다.');
-            return false;
-          },
-        );
-        assertSessionRevision(revision);
-        assertHeld();
-      } finally {
-        // 잠금 대기 전의 값으로 돌아가지 않는다. 완료 기록 실패 시 예약을 남겨
-        // 후속 PUT만 막고 이미 성공한 서버 응답은 그대로 돌려준다.
-        try {
-          if (localStorage.getItem(key) === pending) {
-            const completed = createUuid();
-            localStorage.setItem(key, completed);
-            previous = completed;
-          }
-        } catch {
-          /* 같은 로그인에서 다음 요청은 pending을 확인한다. */
-        }
-      }
+          body: JSON.stringify(payload),
+        },
+        DEFAULT_TIMEOUT_MS,
+        async (response) => {
+          finish(response);
+          if (response.status === 401) return true;
+          if (!response.ok)
+            await handleResponse(response, '비밀번호 변경에 실패했습니다.');
+          return false;
+        },
+      );
+      assertSessionRevision(revision);
+      assertHeld();
       if (expired) {
-        if (localStorage.getItem(key) !== previous)
+        if (localStorage.getItem(passwordChangeKey) !== previous)
           throw new AuthCheckUnavailable();
         return { token, snapshot };
       }

@@ -208,6 +208,15 @@ for (const mode of [
   });
 }
 
+// CI의 Node 20에서도 첫 요청과 잠금 대기 순서를 직접 제어한다.
+function signal() {
+  let resolve;
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 // 첫 응답을 붙잡고 두 번째 탭이 실제로 같은 Web Lock에 진입을 요청한 후에만 돌려준다.
 for (const [first, second, expected, fault] of [
   ['login', 'login', ['login']],
@@ -224,6 +233,9 @@ for (const [first, second, expected, fault] of [
   ['expired', 'refresh', ['expired', 'refresh', 'password']],
   ['expired', 'logout', ['expired', 'logout']],
   ['expired', 'login', ['expired', 'login']],
+  ['expired', 'password', ['expired', 'refresh'], 'refresh-503'],
+  ['password', 'password', ['password'], 'put-400'],
+  ['password', 'password', ['password'], 'put-503'],
   ['login', 'logout', ['login'], 'delayed-session'],
   ['login', 'logout', ['login'], 'no-channel'],
   ['login', 'logout', ['login'], 'no-indexeddb'],
@@ -247,8 +259,8 @@ for (const [first, second, expected, fault] of [
       const cookies = [];
       const draftTargets = [];
       const passwordTargets = [];
-      const gate = Promise.withResolvers();
-      const entered = Promise.withResolvers();
+      const gate = signal();
+      const entered = signal();
       const paths = {
         '/auth/user/': 'password',
         '/auth/user/login': 'login',
@@ -289,6 +301,10 @@ for (const [first, second, expected, fault] of [
         }
         if (action === 'expired')
           return route.fulfill({ status: 401, json: {} });
+        if (fault === 'refresh-503' && action === 'refresh')
+          return route.fulfill({ status: 503, json: {} });
+        if (fault?.startsWith('put-') && calls.length === 1)
+          return route.fulfill({ status: Number(fault.slice(4)), json: {} });
         const cookie = action === 'logout' ? '; Max-Age=0' : action;
         const data =
           action === 'login'
@@ -323,9 +339,11 @@ for (const [first, second, expected, fault] of [
           clubId,
         );
       }
+      const checkRejection =
+        fault?.startsWith('put-') || fault === 'refresh-503';
       const run = (tab, action) =>
         tab.evaluate(
-          async ({ action, clubId }) => {
+          async ({ action, clubId, checkRejection }) => {
             const api = window.api;
             const revision = api.sessionRevision();
             try {
@@ -339,11 +357,12 @@ for (const [first, second, expected, fault] of [
                 });
               else await api.changePassword({ password: 'sample' }, revision);
               return 'ok';
-            } catch {
+            } catch (error) {
+              if (checkRejection && action === 'password') return error.message;
               return 'blocked';
             }
           },
-          { action, clubId },
+          { action, clubId, checkRejection },
         );
       const partial = fault === 'consent-failed' || fault === 'token-failed';
       if (fault?.endsWith('-failed')) {
@@ -364,7 +383,7 @@ for (const [first, second, expected, fault] of [
             set.call(this, key, value);
           };
         }, fault);
-      } else if (fault) {
+      } else if (fault && !checkRejection) {
         await tabs[1].evaluate((mode) => {
           if (mode === 'no-channel' || mode === 'both-disabled')
             delete window.BroadcastChannel;
@@ -420,6 +439,19 @@ for (const [first, second, expected, fault] of [
       }
       const result = await Promise.all([one, two]);
       assert.deepEqual(calls, expected);
+      if (checkRejection) {
+        assert.notEqual(result[0], 'ok');
+        const uncertain = fault === 'put-503';
+        assert.match(result[1], uncertain ? /다시 로그인/ : /다른 요청/);
+        const retry = await run(tabs[1], 'password');
+        if (uncertain) assert.match(retry, /다시 로그인/);
+        else assert.equal(retry, 'ok');
+        assert.deepEqual(
+          calls,
+          uncertain ? expected : [...expected, 'password'],
+        );
+        return;
+      }
       if (partial) {
         assert.deepEqual(result, ['blocked', 'blocked']);
         assert.equal(

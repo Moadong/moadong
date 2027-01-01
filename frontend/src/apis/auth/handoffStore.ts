@@ -2,6 +2,7 @@ export const handoffName = 'moadong-admin-refresh';
 
 export const fallbackWaitMs = 250;
 export const propagationWaitMs = 1000;
+const storeTimeoutMs = 300;
 
 // undefined는 저장소 사용 불가, null은 아직 완료 기록이 없는 경우다.
 export function handoffStore<T>(
@@ -25,7 +26,7 @@ export function handoffStore<T>(
         // 이미 커밋 중인 트랜잭션은 취소할 수 없다.
       }
       finish();
-    }, 300);
+    }, storeTimeoutMs);
     try {
       const open = indexedDB.open(handoffName, 1);
       open.onupgradeneeded = () => open.result.createObjectStore('handoff');

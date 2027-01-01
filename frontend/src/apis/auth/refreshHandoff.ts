@@ -13,6 +13,7 @@ import {
 } from './handoffStore';
 
 const rejectionWaitMs = 800;
+const pollIntervalMs = 20;
 const rotation = () => localStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION);
 export const refreshSnapshot = () => ({
   from: rotation(),
@@ -82,6 +83,13 @@ export function observeRefresh(snapshot: Snapshot) {
     }
   }
 
+  function waitMsFor(rejected: boolean, record: Completion | null | undefined) {
+    // 구버전 로그인에는 세션 식별자가 없어 늦은 응답을 전파 제한 시간까지 기다린다.
+    if (rejected) return snapshot.epoch ? rejectionWaitMs : propagationWaitMs;
+    if (record === undefined) return fallbackWaitMs;
+    return 0;
+  }
+
   async function reuse(
     revision: number,
     previous: string | null,
@@ -89,14 +97,7 @@ export function observeRefresh(snapshot: Snapshot) {
   ) {
     const record = await completionStore();
     accept(record);
-    // 구버전 로그인에는 세션 식별자가 없어 늦은 응답을 전파 제한 시간까지 기다린다.
-    const waitMs = rejected
-      ? snapshot.epoch
-        ? rejectionWaitMs
-        : propagationWaitMs
-      : record === undefined
-        ? fallbackWaitMs
-        : 0;
+    const waitMs = waitMsFor(rejected, record);
     const start = performance.now();
     let checkedAgain = false;
     while (true) {
@@ -130,7 +131,7 @@ export function observeRefresh(snapshot: Snapshot) {
         if (contended) throw new AuthCheckUnavailable();
         return false;
       }
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
     }
   }
 

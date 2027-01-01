@@ -11,6 +11,8 @@ import {
 const key = STORAGE_KEYS.ADMIN_REFRESH_LEASE;
 // 갱신과 소유자 확인의 개별 제한 시간(각 10초)에 여유를 둔다.
 const leaseMs = 25000;
+const leaseRetryMs = 100;
+const leasePropagationMs = 30;
 
 export type AssertHeld = (requiredMs?: number) => void;
 type LockedTask<T> = (assertHeld: AssertHeld) => Promise<T>;
@@ -127,7 +129,7 @@ async function runWithLease<T>(
     const expires = Number(localStorage.getItem(key)?.split(':')[0]);
     const now = Date.now();
     if (expires && expires > now && expires <= now + leaseMs) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, leaseRetryMs));
       continue;
     }
     const lease = String(now + leaseMs) + ':' + createUuid();
@@ -137,7 +139,7 @@ async function runWithLease<T>(
       throw new AuthCheckUnavailable();
     }
     try {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await new Promise((resolve) => setTimeout(resolve, leasePropagationMs));
       if (localStorage.getItem(key) !== lease) continue;
       if (performance.now() >= deadline || Date.now() >= now + leaseMs) break;
       return await run((requiredMs = 0) => {

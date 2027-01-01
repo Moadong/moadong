@@ -116,6 +116,92 @@ it('로그아웃이 대기 중이면 비밀번호 401 이후 갱신과 재전송
   expect(paths()).toEqual(['/auth/user/', '/auth/user/logout']);
 });
 
+it.each([400, 401, 403, 409, 422])(
+  '비밀번호 PUT %i 거절은 완료로 기록하지 않고 다음 변경을 허용한다',
+  async (status) => {
+    const key = STORAGE_KEYS.ADMIN_PASSWORD_CHANGE;
+    localStorage.setItem(key, 'prior');
+    request.mockResolvedValueOnce(reply(status));
+    if (status === 401) request.mockResolvedValueOnce(reply(503));
+    await expect(password()).rejects.toThrow();
+    expect(localStorage.getItem(key)).toBe('prior');
+    await expect(password()).resolves.toBeUndefined();
+    expect(paths().filter((path) => path === '/auth/user/')).toHaveLength(2);
+  },
+);
+
+it.each([400, 401])(
+  '첫 PUT %i 후 대기 중인 요청에 변경 성공을 잘못 안내하지 않는다',
+  async (status) => {
+    let waiting!: Promise<unknown>;
+    request.mockImplementationOnce(async () => {
+      waiting = password().catch((error) => error);
+      return reply(status);
+    });
+    if (status === 401) request.mockResolvedValueOnce(reply(503));
+    await expect(password()).rejects.toThrow();
+    const result = await waiting;
+    expect(result).toBeInstanceOf(Error);
+    expect((result as Error).message).toMatch(/다른 요청/);
+    expect(localStorage.getItem(STORAGE_KEYS.ADMIN_PASSWORD_CHANGE)).toBeNull();
+    expect(paths().filter((path) => path === '/auth/user/')).toHaveLength(1);
+  },
+);
+
+it('401 뒤 대기 중이던 다른 변경이 먼저 성공하면 최초 요청을 재전송하지 않는다', async () => {
+  request
+    .mockResolvedValueOnce(reply(401))
+    .mockResolvedValueOnce(reply(200))
+    .mockResolvedValueOnce(reply(200, { accessToken: 'A2' }))
+    .mockResolvedValueOnce(reply(200, { clubId }));
+  const results = await Promise.allSettled([password(), password()]);
+  expect(results.map((r) => r.status)).toEqual(['rejected', 'fulfilled']);
+  expect(paths().slice(0, 2)).toEqual(['/auth/user/', '/auth/user/']);
+  expect(paths().filter((path) => path === '/auth/user/')).toHaveLength(2);
+});
+
+it.each([null, 'prior'])(
+  '401 뒤 예약 복원 실패 시 갱신하거나 PUT을 반복하지 않는다 (기존 기록 %s)',
+  async (prior) => {
+    const key = STORAGE_KEYS.ADMIN_PASSWORD_CHANGE;
+    if (prior) localStorage.setItem(key, prior);
+    request.mockResolvedValueOnce(reply(401));
+    const { setItem, removeItem } = Storage.prototype;
+    const write = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, k, value) {
+        if (k === key && value === prior) throw new Error('quota');
+        setItem.call(this, k, value);
+      });
+    const remove = jest
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(function (this: Storage, k) {
+        if (k === key) throw new Error('denied');
+        removeItem.call(this, k);
+      });
+    try {
+      await expect(password()).rejects.toBeInstanceOf(AuthCheckUnavailable);
+      await expect(password()).rejects.toThrow(/다시 로그인/);
+      expect(paths()).toEqual(['/auth/user/']);
+    } finally {
+      write.mockRestore();
+      remove.mockRestore();
+    }
+  },
+);
+
+it.each(['offline', '503'])(
+  '비밀번호 변경 결과가 불확실하면(%s) 같은 로그인에서 재전송하지 않는다',
+  async (failure) => {
+    if (failure === 'offline')
+      request.mockRejectedValueOnce(new TypeError('offline'));
+    else request.mockResolvedValueOnce(reply(503));
+    await expect(password()).rejects.toThrow();
+    await expect(password()).rejects.toThrow(/다시 로그인/);
+    expect(paths()).toEqual(['/auth/user/']);
+  },
+);
+
 it.each([401, 409, 503])(
   '로그아웃 %i는 갱신하거나 세션을 임의로 지우지 않는다',
   async (status) => {
