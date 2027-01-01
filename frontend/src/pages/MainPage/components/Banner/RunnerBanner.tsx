@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useRunnerLeaderboard } from '@/hooks/Queries/useRunnerLeaderboard';
@@ -22,7 +22,7 @@ const RunnerBanner = ({ onImageLoad }: RunnerBannerProps) => {
   const handleLink = useNavigator();
   const trackEvent = useMixpanelTrack();
   const [week, setWeek] = useState(() => runnerWeekStart());
-  const syncWeek = useCallback(() => setWeek(runnerWeekStart()), []);
+  const syncWeek = () => setWeek(runnerWeekStart());
   useRunnerDayRollover(syncWeek);
   const {
     data: leaderboard,
@@ -34,10 +34,13 @@ const RunnerBanner = ({ onImageLoad }: RunnerBannerProps) => {
   useRunnerRankingRefresh(week, refetch);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // 같은 주의 순위는 재조회 중에도 유지하되 빈 캐시로 1등을 안내하지 않는다.
-  const loading = !leaderboard?.length && (isFetching || isPaused);
+  // 같은 주의 순위는 재조회 실패 시에도 유지한다. 빈 캐시는 조회 성공 후에만 표시한다.
+  const hasRanking = !!leaderboard?.length;
+  const unavailable = !hasRanking && isError;
+  const confirmedEmpty =
+    leaderboard?.length === 0 && !isFetching && !isPaused && !isError;
   const winnersData =
-    leaderboard && !loading && !isError
+    hasRanking || confirmedEmpty
       ? leaderboard
           .filter((entry) => entry.rank <= 3)
           .sort((a, b) => a.rank - b.rank)
@@ -52,11 +55,11 @@ const RunnerBanner = ({ onImageLoad }: RunnerBannerProps) => {
 
     const el = document.createElement('winner-banner') as WinnerBannerElement;
     if (winnersData !== null) el.winners = winnersData;
-    else el.dataset.state = isError ? 'unavailable' : 'loading';
+    else el.dataset.state = unavailable ? 'unavailable' : 'loading';
     container.appendChild(el);
-    if (winnersData !== null || isError) onImageLoad?.();
+    if (winnersData !== null || unavailable) onImageLoad?.();
     return () => el.remove();
-  }, [winnersData, isError, onImageLoad]);
+  }, [winnersData, unavailable, onImageLoad]);
 
   const handleClick = () => {
     trackEvent(USER_EVENT.RUNNER_BANNER_CLICKED, {

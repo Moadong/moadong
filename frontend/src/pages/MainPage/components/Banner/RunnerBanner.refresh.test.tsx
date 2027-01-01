@@ -123,6 +123,54 @@ it('새 주차 조회 실패 시 순위를 단정하지 않고 다음 복귀에�
   expect(winners()).toEqual([{ nickname: '새순위', score: 100 }]);
 });
 
+it('같은 주 재조회가 실패해도 기존 순위를 유지하고 다음 성공 응답으로 교체한다', async () => {
+  jest.setSystemTime(monday);
+  fetchMock.mockResponseOnce(async () => response('기존순위'));
+  const { client } = await openBanner();
+  const finish = delayNextResponse();
+  await advance(500);
+  fireEvent.focus(window);
+  await advance(10);
+  expect(winners()).toEqual([{ nickname: '기존순위', score: 100 }]);
+
+  finish(response(null, 503));
+  await advance(10);
+  expect(
+    client.getQueryState(queryKeys.runner.leaderboard(monday)),
+  ).toMatchObject({
+    status: 'error',
+    data: rows('기존순위'),
+  });
+  expect(winners()).toEqual([{ nickname: '기존순위', score: 100 }]);
+  const root = document.querySelector('winner-banner')?.shadowRoot;
+  expect(root?.querySelector('.tag')?.textContent).toBe('이번 주 랭킹');
+  expect(root?.querySelector('.ban')?.getAttribute('aria-label')).toContain(
+    '1등 기존순위 100점',
+  );
+
+  await advance(500);
+  fireEvent.focus(window);
+  await advance(10);
+  expect(winners()).toEqual([{ nickname: '새순위', score: 100 }]);
+  expect(requests()).toEqual([weeklyUrl, weeklyUrl, weeklyUrl]);
+});
+
+it('통신 오류로 유지한 순위는 새 주차의 조회까지 실패하면 표시하지 않는다', async () => {
+  await openBanner();
+  fetchMock.mockRejectOnce(new TypeError('Failed to fetch'));
+  await advance(500);
+  fireEvent.focus(window);
+  await advance(10);
+  expect(winners()).toEqual([{ nickname: '새순위', score: 100 }]);
+
+  fetchMock.mockResponseOnce('{}', { status: 400 });
+  await advance(monday - Date.now());
+  await advance(0);
+  expectBannerMessage('모아동 러너에 도전!');
+  expect(winners()).toEqual([]);
+  expect(requests()).toEqual([weeklyUrl, weeklyUrl, weeklyUrl]);
+});
+
 it('빈 순위 캐시가 있어도 재조회 중이거나 실패하면 1등을 안내하지 않는다', async () => {
   jest.setSystemTime(monday);
   fetchMock.mockResponseOnce(async () => response(null));
