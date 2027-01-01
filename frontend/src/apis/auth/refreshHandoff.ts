@@ -33,8 +33,8 @@ interface Completion extends Markers {
 const completionStore = (write?: Completion) =>
   handoffStore<Completion>('latest', write);
 
-// 요청 직전의 전파 지연은 1초만 허용한다. 요청 도중 완료된 동일 토큰 갱신은
-// 최초 401이 늦게 도착해도 해당 요청에서 현재 마커와 소유자를 대조할 수 있다.
+// 요청 전에 완료된 기록은 완료 후 propagationWaitMs가 지나기 전까지만 유효하다.
+// startedAt을 지정하면 요청 시작 이후 완료된 기록은 최초 401이 늦게 도착해도 유효하다.
 function validTime(time: unknown, startedAt?: number): time is number {
   if (typeof time !== 'number' || !Number.isSafeInteger(time)) return false;
   const now = Date.now();
