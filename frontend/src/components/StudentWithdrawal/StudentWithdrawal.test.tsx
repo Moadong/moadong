@@ -6,8 +6,8 @@ import { ThemeProvider } from 'styled-components';
 import { getStudentWithdrawalUrl } from '@/apis/studentAuth';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import StudentOAuthCallbackPage from '@/pages/CallbackPage/StudentOAuthCallbackPage';
+import StudentWithdrawalPage from '@/pages/StudentWithdrawalPage/StudentWithdrawalPage';
 import { theme } from '@/styles/theme';
-import StudentWithdrawalPage from './StudentWithdrawalPage';
 
 jest.mock('@/constants/api', () => ({
   __esModule: true,
