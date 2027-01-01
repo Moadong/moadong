@@ -23,6 +23,7 @@ it.each([
   '/login/app',
   '/login/callback',
   '/privacy-policy',
+  '/account/delete',
 ])('%s 경로를 유지한다', (path) => {
   renderPath(path);
   expect(screen.queryByText('기존 라우트')).not.toBeNull();

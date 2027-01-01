@@ -225,3 +225,20 @@ describe('logoutStudentOAuth', () => {
     expect(localStorage.getItem(key)).toBeNull();
   });
 });
+
+it('탈퇴는 일반 로그인과 다른 state로 기존 콜백을 사용하고 가입을 시작하지 않는다', async () => {
+  const { getStudentWithdrawalUrl } = await import('./studentAuth');
+  const loginUrl = new URL(getStudentOAuthUrl('google'));
+  const url = new URL(getStudentWithdrawalUrl('google'));
+  expect(url.searchParams.get('redirect_uri')).toBe(
+    loginUrl.searchParams.get('redirect_uri'),
+  );
+  expect(url.searchParams.get('state')).not.toBe(
+    loginUrl.searchParams.get('state'),
+  );
+  expect(url.searchParams.get('state')).toBe(
+    sessionStorage.getItem('studentWithdrawalState'),
+  );
+  expect(sessionStorage.getItem(STORAGE_KEYS.STUDENT_OAUTH_STATE)).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});

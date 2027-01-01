@@ -10,6 +10,7 @@ const publicPaths = new Set([
   '/login/app',
   '/login/callback',
   '/privacy-policy',
+  '/account/delete',
 ]);
 
 interface Props {

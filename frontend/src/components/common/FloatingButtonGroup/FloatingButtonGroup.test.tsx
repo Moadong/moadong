@@ -34,16 +34,19 @@ beforeEach(() => {
 });
 
 describe('FloatingButtonGroup', () => {
-  it('관리자 페이지에서는 렌더링하지 않는다', () => {
-    render(
-      <MemoryRouter initialEntries={['/admin']}>
-        <FloatingButtonGroup />
-      </MemoryRouter>,
-    );
+  it.each(['/admin', '/login/callback', '/account/delete'])(
+    '%s에서는 공유 버튼을 숨긴다',
+    (path) => {
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <FloatingButtonGroup />
+        </MemoryRouter>,
+      );
 
-    expect(screen.queryByLabelText('위로 이동하기')).toBeNull();
-    expect(screen.queryByLabelText('현재 페이지 공유하기')).toBeNull();
-  });
+      expect(screen.queryByLabelText('위로 이동하기')).toBeNull();
+      expect(screen.queryByLabelText('현재 페이지 공유하기')).toBeNull();
+    },
+  );
 
   it('동아리 상세에서 공유하면 동아리 링크를 넘기고 공유 방식(method)을 함께 보낸다', async () => {
     mockClubDetail = { id: 'club-1', name: '모아동' };

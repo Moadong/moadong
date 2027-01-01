@@ -3,6 +3,7 @@ import { createUuid } from '@/utils/createUuid';
 declare global {
   interface Window {
     __MOADONG_APP_SESSION__?: boolean;
+    __MOADONG_CAN_WITHDRAW__?: boolean;
   }
 }
 
@@ -40,5 +41,17 @@ export function requestAppToken(refresh: boolean) {
 export function logoutApp() {
   window.ReactNativeWebView?.postMessage(
     JSON.stringify({ type: 'STUDENT_LOGOUT' }),
+  );
+}
+
+export const canWithdrawInApp = () =>
+  !!window.ReactNativeWebView &&
+  (window.__MOADONG_CAN_WITHDRAW__ === true ||
+    navigator.userAgent.includes('MoadongWithdrawal/1'));
+
+export function requestAppWithdrawal() {
+  if (!canWithdrawInApp()) throw new Error('앱 업데이트가 필요해요.');
+  window.ReactNativeWebView?.postMessage(
+    JSON.stringify({ type: 'STUDENT_WITHDRAW' }),
   );
 }

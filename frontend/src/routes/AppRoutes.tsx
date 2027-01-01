@@ -24,6 +24,9 @@ const GoogleCallbackPage = lazy(
   () => import('@/pages/CallbackPage/GoogleCallbackPage'),
 );
 const AppLoginPage = lazy(() => import('@/pages/LoginPage/AppLoginPage'));
+const StudentWithdrawalPage = lazy(
+  () => import('@/pages/StudentWithdrawalPage/StudentWithdrawalPage'),
+);
 const StudentOAuthCallbackPage = lazy(
   () => import('@/pages/CallbackPage/StudentOAuthCallbackPage'),
 );
@@ -372,6 +375,10 @@ const AppRoutes = () => {
     {
       path: '/login/app',
       element: <AppLoginPage />,
+    },
+    {
+      path: '/account/delete',
+      element: <StudentWithdrawalPage />,
     },
     {
       path: '/login/callback',

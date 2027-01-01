@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { canWithdrawInApp, inStudentApp } from '@/apis/auth/appSession';
 import {
   studentLoginToken,
   subscribeStudentSession,
@@ -21,6 +22,7 @@ import { DeviceType } from '@/types/device';
 import { detectPlatform, getAppStoreLink } from '@/utils/appStoreLink';
 import { isStoreDevice, shouldShowInstallQr } from '@/utils/installQr';
 import * as Styled from './Header.styles';
+import StudentAccountMenu from './StudentAccountMenu';
 
 interface HeaderProps {
   showOn?: DeviceType[];
@@ -45,6 +47,9 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
     subscribeStudentSession,
     () => !!studentLoginToken(),
   );
+  // 로그인 필수 앱에서는 첫 화면보다 토큰 주입이 늦을 수 있다.
+  const showStudentAccount =
+    isStudentLoggedIn || (inStudentApp() && canWithdrawInApp());
   const [logoutMessage, setLogoutMessage] = useState('');
 
   const isAdminPage = location.pathname.startsWith('/admin');
@@ -154,11 +159,8 @@ const Header = ({ showOn, hideOn }: HeaderProps) => {
               앱 다운로드
             </Styled.AppDownloadButton>
           )}
-          {/* TODO: 소셜 로그인 미완성 — 배포 준비 전까지 로그인 버튼 숨김 */}
-          {shouldShowHeaderControls && isStudentLoggedIn && (
-            <Styled.AuthButton onClick={handleLogoutClick}>
-              로그아웃
-            </Styled.AuthButton>
+          {shouldShowHeaderControls && showStudentAccount && (
+            <StudentAccountMenu onLogout={handleLogoutClick} />
           )}
           {isAdminPage && !isAdminLoginPage && <AdminProfile />}
         </Styled.Container>

@@ -8,6 +8,8 @@
           "NOT /login/*",
           "NOT /callback/*",
           "NOT /admin/*",
+          "NOT /account/delete",
+          "NOT /account/delete/",
           "/*"
         ]
       }

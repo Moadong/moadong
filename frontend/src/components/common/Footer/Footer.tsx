@@ -13,6 +13,9 @@ const Footer = () => {
             <Styled.PolicyLink to='/privacy-policy'>
               개인정보 처리방침
             </Styled.PolicyLink>
+            <Styled.PolicyLink to='/account/delete'>
+              회원 탈퇴
+            </Styled.PolicyLink>
             <Styled.CopyRightText>
               Copyright © moodong. All Rights Reserved
             </Styled.CopyRightText>
