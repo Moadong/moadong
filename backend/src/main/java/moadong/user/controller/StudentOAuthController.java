@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import moadong.global.payload.Response;
 import moadong.user.payload.request.SocialCallbackRequest;
 import moadong.user.payload.response.RefreshResponse;
+import moadong.user.payload.response.StudentAppSession;
 import moadong.user.payload.response.StudentLoginResponse;
 import moadong.user.service.StudentOAuthService;
 import moadong.user.util.CookieMaker;
@@ -76,7 +77,9 @@ public class StudentOAuthController {
     public ResponseEntity<?> refresh(
             @CookieValue(value = CookieMaker.REFRESH_TOKEN_COOKIE_NAME, required = false) String refreshToken,
             HttpServletResponse response) {
-        RefreshResponse refreshResponse = studentOAuthService.refreshAccessToken(refreshToken, response);
-        return Response.ok(refreshResponse);
+        StudentAppSession session = studentOAuthService.refreshSession(refreshToken);
+        ResponseCookie cookie = cookieMaker.makeStudentRefreshTokenCookie(session.refreshToken());
+        response.addHeader("Set-Cookie", cookie.toString());
+        return Response.ok(new RefreshResponse(session.accessToken()));
     }
 }

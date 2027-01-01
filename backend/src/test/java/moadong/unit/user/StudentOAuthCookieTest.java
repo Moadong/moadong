@@ -1,6 +1,9 @@
 package moadong.unit.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,10 +26,16 @@ import moadong.util.annotations.UnitTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 @UnitTest
 class StudentOAuthCookieTest {
@@ -56,6 +65,32 @@ class StudentOAuthCookieTest {
 
         assertThat(student.getRefreshTokens()).extracting(RefreshToken::getToken).containsExactly("other");
         verify(users).save(student);
+    }
+
+    @Test
+    void 학생_재발급_커밋이_실패하면_기존_쿠키를_덮어쓰지_않는다() {
+        var users = mock(StudentUserRepository.class);
+        var jwt = mock(JwtProvider.class);
+        var student = StudentUser.builder().id("student").build();
+        student.addRefreshToken(new RefreshToken("before", new Date()));
+        when(users.findByRefreshTokens_Token("before")).thenReturn(Optional.of(student));
+        when(jwt.generateRefreshToken("student")).thenReturn(new RefreshToken("after", new Date()));
+
+        var manager = mock(PlatformTransactionManager.class);
+        var transaction = new SimpleTransactionStatus();
+        var failure = new TransactionSystemException("commit failed");
+        when(manager.getTransaction(any())).thenReturn(transaction);
+        doThrow(failure).when(manager).commit(transaction);
+        var tx = new TransactionInterceptor();
+        tx.setTransactionManager(manager);
+        tx.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        var proxy = new ProxyFactory(new StudentOAuthService(null, users, jwt, cookies, null, null, null, null));
+        proxy.addAdvice(tx);
+        var controller = new StudentOAuthController((StudentOAuthService) proxy.getProxy(), cookies);
+        var response = new MockHttpServletResponse();
+
+        assertThatThrownBy(() -> controller.refresh("before", response)).isSameAs(failure);
+        assertThat(response.getHeader("Set-Cookie")).isNull();
     }
 
     @Test

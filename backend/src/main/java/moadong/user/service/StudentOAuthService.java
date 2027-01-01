@@ -20,7 +20,6 @@ import moadong.user.config.KakaoLoginProperties;
 import moadong.user.entity.RefreshToken;
 import moadong.user.entity.StudentUser;
 import moadong.user.entity.enums.SocialProvider;
-import moadong.user.payload.response.RefreshResponse;
 import moadong.user.payload.response.StudentLoginResponse;
 import moadong.user.payload.response.StudentAppSession;
 import org.springframework.transaction.annotation.Transactional;
@@ -308,13 +307,6 @@ public class StudentOAuthService {
                 .orElseThrow(() -> new RestApiException(ErrorCode.STUDENT_USER_NOT_FOUND));
         student.removeRefreshToken(refreshToken);
         studentUserRepository.save(student);
-    }
-
-    @Transactional
-    public RefreshResponse refreshAccessToken(String refreshToken, HttpServletResponse response) {
-        StudentAppSession session = refreshSession(refreshToken);
-        setRefreshCookie(response, session.refreshToken());
-        return new RefreshResponse(session.accessToken());
     }
 
     private void setRefreshCookie(HttpServletResponse response, String token) {
