@@ -106,7 +106,21 @@ it.each([
   },
 );
 
-it.each(['logout', 'login', 'unchanged-marker'])(
+it('같은 사용자의 토큰만 바뀌고 갱신 마커가 그대로면 로그인 전송과 재시도 안내를 생략한다', async () => {
+  startSession(jwt('A', 1));
+  localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'previous');
+  const pending = signIn();
+  localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, jwt('A', 2));
+
+  await expect(pending).rejects.toBeInstanceOf(AdminSessionChanged);
+  expect(request).not.toHaveBeenCalled();
+  expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe(jwt('A', 2));
+  expect(localStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION)).toBe(
+    'previous',
+  );
+});
+
+it.each(['logout', 'login'])(
   '대기 중 세션이 바뀌어도 갱신으로 확인되지 않으면 재시도 안내를 생략한다 (%s)',
   async (mode) => {
     localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'previous');
@@ -116,8 +130,6 @@ it.each(['logout', 'login', 'unchanged-marker'])(
       startSession('other', 'other-club');
       localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'new');
     }
-    if (mode === 'unchanged-marker')
-      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'other');
 
     await expect(pending).rejects.toBeInstanceOf(AdminSessionChanged);
     expect(request).not.toHaveBeenCalled();

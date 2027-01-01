@@ -10,6 +10,7 @@ import {
   currentSessionToken,
   invalidateLogin,
   loginRetrySnapshot,
+  sameUserRotationMarker,
   sessionRevision,
   startSession,
   verifiedOwner,
@@ -43,16 +44,8 @@ export function login(userId: string, password: string) {
     const current = sessionRevision();
     if (current !== revision) {
       // 로그인 화면은 소유자를 확인하지 못해 정상 갱신도 세션 변경으로 볼 수 있다.
-      // 구버전 탭은 계정이 바뀌어도 epoch를 갱신하지 않아 사용자도 비교한다.
-      const after = loginRetrySnapshot();
-      if (
-        after.epoch === before.epoch &&
-        after.marker?.trim() &&
-        after.marker !== before.marker &&
-        before.subject?.trim() &&
-        before.subject === after.subject
-      )
-        throw new LoginRetryRequired(current, after.marker);
+      const marker = sameUserRotationMarker(before, loginRetrySnapshot());
+      if (marker) throw new LoginRetryRequired(current, marker);
       throw new AdminSessionChanged();
     }
     assertHeld(DEFAULT_TIMEOUT_MS);

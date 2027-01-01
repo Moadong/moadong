@@ -45,6 +45,19 @@ export function loginRetrySnapshot() {
   };
 }
 
+type LoginRetrySnapshot = ReturnType<typeof loginRetrySnapshot>;
+
+export function sameUserRotationMarker(
+  before: LoginRetrySnapshot,
+  after: LoginRetrySnapshot,
+): string | undefined {
+  if (before.epoch !== after.epoch) return;
+  if (!after.marker?.trim() || after.marker === before.marker) return;
+  // 구버전 탭은 계정이 바뀌어도 epoch를 갱신하지 않아 사용자도 비교한다.
+  if (!before.subject?.trim() || before.subject !== after.subject) return;
+  return after.marker;
+}
+
 export function isCurrentLoginRetry(error: LoginRetryRequired) {
   // 구버전 탭이 같은 토큰으로 다시 로그인하면 세션 번호는 그대로이고 마커만 사라진다.
   return (
