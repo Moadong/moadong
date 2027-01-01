@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   completeAppLogin,
@@ -6,6 +6,7 @@ import {
   type OAuthProvider,
 } from '@/apis/studentAuth';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import StudentWithdrawalPage from '@/pages/StudentWithdrawalPage/StudentWithdrawalPage';
 import { returnToStudentApp } from '@/routes/studentAppLink';
 
 const VALID_PROVIDERS: OAuthProvider[] = ['kakao', 'google', 'apple'];
@@ -14,6 +15,17 @@ const isOAuthProvider = (value: string | null): value is OAuthProvider =>
   VALID_PROVIDERS.includes(value as OAuthProvider);
 
 const StudentOAuthCallbackPage = () => {
+  const [withdrawal] = useState(
+    () =>
+      Boolean(sessionStorage.getItem(STORAGE_KEYS.STUDENT_WITHDRAWAL_STATE)) ||
+      new URLSearchParams(window.location.search)
+        .get('state')
+        ?.startsWith('withdrawal:'),
+  );
+  return withdrawal ? <StudentWithdrawalPage callback /> : <LoginCallback />;
+};
+
+const LoginCallback = () => {
   const navigate = useNavigate();
 
   const started = useRef(false);

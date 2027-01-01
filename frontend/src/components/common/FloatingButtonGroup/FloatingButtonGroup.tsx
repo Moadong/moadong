@@ -50,9 +50,10 @@ export const FloatingButtonGroup = () => {
   const isFeedback = !!useMatch({ path: '/feedback', end: false });
 
   const isAdmin = !!useMatch({ path: '/admin', end: false });
-  const isLogin = !!useMatch('/login');
+  const isLogin = !!useMatch({ path: '/login', end: false });
+  const isWithdrawal = !!useMatch('/account/delete');
 
-  if (isAdmin || isLogin || isDisabled) return null;
+  if (isAdmin || isLogin || isWithdrawal || isDisabled) return null;
 
   return (
     <Styled.GroupContainer $isClubDetail={isClubDetail}>
