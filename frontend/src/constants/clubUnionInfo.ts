@@ -32,7 +32,7 @@ const MEMBER_AVATARS = {
 };
 
 export const CLUB_UNION_SNS = {
-  instagram: 'https://www.instagram.com/17th_wesh',
+  instagram: 'https://www.instagram.com/18th_core/',
   kakaotalk: 'https://pf.kakao.com/_WBqUxb',
 } as const;
 
