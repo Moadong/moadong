@@ -16,13 +16,15 @@ const rejectionWaitMs = 800;
 const pollIntervalMs = 20;
 const rotation = () => localStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION);
 export const refreshSnapshot = () => ({
+  startedAt: Date.now(),
   from: rotation(),
   epoch: localStorage.getItem(STORAGE_KEYS.ADMIN_SESSION_EPOCH),
 });
 type Snapshot = ReturnType<typeof refreshSnapshot>;
+type Markers = Omit<Snapshot, 'startedAt'>;
 
 // 최신 인계 기록 하나만 유지한다. 토큰, 사용자 ID, 초안은 기록하거나 전송하지 않는다.
-interface Completion extends Snapshot {
+interface Completion extends Markers {
   to: string;
   completed: number;
   sameToken: boolean;
@@ -31,20 +33,25 @@ interface Completion extends Snapshot {
 const completionStore = (write?: Completion) =>
   handoffStore<Completion>('latest', write);
 
-// 요청 시작 직전의 완료도 유효하다. 미래 시각, 만료된 값, 다른 로그인 기록은 무시한다.
-function recent(time: unknown): time is number {
+// 요청 직전의 전파 지연은 1초만 허용한다. 요청 도중 완료된 동일 토큰 갱신은
+// 최초 401이 늦게 도착해도 해당 요청에서 현재 마커와 소유자를 대조할 수 있다.
+function validTime(time: unknown, startedAt?: number): time is number {
   if (typeof time !== 'number' || !Number.isSafeInteger(time)) return false;
-  const age = Date.now() - time;
-  return age >= 0 && age < propagationWaitMs;
+  const now = Date.now();
+  if (time > now) return false;
+  if (startedAt !== undefined && time >= startedAt) return true;
+  return now - time < propagationWaitMs;
 }
 
-type Pending = Snapshot & { pending: number };
+type Pending = Markers & { pending: number };
 
 // 잠금 요청 전에 구독한다. 알림이 유실돼도 잠금 획득 뒤 완료 기록을 읽는다.
-export function observeRefresh(snapshot: Snapshot) {
+export function observeRefresh({ startedAt, ...snapshot }: Snapshot) {
   let channel: BroadcastChannel | undefined;
   let completed: Completion | undefined;
   let peerStarted = false;
+  const validCompletion = (record: Completion) =>
+    validTime(record.completed, record.sameToken ? startedAt : undefined);
   const accept = (record?: Completion | Pending | null) => {
     if (
       !record ||
@@ -54,11 +61,11 @@ export function observeRefresh(snapshot: Snapshot) {
     )
       return;
     if ('pending' in record) {
-      if (recent(record.pending)) peerStarted = true;
+      if (validTime(record.pending)) peerStarted = true;
       return;
     }
     if (
-      recent(record.completed) &&
+      validCompletion(record) &&
       typeof record.to === 'string' &&
       record.to.trim() &&
       record.to !== record.from &&
@@ -105,7 +112,7 @@ export function observeRefresh(snapshot: Snapshot) {
       const marker = rotation();
       if (
         completed?.sameToken &&
-        recent(completed.completed) &&
+        validCompletion(completed) &&
         marker === completed.to &&
         verifiedOwner()
       ) {
@@ -126,7 +133,7 @@ export function observeRefresh(snapshot: Snapshot) {
       const limit = contended
         ? (rejected ? waitMs : 0) + propagationWaitMs
         : waitMs;
-      if (elapsed >= limit || (completed && !recent(completed.completed))) {
+      if (elapsed >= limit || (completed && !validCompletion(completed))) {
         // 진행 또는 완료 근거가 남았는데 확인할 수 없으면 세션 삭제와 재전송을 모두 막는다.
         if (contended) throw new AuthCheckUnavailable();
         return false;

@@ -50,6 +50,8 @@ for (const mode of [
   'late-legacy',
   'late-no-storage',
   'same-token',
+  'same-delayed',
+  'same-delayed-wrong-owner',
   'missing',
   'no-channel',
   'no-indexeddb',
@@ -62,7 +64,11 @@ for (const mode of [
     const tabs = [await ctx.newPage(), await ctx.newPage()];
     const attempts = [[], []];
     const verifications = [0, 0];
-    const same = mode === 'same-token' || mode === 'same-wrong-owner';
+    const same = mode.startsWith('same-');
+    const delayed401 = mode.startsWith('same-delayed');
+    const wrongOwner = mode.endsWith('wrong-owner');
+    const secondSent = signal();
+    const release401 = signal();
     const authorizations = [[], []];
     let refreshes = 0;
     let release;
@@ -81,10 +87,7 @@ for (const mode of [
         });
       if (url.pathname === '/auth/user/find/club') {
         verifications[index]++;
-        const mismatch =
-          mode === 'same-wrong-owner' &&
-          index === 1 &&
-          verifications[index] > 1;
+        const mismatch = wrongOwner && index === 1 && verifications[index] > 1;
         return route.fulfill({
           json: { data: { clubId: mismatch ? 'b'.repeat(24) : clubId } },
         });
@@ -99,6 +102,10 @@ for (const mode of [
       if (url.pathname !== '/draft') return route.abort();
       attempts[index].push(req.postDataJSON());
       authorizations[index].push(req.headers().authorization);
+      if (delayed401 && index === 1 && attempts[index].length === 1) {
+        secondSent.resolve();
+        await release401.promise;
+      }
       return route.fulfill({
         status: attempts[index].length === 1 ? 401 : 200,
         json: {},
@@ -119,7 +126,7 @@ for (const mode of [
             ['no-indexeddb', 'both-disabled', 'late-no-storage'].includes(mode)
           )
             Object.defineProperty(window, 'indexedDB', { value: undefined });
-          if (!index) return;
+          if (!index || mode.startsWith('same-delayed')) return;
           // 잠금 획득 뒤에도 이전 저장값만 보이는 탭을 재현한다. 알림만으로 재전송할 수 없다.
           const read = Storage.prototype.getItem;
           let lag = true;
@@ -178,21 +185,28 @@ for (const mode of [
         await new Promise((resolve) => setTimeout(resolve, 30));
       }
       const second = save(1);
-      await tabs[1].waitForFunction(() => window.queued, null, {
-        timeout: 2000,
-      });
-      release();
+      if (delayed401) {
+        // 두 번째 요청을 보낸 뒤 첫 탭의 갱신이 끝나고 전파 기한도 지난 시점에 401을 돌려준다.
+        await secondSent.promise;
+        release();
+        await first;
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        release401.resolve();
+      } else {
+        await tabs[1].waitForFunction(() => window.queued, null, {
+          timeout: 2000,
+        });
+        release();
+      }
       const result = await Promise.all([first, second]);
       assert.equal(refreshes, 1);
       assert.equal(result[0], 200);
       if (mode === 'missing')
         assert.match(result[1], /계정을 확인할 수 없어요/);
-      else if (mode === 'same-wrong-owner')
-        assert.match(result[1], /계정이 변경/);
+      else if (wrongOwner) assert.match(result[1], /계정이 변경/);
       else assert.equal(result[1], 200);
       for (const [i, requests] of attempts.entries()) {
-        const blocked =
-          i === 1 && ['missing', 'same-wrong-owner'].includes(mode);
+        const blocked = i === 1 && (mode === 'missing' || wrongOwner);
         assert.deepEqual(
           requests,
           Array(blocked ? 1 : 2).fill({ clubId, index: i }),
@@ -204,11 +218,88 @@ for (const mode of [
       }
     } finally {
       release();
+      release401.resolve();
     }
   });
 }
 
-// CI의 Node 20에서도 첫 요청과 잠금 대기 순서를 직접 제어한다.
+for (const newerLogin of [false, true]) {
+  test(
+    `로그인 2xx 후 임대권 상실 - 새 로그인 ${newerLogin}`,
+    { timeout: 10000 },
+    async (t) => {
+      const ctx = await browser.newContext({ serviceWorkers: 'block' });
+      t.after(() => ctx.close());
+      const page = await ctx.newPage();
+      const calls = [];
+      await ctx.route('**/*', async (route) => {
+        const req = route.request();
+        const url = new URL(req.url());
+        if (url.origin !== origin) return route.abort();
+        if (url.pathname === '/')
+          return route.fulfill({
+            contentType: 'text/html',
+            body: '<!doctype html>',
+          });
+        calls.push([url.pathname, req.headers().authorization]);
+        if (url.pathname === '/auth/user/login')
+          return route.fulfill({
+            headers: {
+              'set-cookie': 'refreshToken=next; Secure; HttpOnly; Path=/',
+            },
+            json: { data: { accessToken: 'mock-B', clubId: 'b'.repeat(24) } },
+          });
+        return route.fulfill({ json: {} });
+      });
+      await page.goto(origin);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'locks', { value: undefined });
+        localStorage.setItem('accessToken', 'mock-A');
+        localStorage.setItem('adminSessionEpoch', 'initial');
+      });
+      await page.addScriptTag({ content: bundle });
+      const outcome = await page.evaluate(async (newer) => {
+        const read = Response.prototype.text;
+        Response.prototype.text = function () {
+          // 응답 헤더가 쿠키를 교체하고 본문을 소비하는 사이 다른 탭이 임대를 가져간다.
+          localStorage.setItem('adminRefreshLease', 'other');
+          if (newer) {
+            localStorage.setItem('adminSessionEpoch', 'newer');
+            localStorage.setItem('accessToken', 'mock-C');
+          }
+          return read.call(this);
+        };
+        const login = await window.api.login('sample', 'sample').then(
+          () => 'ok',
+          () => 'blocked',
+        );
+        Response.prototype.text = read;
+        const protectedRead = await window.api.secureFetch('/protected').then(
+          (r) => r.status,
+          () => 'blocked',
+        );
+        return {
+          login,
+          protectedRead,
+          lease: localStorage.getItem('adminRefreshLease'),
+        };
+      }, newerLogin);
+      assert.equal(
+        (await ctx.cookies(origin)).find((c) => c.name === 'refreshToken')
+          ?.value,
+        'next',
+      );
+      assert.equal(outcome.login, 'blocked');
+      assert.equal(outcome.lease, 'other');
+      assert.equal(outcome.protectedRead, newerLogin ? 200 : 'blocked');
+      const expected = [['/auth/user/login', undefined]];
+      if (newerLogin) expected.push(['/protected', 'Bearer mock-C']);
+      assert.deepEqual(calls, expected);
+    },
+  );
+}
+
+// CI의 Node 20에는 Promise.withResolvers()가 없어 직접 만든다.
 function signal() {
   let resolve;
   const promise = new Promise((done) => {

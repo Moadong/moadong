@@ -218,10 +218,13 @@ it.each([409, 503])('비밀번호 변경 %i는 재전송하지 않는다', async
   expect(paths()).toEqual(['/auth/user/']);
 });
 
-it('로그인 응답 본문을 읽는 동안 임대권을 잃으면 이전 응답을 반영하지 않는다', async () => {
+it('로그인 성공 후 임대권을 잃으면 재로그인 전까지 이전 계정 요청을 보내지 않는다', async () => {
+  useAdminClubStore.getState().setClubId(clubId);
+  localStorage.setItem(STORAGE_KEYS.HAS_CONSENTED_PERSONAL_INFO, 'true');
+  const previous = sessionRevision();
   const response = reply(200, {
     accessToken: 'B',
-    clubId,
+    clubId: 'b'.repeat(24),
     allowedPersonalInformation: true,
   });
   const read = response.text.bind(response);
@@ -231,8 +234,43 @@ it('로그인 응답 본문을 읽는 동안 임대권을 잃으면 이전 응�
   };
   request.mockResolvedValueOnce(response);
   await expect(signIn()).rejects.toBeInstanceOf(AuthCheckUnavailable);
-  expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('A');
+  await expect(secureFetch('/protected')).rejects.toBeInstanceOf(
+    AuthCheckUnavailable,
+  );
+  await expect(
+    secureFetch('/draft', {
+      method: 'PATCH',
+      expectedRevision: previous,
+      expectedClubId: clubId,
+    }),
+  ).rejects.toBeInstanceOf(AdminSessionChanged);
+  expect(paths()).toEqual(['/auth/user/login']);
+  expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBeNull();
+  expect(
+    localStorage.getItem(STORAGE_KEYS.HAS_CONSENTED_PERSONAL_INFO),
+  ).toBeNull();
+  expect(useAdminClubStore.getState().clubId).toBeNull();
+  expect(verifiedOwner()).toBeUndefined();
   expect(localStorage.getItem(STORAGE_KEYS.ADMIN_REFRESH_LEASE)).toBe('other');
+  await signInAfterFailure();
+  await expect(secureFetch('/protected')).resolves.toBeDefined();
+});
+
+it('임대권 상실과 다른 탭의 로그인 완료가 겹쳐도 새 세션은 유지한다', async () => {
+  const response = reply(200, { accessToken: 'B', clubId });
+  const read = response.text.bind(response);
+  response.text = async () => {
+    localStorage.setItem(STORAGE_KEYS.ADMIN_REFRESH_LEASE, 'other');
+    startSession('C', 'c'.repeat(24));
+    return read();
+  };
+  request.mockResolvedValueOnce(response);
+  await expect(signIn()).rejects.toBeInstanceOf(AdminSessionChanged);
+  expect(verifiedOwner()).toBe('c'.repeat(24));
+  await expect(secureFetch('/protected')).resolves.toBeDefined();
+  expect(
+    new Headers(request.mock.calls[1][1].headers).get('Authorization'),
+  ).toBe('Bearer C');
 });
 
 it('동의 정보가 null인 기존 계정은 로그인 후 동의를 다시 받는다', async () => {

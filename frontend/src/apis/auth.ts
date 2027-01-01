@@ -64,9 +64,11 @@ export function login(userId: string, password: string) {
       if (!cookieChanged) throw error;
       // 2xx 응답 본문이 끊기면 쿠키는 바뀌었어도 새 계정을 확인할 수 없다.
     }
-    assertHeld();
+    // 다른 탭이 이미 교체한 세션은 이전 로그인 응답으로 무효화하지 않는다.
     assertSessionRevision(revision);
     try {
+      // 2xx 헤더로 쿠키가 바뀐 뒤 임대를 잃었다면 이전 계정 요청도 차단한다.
+      assertHeld();
       if (
         !data ||
         typeof data.accessToken !== 'string' ||
