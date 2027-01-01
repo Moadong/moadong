@@ -70,9 +70,9 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Test blocking dialog TAP checks and Chrome setup
+      - name: Test Chrome report checks and browser setup
         run: |
-          node --test scripts/blocking-dialog-report.test.mjs
+          node --test scripts/chrome-report.test.mjs scripts/admin-refresh-run.test.mjs
           bash scripts/blocking-dialog-chrome.test.sh
 
       - name: Test blocking dialogs in Google Chrome
@@ -80,6 +80,10 @@ jobs:
         run: |
           bash scripts/blocking-dialog-chrome.sh
           npm run test:blocking-dialog
+
+      - name: Test admin session refresh across Chrome tabs
+        timeout-minutes: 5
+        run: npm run test:admin-refresh-handoff
 
       - name: Tracking audit (미사용 USER_EVENT 검사)
         run: npm run audit:tracking
