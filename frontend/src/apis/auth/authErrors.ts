@@ -10,6 +10,15 @@ export class AdminSessionChanged extends Error {
   }
 }
 
+export class LoginRetryRequired extends Error {
+  constructor(
+    readonly revision: number,
+    readonly marker: string,
+  ) {
+    super('로그인 상태가 변경됐어요. 다시 로그인해 주세요.');
+  }
+}
+
 export class LoginStateError extends AuthCheckUnavailable {
   constructor(readonly revision: number) {
     super();

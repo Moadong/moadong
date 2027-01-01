@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login } from '@/apis/auth';
-import { sessionRevision } from '@/apis/auth/adminSession';
-import { LoginStateError } from '@/apis/auth/authErrors';
+import { isCurrentLoginRetry, sessionRevision } from '@/apis/auth/adminSession';
+import { LoginRetryRequired, LoginStateError } from '@/apis/auth/authErrors';
 import moadong_name_logo from '@/assets/images/logos/moadong_name_logo.svg';
 import Button from '@/components/common/Button/Button';
 import Header from '@/components/common/Header/Header';
@@ -30,7 +30,7 @@ const LoginTab = () => {
     }
   }, [authLoading, isAuthenticated, navigate]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (form: HTMLFormElement) => {
     if (loading) return;
     setLoading(true);
     const revision = sessionRevision();
@@ -40,6 +40,11 @@ const LoginTab = () => {
       alert('로그인 성공! 관리자 페이지로 이동합니다.');
       navigate('/admin');
     } catch (error: unknown) {
+      if (error instanceof LoginRetryRequired) {
+        if (form.isConnected && isCurrentLoginRetry(error))
+          alert(error.message);
+        return;
+      }
       const failed =
         error instanceof LoginStateError ? error.revision : revision;
       if (failed !== sessionRevision()) return;
@@ -68,7 +73,7 @@ const LoginTab = () => {
           <Styled.LoginForm
             onSubmit={(e) => {
               e.preventDefault();
-              handleLogin();
+              handleLogin(e.currentTarget);
             }}
           >
             <Styled.InputFieldsContainer>

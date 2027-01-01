@@ -9,11 +9,13 @@ import {
   AuthCheckUnavailable,
   currentSessionToken,
   invalidateLogin,
+  loginRetrySnapshot,
+  sameUserRotationMarker,
   sessionRevision,
   startSession,
   verifiedOwner,
 } from './auth/adminSession';
-import { LoginStateError } from './auth/authErrors';
+import { LoginRetryRequired, LoginStateError } from './auth/authErrors';
 import { refreshSnapshot } from './auth/refreshHandoff';
 import { withAdminAuthLock } from './auth/refreshLock';
 import { refreshAfter401, secureFetch } from './auth/secureFetch';
@@ -37,8 +39,15 @@ interface ChangePasswordPayload {
 // 화면 이동과 알림은 호출자가 완료된 세션 번호를 다시 확인한 뒤 처리한다.
 export function login(userId: string, password: string) {
   const revision = sessionRevision();
+  const before = loginRetrySnapshot();
   return withAdminAuthLock(async (assertHeld) => {
-    assertSessionRevision(revision);
+    const current = sessionRevision();
+    if (current !== revision) {
+      // 로그인 화면은 소유자를 확인하지 못해 정상 갱신도 세션 변경으로 볼 수 있다.
+      const marker = sameUserRotationMarker(before, loginRetrySnapshot());
+      if (marker) throw new LoginRetryRequired(current, marker);
+      throw new AdminSessionChanged();
+    }
     assertHeld(DEFAULT_TIMEOUT_MS);
     let cookieChanged = false;
     let data: LoginResponseData | undefined;
