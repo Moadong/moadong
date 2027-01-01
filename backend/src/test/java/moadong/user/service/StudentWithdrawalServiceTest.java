@@ -8,7 +8,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import java.time.Instant;
 import java.util.Base64;
+import org.springframework.security.oauth2.jwt.Jwt;
 import java.util.Optional;
 import moadong.user.config.AppleLoginProperties;
 import moadong.user.config.KakaoLoginProperties;
@@ -59,7 +61,8 @@ class StudentWithdrawalServiceTest {
         var apple = new AppleLoginProperties("client", "team", "key",
                 Base64.getEncoder().encodeToString(key.getEncoded()));
         var verifier = mock(AppleIdTokenVerifier.class);
-        when(verifier.verifyAndGetSubject("id-token")).thenReturn("owner");
+        when(verifier.verifyIdToken("id-token")).thenReturn(Jwt
+                .withTokenValue("id-token").header("alg", "RS256").subject("owner").issuedAt(Instant.now()).build());
         var service = new StudentOAuthService(http, users, null, null, null, null, apple, verifier);
         server.expect(requestTo("https://appleid.apple.com/auth/token"))
                 .andRespond(withSuccess("""

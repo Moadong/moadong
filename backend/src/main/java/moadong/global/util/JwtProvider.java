@@ -30,8 +30,15 @@ public class JwtProvider {
 
     private final JwtProperties jwtProperties;
 
+    private static final String APPLE_AUTH_TIME = "appleAuthenticatedAt";
+
     public String generateAccessToken(String username) {
+        return generateAccessToken(username, null);
+    }
+
+    public String generateAccessToken(String username, Long appleAuthenticatedAt) {
         return Jwts.builder()
+                .claim(APPLE_AUTH_TIME, appleAuthenticatedAt)
                 .setSubject(username)
                 .claim(TYPE, ACCESS)
                 .setIssuedAt(new Date())
@@ -75,8 +82,15 @@ public class JwtProvider {
         return requireBearerSubject(getClaims(token), false);
     }
 
+    public record StudentBearer(String subject, Long appleAuthenticatedAt) {}
+
+    public StudentBearer extractStudentBearer(String token) {
+        Claims claims = getClaims(token);
+        return new StudentBearer(requireBearerSubject(claims, true), claims.get(APPLE_AUTH_TIME, Long.class));
+    }
+
     public String extractStudentBearerSubject(String token) {
-        return requireBearerSubject(getClaims(token), true);
+        return extractStudentBearer(token).subject();
     }
 
     private String requireBearerSubject(Claims claims, boolean allowAnonymousStudent) {

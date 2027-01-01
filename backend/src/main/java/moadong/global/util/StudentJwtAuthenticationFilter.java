@@ -11,7 +11,6 @@ import moadong.global.RegexConstants;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.global.payload.Response;
-import moadong.user.entity.enums.UserStatus;
 import moadong.user.repository.StudentUserRepository;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -50,10 +49,11 @@ public class StudentJwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         try {
-            String studentId = jwtProvider.extractStudentBearerSubject(token);
+            var bearer = jwtProvider.extractStudentBearer(token);
+            String studentId = bearer.subject();
             // 익명 설치는 UUID이고 계정 문서가 없다. 탈퇴한 소셜 계정은 JWT가 만료되기 전에도 차단한다.
             if (!studentId.matches(RegexConstants.UUID_V4)
-                    && !studentUserRepository.existsByIdAndStatusAndProviderNotNull(studentId, UserStatus.ACTIVE)) {
+                    && !studentUserRepository.acceptsSession(studentId, bearer.appleAuthenticatedAt())) {
                 throw new RestApiException(ErrorCode.TOKEN_INVALID);
             }
             var auth = new UsernamePasswordAuthenticationToken(studentId, null, List.of());

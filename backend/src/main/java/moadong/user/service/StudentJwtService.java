@@ -28,11 +28,15 @@ public class StudentJwtService {
     }
 
     public String extractStudentId(String authorizationHeader) {
+        return extractStudentBearer(authorizationHeader).subject();
+    }
+
+    public JwtProvider.StudentBearer extractStudentBearer(String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
 
         String token = authorizationHeader.substring(BEARER_PREFIX.length());
-        return jwtProvider.extractStudentBearerSubject(token);
+        return jwtProvider.extractStudentBearer(token);
     }
 }

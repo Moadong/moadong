@@ -10,6 +10,7 @@ import moadong.fcm.repository.FcmTokenRepository;
 import moadong.fcm.repository.StudentFcmTokenRepository;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
+import org.springframework.transaction.annotation.Propagation;
 import moadong.user.entity.StudentUser;
 import moadong.user.repository.StudentUserRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -85,11 +86,17 @@ public class StudentFcmTokenService {
 
     @Retryable(interceptor = "mongoWriteConflictRetry")
     @Transactional
-    public StudentFcmTokenRotateResponse registerAccountDevice(String accountId, String phone, String previousSubject) {
+    public StudentFcmTokenRotateResponse registerAccountDevice(
+            String accountId, Long authenticatedAt, String phone, String previousSubject) {
         registrationGuard.checkAvailable(phone);
-        studentAccountActivity.touch(accountId);
+        studentAccountActivity.touchForRegistration(accountId, authenticatedAt);
         StudentFcmToken current = studentFcmTokenRepository.findByStudentId(accountId).orElse(null);
         if (current != null && phone.equals(current.getToken())) {
+            if (authenticatedAt != null && (current.getAppleAuthenticatedAt() == null
+                    || authenticatedAt > current.getAppleAuthenticatedAt())) {
+                current.recordAuthentication(authenticatedAt);
+                studentFcmTokenRepository.save(current);
+            }
             return new StudentFcmTokenRotateResponse(phone, false, current.getTimestamp(), false);
         }
 
@@ -131,6 +138,7 @@ public class StudentFcmTokenService {
             target.updateStudentId(accountId);
             target.updateTimestamp();
         }
+        target.recordAuthentication(authenticatedAt);
         target.updateClubIds(new ArrayList<>(clubs));
         target.requestFullSync(pending, Instant.now().plus(FcmAsyncService.SUBSCRIPTION_RETRY_WINDOW));
         var saved = studentFcmTokenRepository.save(target);
@@ -147,13 +155,35 @@ public class StudentFcmTokenService {
         studentAccountActivity.touch(accountId);
         studentFcmTokenRepository.findByStudentId(accountId)
                 .filter(device -> device.getToken().equals(phone))
-                .ifPresent(device -> {
-                    StudentUser binding = upsertStudentUser(accountId);
-                    binding.disconnectDevice(device.getClubIds());
-                    studentUserRepository.save(binding);
-                    registrationGuard.enqueueDisconnect(device);
-                    studentFcmTokenRepository.delete(device);
-                });
+                .ifPresent(this::detach);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void disconnectRevokedAppleDevice(String accountId, long revokedAt) {
+        var device = studentFcmTokenRepository.findByStudentId(accountId).orElse(null);
+        if (device == null) {
+            // 기기 문서와 별도로 남은 답장용 매핑만 지운다. 구독과 다른 기기의 토큰은 유지한다.
+            studentUserRepository.findByStudentId(accountId)
+                    .filter(binding -> binding.getCurrentFcmToken() != null)
+                    .ifPresent(binding -> {
+                        binding.updateCurrentFcmToken(null);
+                        studentUserRepository.save(binding);
+                    });
+            return;
+        }
+
+        // 해제 후 인증한 세션으로 다시 등록한 기기만 유지한다.
+        if (device.getAppleAuthenticatedAt() == null || device.getAppleAuthenticatedAt() <= revokedAt) {
+            detach(device);
+        }
+    }
+
+    private void detach(StudentFcmToken device) {
+        StudentUser binding = upsertStudentUser(device.getStudentId());
+        binding.disconnectDevice(device.getClubIds());
+        studentUserRepository.save(binding);
+        registrationGuard.enqueueDisconnect(device);
+        studentFcmTokenRepository.delete(device);
     }
 
     @Transactional(readOnly = true)

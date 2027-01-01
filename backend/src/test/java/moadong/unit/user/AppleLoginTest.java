@@ -3,6 +3,9 @@ package moadong.unit.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -128,8 +131,8 @@ class AppleLoginTest {
         when(users.findByProviderAndSocialId(SocialProvider.APPLE, "student"))
                 .thenReturn(newStudent ? Optional.empty() : Optional.of(existing));
         if (newStudent) when(users.save(any(StudentUser.class))).thenReturn(existing);
-        when(users.appendRefreshToken(any(), any())).thenReturn(1L);
-        when(jwt.generateAccessToken("local-id")).thenReturn("local-access");
+        when(users.appendAppleRefreshToken(any(), isNull(), any(), anyLong())).thenReturn(1L);
+        when(jwt.generateAccessToken(eq("local-id"), anyLong())).thenReturn("local-access");
         when(jwt.generateRefreshToken("local-id")).thenReturn(new RefreshToken("local-refresh", new Date()));
         var login = service.loginWithApple("test-code", REDIRECT, response);
         assertThat(login.isNewUser()).isEqualTo(newStudent);
@@ -139,7 +142,7 @@ class AppleLoginTest {
                         "HttpOnly", "Secure", "SameSite=None")
                 .doesNotContain("Domain=");
         verify(users, times(newStudent ? 1 : 0)).save(any(StudentUser.class));
-        verify(users).appendRefreshToken(any(), any());
+        verify(users).appendAppleRefreshToken(any(), isNull(), any(), anyLong());
         server.verify();
     }
 

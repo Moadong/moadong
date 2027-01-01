@@ -38,14 +38,16 @@ public class StudentFcmController {
     ) {
         if (request.fcmToken() == null) return Response.ok("pass");
 
-        String studentId = studentJwtService.extractStudentId(authorization);
+        var session = studentJwtService.extractStudentBearer(authorization);
+        String studentId = session.subject();
 
         StudentFcmTokenRotateResponse response;
         if (studentId.matches(RegexConstants.UUID_V4)) {
             response = studentFcmTokenService.rotateFcmToken(studentId, request.fcmToken());
         } else {
             String previous = studentJwtService.previousAnonymousId(request.previousAccessToken());
-            response = studentFcmTokenService.registerAccountDevice(studentId, request.fcmToken(), previous);
+            response = studentFcmTokenService.registerAccountDevice(
+                    studentId, session.appleAuthenticatedAt(), request.fcmToken(), previous);
         }
         return Response.ok(response);
     }
