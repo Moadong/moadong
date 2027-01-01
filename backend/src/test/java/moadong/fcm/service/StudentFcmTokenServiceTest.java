@@ -22,6 +22,7 @@ class StudentFcmTokenServiceTest {
     @Mock StudentFcmTokenRepository tokens;
     @Mock StudentUserRepository users;
     @Mock StudentFcmSubscriptionService subscriptions;
+    @Mock FcmTokenRegistrationGuard registrationGuard;
     @InjectMocks StudentFcmTokenService service;
 
     private StudentFcmToken device(String owner, String token, String... clubs) {

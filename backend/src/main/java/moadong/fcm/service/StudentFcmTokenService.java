@@ -35,7 +35,8 @@ public class StudentFcmTokenService {
     private final StudentFcmSubscriptionService studentFcmSubscriptionService;
     private final FcmAsyncService fcmAsyncService;
     private final ClubRepository clubRepository;
-    private final StudentAccountActivity activity;
+    private final StudentAccountActivity studentAccountActivity;
+    private final FcmTokenRegistrationGuard registrationGuard;
 
     @Transactional
     public StudentFcmTokenRotateResponse rotateFcmToken(String studentId, String newFcmToken) {
@@ -43,6 +44,7 @@ public class StudentFcmTokenService {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
 
+        registrationGuard.checkAvailable(newFcmToken);
         // 기존 익명 앱이 로그인 계정에 연결된 기기를 가져가지 못하게 한다.
         studentFcmTokenRepository.findByToken(newFcmToken)
                 .filter(device -> !studentId.equals(device.getStudentId()))
@@ -72,7 +74,8 @@ public class StudentFcmTokenService {
 
     @Transactional
     public StudentFcmTokenRotateResponse registerAccountDevice(String accountId, String phone, String previousSubject) {
-        activity.touch(accountId);
+        registrationGuard.checkAvailable(phone);
+        studentAccountActivity.touch(accountId);
         StudentFcmToken current = studentFcmTokenRepository.findByStudentId(accountId).orElse(null);
         if (current != null && phone.equals(current.getToken())) {
             return new StudentFcmTokenRotateResponse(phone, false, current.getTimestamp(), false);
@@ -124,7 +127,7 @@ public class StudentFcmTokenService {
 
     @Transactional
     public void disconnectDevice(String accountId, String phone) {
-        activity.touch(accountId);
+        studentAccountActivity.touch(accountId);
         studentFcmTokenRepository.findByStudentId(accountId)
                 .filter(device -> device.getToken().equals(phone))
                 .ifPresent(device -> {

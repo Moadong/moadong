@@ -2,6 +2,8 @@ package moadong.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -10,21 +12,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import moadong.fcm.repository.StudentFcmTokenRepository;
 import moadong.feedback.enums.FeedbackType;
 import moadong.feedback.payload.request.FeedbackCreateRequest;
 import moadong.feedback.service.FeedbackService;
 import moadong.global.exception.RestApiException;
 import moadong.global.util.JwtProvider;
+import moadong.user.entity.StudentDeletionCleanup;
 import moadong.user.entity.StudentUser;
 import moadong.user.entity.enums.SocialProvider;
 import moadong.user.repository.StudentUserRepository;
 import moadong.user.service.StudentAppLoginService;
+import moadong.user.service.StudentDeletionCleanupScheduler;
 import moadong.util.annotations.IntegrationTest;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -33,6 +41,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 
 @IntegrationTest
 class StudentWithdrawalTest {
@@ -42,6 +52,7 @@ class StudentWithdrawalTest {
     private static final String VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     private static final String CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     @Autowired StudentUserRepository users;
+    @Autowired StudentFcmTokenRepository devices;
     @Autowired StudentAppLoginService login;
     @Autowired RestTemplate http;
     @Autowired FeedbackService feedback;
@@ -75,6 +86,37 @@ class StudentWithdrawalTest {
                 .andRespond(withSuccess("{\"access_token\":\"example\"}", MediaType.APPLICATION_JSON));
         provider.expect(requestTo("https://www.googleapis.com/oauth2/v2/userinfo"))
                 .andRespond(withSuccess("{\"id\":\"" + subject + "\"}", MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void 정리_작업이_완료된_후에만_스케줄러에_제어권을_돌려준다(
+            @Autowired StudentDeletionCleanupScheduler scheduler, @Autowired MongoTemplate mongo) {
+        var job = mongo.insert(new StudentDeletionCleanup(account.getId(), null, Set.of(), Instant.EPOCH, Instant.EPOCH));
+        when(storage.listObjectsV2(any(ListObjectsV2Request.class))).thenReturn(ListObjectsV2Response.builder().build());
+        try {
+            scheduler.cleanup();
+            assertThat(mongo.findById(account.getId(), StudentDeletionCleanup.class)).isNull();
+        } finally {
+            mongo.remove(job);
+        }
+    }
+
+    @Test
+    void 이전_토큰이_유효하지_않으면_현재_인증만으로_새_기기를_등록한다() throws Exception {
+        String phone = UUID.randomUUID().toString();
+        var body = json.writeValueAsBytes(Map.of("fcmToken", phone, "previousAccessToken", "invalid"));
+        try {
+            mvc.perform(put("/api/student/fcm-token").header("Authorization", "Bearer invalid")
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(put("/api/student/fcm-token").header("Authorization", bearer)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.previousDeviceMatched").value(false));
+            assertThat(devices.findByToken(phone).orElseThrow().getStudentId()).isEqualTo(account.getId());
+        } finally {
+            devices.findByToken(phone).ifPresent(devices::delete);
+            users.findByStudentId(account.getId()).ifPresent(users::delete);
+        }
     }
 
     @Test

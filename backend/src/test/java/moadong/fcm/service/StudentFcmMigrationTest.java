@@ -1,8 +1,17 @@
 package moadong.fcm.service;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import moadong.fcm.entity.StudentFcmToken;
 import moadong.fcm.repository.StudentFcmTokenRepository;
+import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
+import moadong.user.entity.StudentDeletionCleanup;
 import moadong.user.entity.StudentUser;
 import moadong.user.entity.enums.SocialProvider;
 import moadong.user.repository.StudentUserRepository;
@@ -10,17 +19,14 @@ import moadong.util.annotations.IntegrationTest;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
-
-import java.util.List;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import org.springframework.data.mongodb.core.MongoTemplate;
 
 @IntegrationTest
 class StudentFcmMigrationTest {
     @Autowired StudentFcmTokenService service;
     @Autowired FcmTxService tx;
+    @Autowired FcmService legacy;
+    @Autowired MongoTemplate mongo;
     @Autowired StudentFcmTokenRepository devices;
     @Autowired StudentUserRepository users;
     @MockBean StudentFcmSubscriptionService topics;
@@ -47,6 +53,28 @@ class StudentFcmMigrationTest {
             users.findByStudentId(id).ifPresent(users::delete);
         }
         users.deleteById(account);
+    }
+
+    @Test
+    void 탈퇴한_기기의_토픽_해지가_끝날_때까지_같은_토큰은_등록하지_않는다() {
+        String token = "reused-" + phone;
+        Instant later = Instant.now().plusSeconds(300);
+        var job = mongo.insert(new StudentDeletionCleanup(anonymous, token, Set.of("B"), later, later));
+        try {
+            assertThatThrownBy(() -> service.registerAccountDevice(account, token, null))
+                    .isInstanceOfSatisfying(RestApiException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FCMTOKEN_CONFLICT));
+            assertThatThrownBy(() -> service.rotateFcmToken(anonymous, token)).isInstanceOf(RestApiException.class);
+            assertThatThrownBy(() -> legacy.saveFcmToken(token)).isInstanceOf(RestApiException.class);
+            verifyNoInteractions(topics);
+            assertThat(devices.findByToken(token)).isEmpty();
+            service.registerAccountDevice(account, "fresh-" + phone, null);
+            assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C");
+        } finally {
+            mongo.remove(job);
+        }
+        service.registerAccountDevice(account, token, null);
+        assertThat(devices.findByToken(token).orElseThrow().getClubIds()).containsExactly("B", "C");
     }
 
     @Test
