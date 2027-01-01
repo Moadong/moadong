@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import Spinner from '@/components/common/Spinner/Spinner';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
 import {
@@ -24,7 +24,10 @@ import StatusFilterPills from '@/pages/AdminPage/tabs/ApplicantsTab/ApplicantsLi
 import StatusSummaryCard from '@/pages/AdminPage/tabs/ApplicantsTab/ApplicantsListTab/components/mobile/StatusSummaryCard/StatusSummaryCard';
 import useExportApplicantsCSV from '@/pages/AdminPage/tabs/ApplicantsTab/hooks/useExportApplicantsCSV';
 import { ApplicationStatus } from '@/types/applicants';
+import ApplicantEmptyState from './ApplicantEmptyState';
+import { EmptyLabel, EmptyState } from './ApplicantEmptyState.styles';
 import * as Styled from './ApplicantsTabMobile.styles';
+import { useApplicantListParams } from './hooks/useApplicantListParams';
 
 type OpenDropdown = 'form' | 'sort' | 'status' | null;
 
@@ -35,15 +38,18 @@ const ApplicantsTabMobile = () => {
   const navigate = useNavigate();
   // 이 화면은 태블릿도 함께 쓴다. CSV 내보내기는 모바일 시안에 없어 폰 폭에서만 숨기고 태블릿에서는 보여 준다
   const { isMobile } = useDevice();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { searchParams, updateSearchParam } = useApplicantListParams();
 
   const [openDropdown, setOpenDropdown] = useState<OpenDropdown>(null);
 
   const toggleDropdown = (name: Exclude<OpenDropdown, null>) =>
     setOpenDropdown((prev) => (prev === name ? null : name));
 
-  const { data: formsData, isLoading: isFormsLoading } =
-    useGetApplicationList();
+  const {
+    data: formsData,
+    isLoading: isFormsLoading,
+    isSuccess: hasFormsResponse,
+  } = useGetApplicationList();
 
   const allForms = useMemo(
     () => formsData?.forms?.flatMap((group) => group.forms) ?? [],
@@ -74,6 +80,7 @@ const ApplicantsTabMobile = () => {
   const {
     applicantsData,
     filteredApplicants,
+    emptyReason,
     isLoading: isApplicantsLoading,
     keyword,
     setKeyword,
@@ -86,18 +93,6 @@ const ApplicantsTabMobile = () => {
     initialKeyword: keywordFromUrl,
     initialFilter: filterFromUrl,
   });
-
-  const updateSearchParam = (key: string, value: string | null) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-  };
 
   const handleSortChange = (sort: ApplicantSort) => {
     setSelectedSort(sort);
@@ -177,6 +172,11 @@ const ApplicantsTabMobile = () => {
     checkedIds,
   );
 
+  const hasNoForms =
+    !paramFormId &&
+    hasFormsResponse &&
+    Array.isArray(formsData?.forms) &&
+    allForms.length === 0;
   const isInitialLoading =
     isFormsLoading || (!!effectiveFormId && isApplicantsLoading);
 
@@ -245,19 +245,20 @@ const ApplicantsTabMobile = () => {
             </Styled.ControlRow>
 
             <Styled.List>
-              {isApplicantsLoading ? (
-                <Spinner />
-              ) : filteredApplicants.length === 0 ? (
-                <Styled.EmptyState>
-                  <Styled.EmptyLabel>
-                    모아동 지원서를 등록해주세요
-                  </Styled.EmptyLabel>
+              {hasNoForms ? (
+                <EmptyState>
+                  <EmptyLabel>모아동 지원서를 등록해주세요</EmptyLabel>
                   <AddItemButton
                     onClick={() => navigate('/admin/application-list/edit')}
                   >
                     모아동 지원서 만들기
                   </AddItemButton>
-                </Styled.EmptyState>
+                </EmptyState>
+              ) : emptyReason ? (
+                <ApplicantEmptyState
+                  reason={emptyReason}
+                  onClearFilter={() => handleFilterChange(['ALL'])}
+                />
               ) : (
                 filteredApplicants.map((applicant) => (
                   <ApplicantListRow
