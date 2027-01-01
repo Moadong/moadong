@@ -4,6 +4,7 @@ import searchButtonIcon from '@/assets/images/icons/search_button_icon.svg';
 import * as Styled from '@/components/common/SearchField/SearchField.styles';
 
 interface SearchFieldProps {
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
@@ -17,6 +18,7 @@ interface SearchFieldProps {
 }
 
 const SearchField = ({
+  inputRef: externalInputRef,
   value,
   onChange,
   onSubmit,
@@ -28,7 +30,8 @@ const SearchField = ({
   autoBlur = true,
 }: SearchFieldProps) => {
   const [isFocused, setIsFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const internalInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? internalInputRef;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

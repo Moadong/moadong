@@ -45,6 +45,7 @@ const ApplicantsTab = () => {
 const ApplicantsTabDesktop = () => {
   const { applicationFormId } = useParams<{ applicationFormId: string }>();
   const navigate = useNavigate();
+  const searchRef = useRef<HTMLInputElement>(null);
   const { searchParams, updateSearchParam } = useApplicantListParams();
 
   const emptyMessageId = useId();
@@ -393,6 +394,7 @@ const ApplicantsTabDesktop = () => {
             />
           </Styled.FilterContainer>
           <SearchField
+            inputRef={searchRef}
             value={keyword}
             onChange={handleKeywordChange}
             onClear={() => handleKeywordChange('')}
@@ -528,7 +530,10 @@ const ApplicantsTabDesktop = () => {
           <ApplicantEmptyState
             id={emptyMessageId}
             reason={emptyReason}
-            onClearFilter={() => handleFilterChange('ALL')}
+            onClearFilter={() => {
+              handleFilterChange('ALL');
+              searchRef.current?.focus();
+            }}
           />
         )}
         <Styled.TableFooter>

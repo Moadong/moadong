@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { ApplicationStatus } from '@/types/applicants';
 import mapStatusToGroup from '@/utils/mapStatusToGroup';
 import * as Styled from './StatusFilterPills.styles';
@@ -26,11 +27,16 @@ const FILTER_OPTIONS: { value: FilterValue; label: string }[] = [
 ];
 
 interface StatusFilterPillsProps {
+  allButtonRef?: Ref<HTMLButtonElement>;
   selected: FilterValue[];
   onChange: (selected: FilterValue[]) => void;
 }
 
-const StatusFilterPills = ({ selected, onChange }: StatusFilterPillsProps) => {
+const StatusFilterPills = ({
+  selected,
+  onChange,
+  allButtonRef,
+}: StatusFilterPillsProps) => {
   const handleClick = (value: FilterValue) => {
     if (value === ALL) {
       onChange([ALL]);
@@ -59,6 +65,7 @@ const StatusFilterPills = ({ selected, onChange }: StatusFilterPillsProps) => {
         return (
           <Styled.Pill
             key={value}
+            ref={value === ALL ? allButtonRef : undefined}
             $active={isActive}
             onClick={() => handleClick(value)}
           >

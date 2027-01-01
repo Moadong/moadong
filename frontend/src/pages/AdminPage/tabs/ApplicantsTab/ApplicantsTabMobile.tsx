@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Spinner from '@/components/common/Spinner/Spinner';
 import WebviewTopBar from '@/components/common/WebviewTopBar/WebviewTopBar';
@@ -36,6 +36,7 @@ const ApplicantsTabMobile = () => {
     applicationFormId: string;
   }>();
   const navigate = useNavigate();
+  const allButtonRef = useRef<HTMLButtonElement>(null);
   // 이 화면은 태블릿도 함께 쓴다. CSV 내보내기는 모바일 시안에 없어 폰 폭에서만 숨기고 태블릿에서는 보여 준다
   const { isMobile } = useDevice();
   const { searchParams, updateSearchParam } = useApplicantListParams();
@@ -216,6 +217,7 @@ const ApplicantsTabMobile = () => {
             <Styled.FilterSection>
               <Styled.FilterPillsWrapper>
                 <StatusFilterPills
+                  allButtonRef={allButtonRef}
                   selected={selectedFilter}
                   onChange={handleFilterChange}
                 />
@@ -257,7 +259,10 @@ const ApplicantsTabMobile = () => {
               ) : emptyReason ? (
                 <ApplicantEmptyState
                   reason={emptyReason}
-                  onClearFilter={() => handleFilterChange(['ALL'])}
+                  onClearFilter={() => {
+                    handleFilterChange(['ALL']);
+                    allButtonRef.current?.focus();
+                  }}
                 />
               ) : (
                 filteredApplicants.map((applicant) => (

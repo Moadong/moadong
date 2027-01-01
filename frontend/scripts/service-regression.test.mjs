@@ -90,24 +90,35 @@ for (const width of [375, 701]) {
     },
   );
 }
-test('E03 필터만 해제하고 폼과 이름순을 유지한다', async (t) => {
-  const { page } = await open(
-    t,
-    applicants + '?sort=name&filter=INTERVIEW_SCHEDULED',
-    1280,
+for (const width of [375, 1280]) {
+  test(
+    'E03 ' + width + 'px 필터 해제 후 초점을 복원하고 폼과 이름순을 유지한다',
+    async (t) => {
+      const { page } = await open(
+        t,
+        applicants + '?sort=name&filter=INTERVIEW_SCHEDULED',
+        width,
+      );
+      await page
+        .getByText('조건에 맞는 지원자가 없어요', { exact: true })
+        .waitFor();
+      await button(page, '필터 해제').press('Enter');
+      await page.waitForURL('**/F1?sort=name');
+      await page.getByText('김가람', { exact: true }).waitFor();
+      const target =
+        width === 375
+          ? button(page, '전체')
+          : page.getByRole('textbox', { name: '지원자 검색창' });
+      assert(await target.evaluate((el) => el === document.activeElement));
+      if (width === 375) return;
+      const rows = await page.locator('tbody tr').allInnerTexts();
+      assert.equal(rows.length, 4);
+      ['김가람', '김다온', '박서준', '이지우'].forEach((name, index) =>
+        assert(rows[index].includes(name), rows.join(' / ')),
+      );
+    },
   );
-  await page
-    .getByText('조건에 맞는 지원자가 없어요', { exact: true })
-    .waitFor();
-  await button(page, '필터 해제').press('Enter');
-  await page.waitForURL('**/F1?sort=name');
-  await page.getByText('김가람', { exact: true }).waitFor();
-  const rows = await page.locator('tbody tr').allInnerTexts();
-  assert.equal(rows.length, 4);
-  ['김가람', '김다온', '박서준', '이지우'].forEach((name, index) =>
-    assert(rows[index].includes(name), rows.join(' / ')),
-  );
-});
+}
 
 for (const [route, label] of [
   ['/', '동아리 검색창'],
