@@ -19,6 +19,8 @@ import moadong.user.entity.StudentUser;
 import moadong.user.repository.StudentUserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
@@ -131,7 +133,7 @@ public class StudentProfileImageService {
         studentUserRepository.save(student);
 
         if (!imageUrl.equals(oldImageUrl)) {
-            deleteImageQuietly(oldImageUrl);
+            deleteAfterCommit(oldImageUrl);
         }
     }
 
@@ -144,7 +146,17 @@ public class StudentProfileImageService {
         student.updateProfileImage(null);
         studentUserRepository.save(student);
 
-        deleteImageQuietly(oldImageUrl);
+        deleteAfterCommit(oldImageUrl);
+    }
+
+    private void deleteAfterCommit(String imageUrl) {
+        if (imageUrl == null) return;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteImageQuietly(imageUrl);
+            }
+        });
     }
 
     public void deleteImageQuietly(String imageUrl) {
