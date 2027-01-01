@@ -14,23 +14,24 @@ import org.springframework.util.StringUtils;
 
 @Component
 public class AppleNotificationVerifier {
-    private final AppleIdTokenVerifier tokens;
-    private final ObjectMapper json;
+    private final AppleIdTokenVerifier appleIdTokenVerifier;
+    private final ObjectMapper objectMapper;
     private final String serviceId;
     private final String primaryAppId;
 
-    public AppleNotificationVerifier(AppleIdTokenVerifier tokens, ObjectMapper json, AppleLoginProperties properties,
+    public AppleNotificationVerifier(AppleIdTokenVerifier appleIdTokenVerifier, ObjectMapper objectMapper,
+            AppleLoginProperties appleLoginProperties,
             @Value("${apple.login.primary-app-id:com.moadong.moadong}") String primaryAppId) {
-        this.tokens = tokens;
-        this.json = json;
-        this.serviceId = properties.clientId();
+        this.appleIdTokenVerifier = appleIdTokenVerifier;
+        this.objectMapper = objectMapper;
+        this.serviceId = appleLoginProperties.clientId();
         this.primaryAppId = primaryAppId;
     }
 
     public record Event(String type, String subject, long timeMillis) {}
 
     public Event verify(String payload) {
-        var token = tokens.decode(payload, true);
+        var token = appleIdTokenVerifier.decode(payload, true);
         List<String> audience = token.getAudience();
         Instant now = Instant.now();
         // Apple 서버 알림에는 로그인 ID 토큰과 달리 exp가 없을 수 있다.
@@ -59,7 +60,7 @@ public class AppleNotificationVerifier {
 
     private JsonNode parse(Object events) {
         try {
-            JsonNode node = events instanceof String text ? json.readTree(text) : json.valueToTree(events);
+            JsonNode node = events instanceof String text ? objectMapper.readTree(text) : objectMapper.valueToTree(events);
             if (node == null || !node.isObject()) throw invalid();
             return node;
         } catch (JsonProcessingException e) {

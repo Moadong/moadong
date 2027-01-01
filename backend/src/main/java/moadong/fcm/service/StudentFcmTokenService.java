@@ -10,7 +10,6 @@ import moadong.fcm.repository.FcmTokenRepository;
 import moadong.fcm.repository.StudentFcmTokenRepository;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
-import moadong.global.util.JwtProvider.StudentBearer;
 import org.springframework.transaction.annotation.Propagation;
 import moadong.user.entity.StudentUser;
 import moadong.user.repository.StudentUserRepository;
@@ -87,9 +86,8 @@ public class StudentFcmTokenService {
 
     @Retryable(interceptor = "mongoWriteConflictRetry")
     @Transactional
-    public StudentFcmTokenRotateResponse registerAccountDevice(StudentBearer session, String phone, String previousSubject) {
-        String accountId = session.subject();
-        Long authenticatedAt = session.appleAuthenticatedAt();
+    public StudentFcmTokenRotateResponse registerAccountDevice(
+            String accountId, Long authenticatedAt, String phone, String previousSubject) {
         registrationGuard.checkAvailable(phone);
         studentAccountActivity.touchForRegistration(accountId, authenticatedAt);
         StudentFcmToken current = studentFcmTokenRepository.findByStudentId(accountId).orElse(null);
@@ -171,7 +169,11 @@ public class StudentFcmTokenService {
                         binding.updateCurrentFcmToken(null);
                         studentUserRepository.save(binding);
                     });
-        } else if (device.getAppleAuthenticatedAt() == null || device.getAppleAuthenticatedAt() <= revokedAt) {
+            return;
+        }
+
+        // 해제 후 인증한 세션으로 다시 등록한 기기만 유지한다.
+        if (device.getAppleAuthenticatedAt() == null || device.getAppleAuthenticatedAt() <= revokedAt) {
             detach(device);
         }
     }

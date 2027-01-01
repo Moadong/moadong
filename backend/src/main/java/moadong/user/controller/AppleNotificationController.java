@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class AppleNotificationController {
-    private final AppleNotificationVerifier verifier;
-    private final AppleNotificationService notifications;
+    private final AppleNotificationVerifier appleNotificationVerifier;
+    private final AppleNotificationService appleNotificationService;
 
     public record Notification(@NotBlank @Size(max = 16384) String payload) {
         @Override
@@ -28,7 +28,7 @@ public class AppleNotificationController {
     @PostMapping(value = "/auth/student/oauth/apple/notifications", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> receive(@Valid @RequestBody Notification notification) {
         // Apple 공개키 조회는 MongoDB 트랜잭션과 재시도 범위 밖에서 끝낸다.
-        notifications.handle(verifier.verify(notification.payload()));
+        appleNotificationService.handle(appleNotificationVerifier.verify(notification.payload()));
         return ResponseEntity.ok().build();
     }
 }

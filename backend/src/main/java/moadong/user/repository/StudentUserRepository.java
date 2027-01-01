@@ -19,7 +19,8 @@ public interface StudentUserRepository extends MongoRepository<StudentUser, Stri
     @Update("{ '$push': { 'refreshTokens': ?2 }, '$max': { 'appleAuthenticatedAt': ?3 } }")
     long appendAppleRefreshToken(String id, Long revokedAt, RefreshToken token, long authenticatedAt);
 
-    // 연결 해제 전 발급된 기존 형식의 토큰은 인증 시각이 없다.
+    // 연결 해제된 계정은 해제 이후에 인증한 세션만 허용한다.
+    // 인증 시각이 없는 기존 토큰은 $lt: null이 숫자형 해제 시각과 일치하지 않아 거부된다.
     @ExistsQuery("{ '_id': ?0, 'status': 'ACTIVE', 'provider': { '$ne': null }, "
             + "'$or': [ { 'appleRevokedAt': null }, { 'appleRevokedAt': { '$lt': ?1 } } ] }")
     boolean acceptsSession(String id, Long authenticatedAt);

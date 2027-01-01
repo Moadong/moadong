@@ -46,7 +46,8 @@ public class StudentFcmController {
             response = studentFcmTokenService.rotateFcmToken(studentId, request.fcmToken());
         } else {
             String previous = studentJwtService.previousAnonymousId(request.previousAccessToken());
-            response = studentFcmTokenService.registerAccountDevice(session, request.fcmToken(), previous);
+            response = studentFcmTokenService.registerAccountDevice(
+                    studentId, session.appleAuthenticatedAt(), request.fcmToken(), previous);
         }
         return Response.ok(response);
     }

@@ -28,7 +28,6 @@ import moadong.feedback.entity.Feedback;
 import moadong.feedback.entity.Letter;
 import moadong.feedback.enums.LetterCategory;
 import moadong.global.exception.RestApiException;
-import moadong.global.util.JwtProvider.StudentBearer;
 import moadong.global.util.JwtProvider;
 import moadong.user.entity.StudentDeletionCleanup;
 import moadong.user.entity.StudentUser;
@@ -150,7 +149,7 @@ class AppleNotificationTest {
         mvc.perform(get("/api/student/account").header("Authorization", "Bearer " + access)).andExpect(status().isUnauthorized());
         assertThat(users.findByRefreshTokens_Token(refresh)).isEmpty();
         assertThatThrownBy(() -> oauth.refreshSession(refresh)).isInstanceOf(RestApiException.class);
-        assertThatThrownBy(() -> subscriptions.registerAccountDevice(new StudentBearer(id, null), "new-" + phone, null))
+        assertThatThrownBy(() -> subscriptions.registerAccountDevice(id, null, "new-" + phone, null))
                 .isInstanceOf(RestApiException.class);
         assertThat(users.findById(id).orElseThrow().getNickname()).isEqualTo("학생");
         assertThat(mongo.findById(feedback.getId(), Feedback.class).getContent()).isEqualTo("문의");

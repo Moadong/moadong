@@ -48,7 +48,7 @@ public class StudentFcmToken {
     @Builder.Default
     private LocalDateTime timestamp = LocalDateTime.now();
 
-    // 재로그인만 하고 기기를 다시 등록하지 않은 경우 이전 기기로는 푸시를 보내지 않는다.
+    // 기기 등록에 사용한 세션의 Apple 인증 시각(ms). 다른 제공사와 기존 기기는 null이다.
     private Long appleAuthenticatedAt;
 
     public void recordAuthentication(Long authenticatedAt) {
