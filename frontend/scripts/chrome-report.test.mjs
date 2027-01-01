@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkDialogReport } from './blocking-dialog-report.mjs';
+import { checkChromeReport } from './chrome-report.mjs';
+
+const checkDialogReport = (tap, status) => checkChromeReport(tap, status, 10);
 
 function report(n = 10) {
   const cases = Array.from(
@@ -25,6 +27,12 @@ function report(n = 10) {
 test('기존 10건과 추가된 검사까지 모두 통과해야 한다', () => {
   assert.equal(checkDialogReport(report(), 0), 10);
   assert.equal(checkDialogReport(report(11).replaceAll('\n', '\r\n'), 0), 11);
+});
+
+test('최소 건수를 누락하거나 잘못 지정하면 실패한다', () => {
+  for (const minimum of [undefined, 0, -1, 1.5, '38']) {
+    assert.throws(() => checkChromeReport(report(), 0, minimum));
+  }
 });
 
 const tap = report();

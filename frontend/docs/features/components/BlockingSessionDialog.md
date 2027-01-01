@@ -21,7 +21,7 @@ Frontend CI는 Jest 다음에 TAP 판정과 Chrome 준비 절차를 검사한다
 아래 두 검사는 브라우저 없이 실행할 수 있다. 설치 분기 검사는 임시 디렉터리에서 가짜 실행 파일로 기존 설치, 신규 설치, 실행 권한 누락, 설치 실패, 설치 후 파일 누락, 버전 확인 실패를 재현한다.
 
 ```sh
-node --test scripts/blocking-dialog-report.test.mjs
+node --test scripts/chrome-report.test.mjs
 bash scripts/blocking-dialog-chrome.test.sh
 ```
 

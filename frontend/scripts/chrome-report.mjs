@@ -1,7 +1,25 @@
-// Node의 단일 파일, 최상위 test() 형식만 허용한다. 빈 파일도 파일 자체가 1건으로 집계된다.
-const minimumTests = 10;
+import { spawnSync } from 'node:child_process';
 
-export function checkDialogReport(tap, status) {
+export function runChromeTests(file, minimumTests) {
+  const result = spawnSync(
+    process.execPath,
+    ['--test', '--test-reporter=tap', file],
+    {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
+
+  if (result.error) throw result.error;
+  process.stdout.write(result.stdout);
+  checkChromeReport(result.stdout, result.status, minimumTests);
+}
+
+// Node의 단일 파일, 최상위 test() 형식만 허용한다. 빈 파일도 파일 자체가 1건으로 집계된다.
+export function checkChromeReport(tap, status, minimumTests) {
+  if (!Number.isSafeInteger(minimumTests) || minimumTests < 1) {
+    throw new Error('Chrome 테스트 최소 건수를 지정하세요.');
+  }
   if (status !== 0) {
     throw new Error('Chrome 실행 또는 테스트 실패. 위 TAP 로그를 확인하세요.');
   }
