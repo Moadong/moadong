@@ -17,6 +17,8 @@ jest.mock('@/constants/api', () => ({
 }));
 
 const clubId = 'a'.repeat(24);
+const jwt = (sub: string | undefined, n: number) =>
+  'mock.' + btoa(JSON.stringify({ sub, n })) + '.mock';
 const reply = (status = 200, data = {}) =>
   new Response(JSON.stringify({ data }), {
     status,
@@ -51,6 +53,86 @@ it('동시 로그인은 먼저 완료된 로그인만 반영하고 대기 중인
     'true',
   );
   expect(useAdminClubStore.getState().clubId).toBe(clubId);
+});
+
+it.each(['current', 'legacy'])(
+  '로그인 대기 중 같은 사용자의 갱신은 전송 없이 재시도를 안내한다 (%s)',
+  async (mode) => {
+    startSession(jwt('A', 1));
+    if (mode === 'legacy')
+      localStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION_EPOCH);
+    const pending = signIn();
+    localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'rotation');
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, jwt('A', 2));
+
+    await expect(pending).rejects.toThrow(
+      '로그인 상태가 변경됐어요. 다시 로그인해 주세요.',
+    );
+    expect(request).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe(jwt('A', 2));
+  },
+);
+
+it.each([
+  ['구버전 계정 전환 후 갱신', jwt('A', 1), jwt('B', 2), 'rotation', true],
+  [
+    '이전 세션 식별자가 남은 계정 전환',
+    jwt('A', 1),
+    jwt('B', 2),
+    'rotation',
+    false,
+  ],
+  [
+    '사용자 식별자 누락',
+    jwt(undefined, 1),
+    jwt(undefined, 2),
+    'rotation',
+    true,
+  ],
+  ['사용자 식별자 공백', jwt(' ', 1), jwt(' ', 2), 'rotation', true],
+  ['해석할 수 없는 토큰', 'before', 'after', 'rotation', false],
+  ['갱신 마커 공백', jwt('A', 1), jwt('A', 2), '  ', false],
+] as const)(
+  '갱신으로 단정할 수 없으면 로그인과 재시도 안내를 모두 막는다 (%s)',
+  async (_, before, after, marker, legacy) => {
+    startSession(before);
+    if (legacy) localStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION_EPOCH);
+    const pending = signIn();
+    localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, marker);
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, after);
+    await expect(pending).rejects.toBeInstanceOf(AdminSessionChanged);
+    expect(request).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe(after);
+  },
+);
+
+it.each(['logout', 'login', 'unchanged-marker'])(
+  '대기 중 세션이 바뀌어도 갱신으로 확인되지 않으면 재시도 안내를 생략한다 (%s)',
+  async (mode) => {
+    localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'previous');
+    const pending = signIn();
+    if (mode === 'logout') startSession(null);
+    if (mode === 'login') {
+      startSession('other', 'other-club');
+      localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'new');
+    }
+    if (mode === 'unchanged-marker')
+      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'other');
+
+    await expect(pending).rejects.toBeInstanceOf(AdminSessionChanged);
+    expect(request).not.toHaveBeenCalled();
+  },
+);
+
+it('로그인 요청을 이미 전송했다면 토큰이 갱신돼도 전송 전 취소로 처리하지 않는다', async () => {
+  request.mockImplementationOnce(async () => {
+    localStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN_ROTATION, 'new');
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'after');
+    return reply(200, { accessToken: 'late', clubId });
+  });
+  await expect(signIn()).rejects.toBeInstanceOf(AdminSessionChanged);
+  expect(paths()).toEqual(['/auth/user/login']);
+  expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('after');
 });
 
 it('동시 비밀번호 변경은 한 번만 보내고 편집 세션을 유지한다', async () => {

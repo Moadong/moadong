@@ -6,9 +6,9 @@ import { chromium } from 'playwright';
 
 const origin = 'https://qa.invalid';
 const clubId = 'a'.repeat(24);
-const jwt = (n) =>
+const jwt = (n, sub = 'A') =>
   'mock.' +
-  Buffer.from(JSON.stringify({ sub: 'A', n })).toString('base64url') +
+  Buffer.from(JSON.stringify({ sub, n })).toString('base64url') +
   '.mock';
 let browser, bundle;
 before(async () => {
@@ -308,6 +308,82 @@ function signal() {
   return { promise, resolve };
 }
 
+// 구버전 탭은 로그인 식별자를 쓰지 않는다. 계정 교체 직후 갱신하면 마커만 새로 남는다.
+for (const [mode, legacy, updated, marker] of [
+  ['구버전 계정 교체 후 갱신', true, jwt(2, 'B'), 'next'],
+  ['기존 식별자가 남은 계정 교체 후 갱신', false, jwt(2, 'B'), 'next'],
+  ['해석할 수 없는 토큰', true, 'invalid', 'next'],
+  ['공백 마커', false, jwt(2), ' '],
+]) {
+  test(
+    '로그인 대기 중 재시도 안내 생략 - ' + mode,
+    { timeout: 10000 },
+    async (t) => {
+      const ctx = await browser.newContext({ serviceWorkers: 'block' });
+      t.after(() => ctx.close());
+      let requests = 0;
+      await ctx.route('**/*', (route) => {
+        if (route.request().url() === origin + '/')
+          return route.fulfill({
+            contentType: 'text/html',
+            body: '<!doctype html>',
+          });
+        requests++;
+        return route.abort();
+      });
+      const peer = await ctx.newPage();
+      const page = await ctx.newPage();
+      await peer.goto(origin);
+      await peer.evaluate(
+        ({ legacy, initial }) => {
+          if (!legacy) localStorage.setItem('adminSessionEpoch', 'initial');
+          localStorage.setItem('accessToken', initial);
+          localStorage.setItem('adminTokenRotation', 'previous');
+          navigator.locks.request(
+            'moadong-admin-refresh',
+            () =>
+              new Promise((resolve) => {
+                window.release = resolve;
+              }),
+          );
+        },
+        { legacy, initial: jwt(1) },
+      );
+      await peer.waitForFunction(() => !!window.release);
+      await page.goto(origin);
+      await page.addScriptTag({ content: bundle });
+      const pending = page.evaluate(async () => {
+        try {
+          await window.api.login('sample', 'sample');
+          return 'sent';
+        } catch (error) {
+          return error.message;
+        }
+      });
+      await peer.waitForFunction(async () =>
+        (await navigator.locks.query()).pending.some(
+          (lock) => lock.name === 'moadong-admin-refresh',
+        ),
+      );
+      await peer.evaluate(
+        ({ marker, updated }) => {
+          localStorage.removeItem('adminTokenRotation');
+          localStorage.setItem('adminTokenRotation', marker);
+          localStorage.setItem('accessToken', updated);
+          window.release();
+        },
+        { marker, updated },
+      );
+      assert.match(await pending, /계정이 변경/);
+      assert.equal(requests, 0);
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('accessToken')),
+        updated,
+      );
+    },
+  );
+}
+
 // 첫 응답을 붙잡고 두 번째 탭이 실제로 같은 Web Lock에 진입을 요청한 후에만 돌려준다.
 for (const [first, second, expected, fault] of [
   ['login', 'login', ['login']],
@@ -321,6 +397,11 @@ for (const [first, second, expected, fault] of [
   ['refresh', 'password', ['refresh', 'password']],
   ['refresh', 'logout', ['refresh', 'logout']],
   ['refresh', 'login', ['refresh', 'login']],
+  ['refresh', 'login', ['refresh'], 'login-screen'],
+  ['refresh', 'login', ['refresh'], 'login-screen-legacy'],
+  ['refresh', 'login', ['refresh', 'login'], 'login-screen-same-token'],
+  ['login', 'login', ['login'], 'login-screen'],
+  ['logout', 'login', ['logout'], 'login-screen'],
   ['expired', 'refresh', ['expired', 'refresh', 'password']],
   ['expired', 'logout', ['expired', 'logout']],
   ['expired', 'login', ['expired', 'login']],
@@ -348,6 +429,8 @@ for (const [first, second, expected, fault] of [
       const tabs = [await ctx.newPage(), await ctx.newPage()];
       const calls = [];
       const cookies = [];
+      const loginScreen = fault?.startsWith('login-screen');
+      const refreshedToken = jwt(fault === 'login-screen-same-token' ? 1 : 2);
       const draftTargets = [];
       const passwordTargets = [];
       const gate = signal();
@@ -404,7 +487,7 @@ for (const [first, second, expected, fault] of [
                 clubId: 'b'.repeat(24),
                 allowedPersonalInformation: fault !== 'consent-failed',
               }
-            : { accessToken: jwt(2) };
+            : { accessToken: refreshedToken };
         return route.fulfill({
           headers: {
             'set-cookie':
@@ -422,9 +505,15 @@ for (const [first, second, expected, fault] of [
               if (!legacy)
                 localStorage.setItem('adminSessionEpoch', crypto.randomUUID());
             },
-            { initial: jwt(1), legacy: fault === 'legacy-session' },
+            {
+              initial: jwt(1),
+              legacy:
+                fault === 'legacy-session' || fault === 'login-screen-legacy',
+            },
           );
         await tab.addScriptTag({ content: bundle });
+        // 이미 열려 있던 로그인 화면은 다른 탭의 동아리 소유자를 확인하지 않았다.
+        if (loginScreen && index === 1) continue;
         await tab.evaluate(
           (id) => window.api.confirmOwner(window.api.sessionRevision(), id),
           clubId,
@@ -434,7 +523,7 @@ for (const [first, second, expected, fault] of [
         fault?.startsWith('put-') || fault === 'refresh-503';
       const run = (tab, action) =>
         tab.evaluate(
-          async ({ action, clubId, checkRejection }) => {
+          async ({ action, clubId, checkRejection, loginScreen }) => {
             const api = window.api;
             const revision = api.sessionRevision();
             try {
@@ -449,11 +538,12 @@ for (const [first, second, expected, fault] of [
               else await api.changePassword({ password: 'sample' }, revision);
               return 'ok';
             } catch (error) {
+              if (action === 'login' && loginScreen) return error.message;
               if (checkRejection && action === 'password') return error.message;
               return 'blocked';
             }
           },
-          { action, clubId, checkRejection },
+          { action, clubId, checkRejection, loginScreen },
         );
       const partial = fault === 'consent-failed' || fault === 'token-failed';
       if (fault?.endsWith('-failed')) {
@@ -474,7 +564,7 @@ for (const [first, second, expected, fault] of [
             set.call(this, key, value);
           };
         }, fault);
-      } else if (fault && !checkRejection) {
+      } else if (fault && !checkRejection && !loginScreen) {
         await tabs[1].evaluate((mode) => {
           if (mode === 'no-channel' || mode === 'both-disabled')
             delete window.BroadcastChannel;
@@ -530,6 +620,33 @@ for (const [first, second, expected, fault] of [
       }
       const result = await Promise.all([one, two]);
       assert.deepEqual(calls, expected);
+      if (loginScreen && expected.length === 1) {
+        assert.equal(result[0], 'ok');
+        if (first === 'refresh') {
+          assert.equal(
+            result[1],
+            '로그인 상태가 변경됐어요. 다시 로그인해 주세요.',
+          );
+          assert.deepEqual(draftTargets, [
+            'Bearer ' + jwt(1),
+            'Bearer ' + refreshedToken,
+          ]);
+          assert.equal(
+            await tabs[1].evaluate(() => localStorage.getItem('accessToken')),
+            refreshedToken,
+          );
+          assert.equal(await run(tabs[1], 'login'), 'ok');
+          assert.deepEqual(calls, ['refresh', 'login']);
+          assert.equal(cookies[1], 'refreshToken=refresh');
+        } else {
+          assert.match(result[1], /계정이 변경/);
+          const active = await tabs[1].evaluate(() =>
+            localStorage.getItem('accessToken'),
+          );
+          assert.equal(active, first === 'login' ? 'mock-B' : null);
+        }
+        return;
+      }
       if (checkRejection) {
         assert.notEqual(result[0], 'ok');
         const uncertain = fault === 'put-503';
@@ -595,7 +712,7 @@ for (const [first, second, expected, fault] of [
       if (expected.includes('refresh'))
         assert.deepEqual(draftTargets, [
           'Bearer ' + jwt(1),
-          'Bearer ' + jwt(2),
+          'Bearer ' + refreshedToken,
         ]);
     },
   );

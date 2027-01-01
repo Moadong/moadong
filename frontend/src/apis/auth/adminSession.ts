@@ -1,6 +1,10 @@
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { createUuid } from '@/utils/createUuid';
-import { AdminSessionChanged, AuthCheckUnavailable } from './authErrors';
+import {
+  AdminSessionChanged,
+  AuthCheckUnavailable,
+  type LoginRetryRequired,
+} from './authErrors';
 import { verifyToken } from './verifyToken';
 
 export { AdminSessionChanged, AuthCheckUnavailable } from './authErrors';
@@ -30,6 +34,23 @@ function subject(value: string | null): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+// 로그인 재시도 안내에만 사용한다. sub는 현재 탭에서만 비교하고 오류나 인계 기록에 남기지 않는다.
+export function loginRetrySnapshot() {
+  return {
+    epoch: localStorage.getItem(epochKey),
+    marker: localStorage.getItem(rotationKey),
+    subject: subject(localStorage.getItem(key)),
+  };
+}
+
+export function isCurrentLoginRetry(error: LoginRetryRequired) {
+  // 구버전 탭이 같은 토큰으로 다시 로그인하면 세션 번호는 그대로이고 마커만 사라진다.
+  return (
+    error.revision === sessionRevision() &&
+    error.marker === localStorage.getItem(rotationKey)
+  );
 }
 
 type RotationStatus = 'ready' | 'checking' | 'unavailable';
