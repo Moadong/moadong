@@ -219,3 +219,102 @@ it('폼 전환으로 닫힌 구독의 늦은 이벤트는 이전 캐시도 바�
   expect(client.getQueryData(key('F1'))).toEqual(info);
   expect(client.getQueryData(key('F2'))).toEqual(empty);
 });
+
+const emitDeclined = (memo: string) =>
+  act(() =>
+    subscribe.mock.calls[0][1].onStatusChange({
+      applicantId: asApplicantId('A3'),
+      applicationFormId: asApplicationFormId('F1'),
+      clubId: asClubId('C1'),
+      timestamp: '2027-03-08',
+      status: DECLINED,
+      memo,
+    }),
+  );
+
+it('재조회 중 마지막 SSE를 늦은 응답에 반영하고 다음 조회에는 남기지 않는다', async () => {
+  client.setQueryData(key('F1'), info);
+  let release!: (data: ApplicantsInfo) => void;
+  fetchList.mockReturnValueOnce(
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
+  const { result } = setup();
+  act(() => result.current.setSelectedFilter([DECLINED]));
+  const pending = client.invalidateQueries({ queryKey: key('F1') });
+  emitDeclined('첫 메모');
+  emitDeclined('새 메모');
+  await act(async () => {
+    release(info);
+    await pending;
+  });
+  expect(client.getQueryData(key('F1'))).toMatchObject({
+    accepted: 0,
+    declined: 1,
+    applicants: [{ status: DECLINED, memo: '새 메모' }],
+  });
+  await waitFor(() =>
+    expect(result.current.filteredApplicants).toHaveLength(1),
+  );
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: key('F1') });
+  });
+  expect(client.getQueryData(key('F1'))).toEqual(info);
+  expect(fetchList).toHaveBeenCalledTimes(2);
+});
+
+it('첫 조회 중 받은 SSE는 응답에 존재하는 지원자에게만 적용한다', async () => {
+  let release!: (data: ApplicantsInfo) => void;
+  fetchList.mockReturnValueOnce(
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
+  const { result } = setup();
+  emitDeclined('새 메모');
+  expect(client.getQueryData(key('F1'))).toBeUndefined();
+  release(info);
+  await waitFor(() =>
+    expect(result.current.applicantsData).toMatchObject({
+      accepted: 0,
+      declined: 1,
+      applicants: [{ memo: '새 메모' }],
+    }),
+  );
+  fetchList.mockResolvedValueOnce(empty);
+  const pending = client.invalidateQueries({ queryKey: key('F1') });
+  emitDeclined('다른 메모');
+  await act(async () => {
+    await pending;
+  });
+  expect(client.getQueryData(key('F1'))).toEqual(empty);
+});
+
+it('SSE만으로 재조회 실패를 해제하거나 빈 상태를 확정하지 않는다', async () => {
+  client.setQueryData(key('F1'), info);
+  const error = new Error('조회 실패');
+  fetchList.mockRejectedValueOnce(error);
+  const { result } = setup();
+  act(() => result.current.setSelectedFilter([ACCEPTED]));
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: key('F1') });
+  });
+  const dataUpdatedAt = client.getQueryState(key('F1'))?.dataUpdatedAt;
+  emitDeclined('새 메모');
+  expect(client.getQueryState(key('F1'))).toMatchObject({
+    error,
+    status: 'error',
+    isInvalidated: true,
+    dataUpdatedAt,
+    data: { declined: 1 },
+  });
+  await waitFor(() =>
+    expect(result.current.filteredApplicants).toHaveLength(0),
+  );
+  expect(result.current.emptyReason).toBeNull();
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: key('F1') });
+  });
+  expect(client.getQueryState(key('F1'))?.status).toBe('success');
+});
