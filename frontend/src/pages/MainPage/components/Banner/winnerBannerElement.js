@@ -5,7 +5,7 @@
  *   <winner-banner winners='[{"nickname":"달려라모아","score":1280}, ...]'></winner-banner>
  *   또는 element.winners = [{ nickname, score }, ...]
  *
- * - winners: 점수 높은 순으로 1~3명. 비어 있으면 배너를 숨긴다.
+ * - winners: 점수 높은 순으로 1~3명. 비어 있으면 "지금 달리면 바로 1등!" 빈 슬롯 장면을 그린다.
  * - 폭 500px 미만이면 모바일(750x400), 이상이면 웹(1288x345) 비율로 자동 전환.
  * - layout="web" | "mobile" 로 고정할 수 있다.
  * - element.replay() 로 처음부터 다시 재생.
@@ -280,11 +280,12 @@
     requestAnimationFrame(f);
   };
   const pad = (n) => String(n).padStart(5, '0');
+  const NICKNAME_MAX_LENGTH = 5;
   const truncate = (s, max) => {
     const chars = [...s];
     return chars.length > max ? chars.slice(0, max).join('') + '...' : s;
   };
-  const letters = (s, max = 6) => {
+  const letters = (s, max = NICKNAME_MAX_LENGTH) => {
     const t = truncate(s, max);
     return `<div class="t">${[...t].map((c, i) => `<i style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('')}</div>`;
   };
@@ -325,7 +326,7 @@
         const entry = list[r - 1];
         if (entry) {
           const { nickname, score } = entry;
-          return `<div class="co ${r === 1 ? 'w' : ''}" style="--k:${k};--c:${c};--h:${h}px;--w:${w}s"><div class="bx"><div><b>${r}등</b><div class="sc" ${r === 1 ? `data-n="${score}" data-w="400"` : ''}>${pad(score)}</div></div></div>${r === 1 ? cr() + twk() : ''}<div class="nk">${letters(nickname, 5)}</div></div>`;
+          return `<div class="co ${r === 1 ? 'w' : ''}" style="--k:${k};--c:${c};--h:${h}px;--w:${w}s"><div class="bx"><div><b>${r}등</b><div class="sc" ${r === 1 ? `data-n="${score}" data-w="400"` : ''}>${pad(score)}</div></div></div>${r === 1 ? cr() + twk() : ''}<div class="nk">${letters(nickname)}</div></div>`;
         }
         return `<div class="co ${r === 1 ? 'w' : ''}" style="--k:${k};--c:${c};--l:${l};--f:${f};--h:${h}px;--w:${w}s"><div class="slot"><div class="face"></div><div class="dash"></div><div class="q">?</div><div class="rk">${r}등</div></div></div>`;
       }).join('') +

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { USER_EVENT } from '@/constants/eventName';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import { useRunnerLeaderboard } from '@/hooks/Queries/useRunnerLeaderboard';
@@ -20,44 +20,46 @@ const RunnerBanner = ({ onImageLoad }: RunnerBannerProps) => {
   const handleLink = useNavigator();
   const trackEvent = useMixpanelTrack();
   const week = runnerWeekStart();
-  const { data: leaderboard } = useRunnerLeaderboard(week);
+  const { data: leaderboard, isError } = useRunnerLeaderboard(week);
   const containerRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<WinnerBannerElement | null>(null);
 
-  const winnersData = useMemo(() => {
-    if (!leaderboard) return null;
-    if (!leaderboard.length) return [];
-    return leaderboard
-      .filter((entry) => entry.rank <= 3)
-      .sort((a, b) => a.rank - b.rank)
-      .map(({ nickname, score }) => ({ nickname, score }));
-  }, [leaderboard]);
+  const winnersData = leaderboard
+    ? leaderboard
+        .filter((entry) => entry.rank <= 3)
+        .sort((a, b) => a.rank - b.rank)
+        .map(({ nickname, score }) => ({ nickname, score }))
+    : null;
 
   const champion = winnersData?.[0] ?? null;
 
-  const ensureBanner = useCallback(() => {
-    if (!containerRef.current) return null;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
     if (!bannerRef.current) {
       const el = document.createElement('winner-banner') as WinnerBannerElement;
-      containerRef.current.appendChild(el);
+      container.appendChild(el);
       bannerRef.current = el;
     }
-    return bannerRef.current;
-  }, []);
 
-  useEffect(() => {
-    const el = ensureBanner();
-    if (el && winnersData !== null) {
+    const el = bannerRef.current;
+    if (winnersData !== null) {
       el.winners = winnersData;
       onImageLoad?.();
     }
-  }, [winnersData, onImageLoad, ensureBanner]);
 
-  useEffect(() => {
     return () => {
+      el.remove();
       bannerRef.current = null;
     };
-  }, []);
+  }, [winnersData, onImageLoad]);
+
+  useEffect(() => {
+    if (isError) {
+      onImageLoad?.();
+    }
+  }, [isError, onImageLoad]);
 
   const handleClick = () => {
     trackEvent(USER_EVENT.RUNNER_BANNER_CLICKED, {
@@ -67,7 +69,23 @@ const RunnerBanner = ({ onImageLoad }: RunnerBannerProps) => {
     handleLink('/runner');
   };
 
-  return <Styled.Container ref={containerRef} onClick={handleClick} />;
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleClick();
+    }
+  };
+
+  return (
+    <Styled.Container
+      ref={containerRef}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      role='link'
+      tabIndex={0}
+      aria-label='러너 게임 하러 가기'
+    />
+  );
 };
 
 export default RunnerBanner;
