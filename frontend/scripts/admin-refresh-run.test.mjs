@@ -23,7 +23,17 @@ for (const [name, last, pass = false] of [
   ['실패', "test('last', () => { throw Error('failed'); });"],
   ['건너뜀', "test.skip('last', () => {});"],
   ['미구현', "test.todo('last');"],
-  ['취소', "test('last', () => new Promise(() => {}));"],
+  [
+    '취소',
+    `
+      const controller = new AbortController();
+      test('last', { signal: controller.signal }, () => {
+        // Node 24의 --test는 기본 취소 사유인 DOMException을 일반 실패로 집계한다.
+        setImmediate(() => controller.abort(new Error('cancelled')));
+        return new Promise(() => {});
+      });
+    `,
+  ],
   [
     '시간 초과',
     "test('last', { timeout: 10 }, () => new Promise(r => setTimeout(r, 100)));",
@@ -46,5 +56,9 @@ for (const [name, last, pass = false] of [
     assert.ifError(result.error);
     assert.match(result.stdout, /^TAP version 13/m);
     assert.equal(result.status, pass ? 0 : 1, result.stderr);
+    if (name === '취소') {
+      assert.match(result.stdout, /^# cancelled 1$/m);
+      assert.match(result.stdout, /^# fail 0$/m);
+    }
   });
 }
