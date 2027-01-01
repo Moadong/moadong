@@ -14,7 +14,9 @@ import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.TopicManagementResponse;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
+import java.net.URL;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import moadong.fcm.entity.FcmToken;
@@ -23,15 +25,21 @@ import moadong.fcm.service.StudentTopicCleanup;
 import moadong.fcm.util.FcmTopicResolver;
 import moadong.feedback.entity.Feedback;
 import moadong.feedback.entity.Letter;
+import moadong.feedback.service.FeedbackImageService;
 import moadong.global.config.MongoConfig;
 import moadong.global.config.properties.AwsProperties;
 import moadong.global.config.properties.FcmProperties;
 import moadong.global.config.properties.ServerProperties;
+import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
+import moadong.media.dto.UploadUrlRequest;
+import moadong.media.service.StudentImageUploadGuard;
+import moadong.media.service.StudentProfileImageService;
 import moadong.user.entity.StudentDeletionCleanup;
 import moadong.user.entity.StudentUser;
 import moadong.user.entity.enums.SocialProvider;
 import moadong.user.entity.enums.UserStatus;
+import moadong.user.repository.StudentUserRepository;
 import moadong.util.annotations.TestTypeConstants;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterAll;
@@ -43,6 +51,7 @@ import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
@@ -52,6 +61,9 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 @Tag(TestTypeConstants.INTEGRATION_TEST)
 class StudentAccountDeletionServiceTest {
@@ -171,7 +183,10 @@ class StudentAccountDeletionServiceTest {
     @Test
     void 이미지_삭제를_재시도하고_업로드_URL_만료_후_학생_소유_경로만_다시_확인한다() {
         mongo.remove(query(where("studentId").is(ID)), StudentFcmToken.class);
+        Instant beforeDeletion = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         service.delete(ID);
+        // 만료를 기록하기 전 발급된 URL도 기존 10분과 진행 중인 업로드 시간을 보장한다.
+        assertThat(pending().finalSweep()).isAfterOrEqualTo(beforeDeletion.plus(70, ChronoUnit.MINUTES));
         String profile = "student-profiles/" + ID + "/";
         String feedback = "feedback/" + ID + "/";
         when(storage.listObjectsV2(any(ListObjectsV2Request.class)))
@@ -191,6 +206,111 @@ class StudentAccountDeletionServiceTest {
         verify(storage).deleteObject(DeleteObjectRequest.builder().bucket("bucket").key(feedback + "two.jpg").build());
         verify(storage, times(2)).deleteObject(any(DeleteObjectRequest.class));
         assertThat(pending()).isNull();
+    }
+
+    @Test
+    void 계정_문서가_없는_익명_설치도_피드백_이미지를_올릴_수_있다() throws Exception {
+        var signer = mock(S3Presigner.class);
+        var signed = signedUntil(Instant.now().plusSeconds(600));
+        when(signer.presignPutObject(any(PutObjectPresignRequest.class))).thenReturn(signed);
+
+        var results = feedbackImages(signer).createUploadUrls("11111111-1111-4111-8111-111111111111",
+                List.of(new UploadUrlRequest("a.png", "image/png")), "127.0.0.1");
+
+        assertThat(results).singleElement().satisfies(result -> assertThat(result.success()).isTrue());
+    }
+
+    @Test
+    void 프로필_서명_중_탈퇴와_최종_정리가_끝나면_URL을_반환하지_않는다() {
+        var signer = mock(S3Presigner.class);
+        when(signer.presignPutObject(any(PutObjectPresignRequest.class))).thenAnswer(invocation -> {
+            withdrawAndFinishCleanup();
+            return signedUntil(Instant.now().plusSeconds(600));
+        });
+
+        assertThatThrownBy(() -> profileImages(signer).generateUploadUrl(ID, "a.png", "image/png"))
+                .isInstanceOfSatisfying(RestApiException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.STUDENT_USER_NOT_FOUND));
+        assertThat(mongo.findById(ID, StudentUser.class)).isNull();
+    }
+
+    @Test
+    void 피드백_서명_중_탈퇴와_최종_정리가_끝나면_URL을_반환하지_않는다() {
+        var signer = mock(S3Presigner.class);
+        when(signer.presignPutObject(any(PutObjectPresignRequest.class))).thenAnswer(invocation -> {
+            withdrawAndFinishCleanup();
+            return signedUntil(Instant.now().plusSeconds(600));
+        });
+
+        var results = feedbackImages(signer).createUploadUrls(ID,
+                List.of(new UploadUrlRequest("a.png", "image/png")), "127.0.0.1");
+        assertThat(results).singleElement().satisfies(result -> {
+            assertThat(result.success()).isFalse();
+            assertThat(result.presignedUrl()).isNull();
+            assertThat(result.failureReason()).isEqualTo(ErrorCode.STUDENT_USER_NOT_FOUND.getMessage());
+        });
+        assertThat(mongo.findById(ID, StudentUser.class)).isNull();
+    }
+
+    @Test
+    void 나중에_발급된_URL의_만료가_더_빨라도_가장_늦은_만료와_진행_중인_PUT을_기다린다() throws Exception {
+        mongo.remove(query(where("studentId").is(ID)), StudentFcmToken.class);
+        var signer = mock(S3Presigner.class);
+        Instant latestExpiry = Instant.now().truncatedTo(ChronoUnit.MILLIS).plusSeconds(1800);
+        var first = signedUntil(latestExpiry);
+        var second = signedUntil(latestExpiry.minusSeconds(600));
+        when(signer.presignPutObject(any(PutObjectPresignRequest.class))).thenReturn(first, second);
+
+        assertThat(profileImages(signer).generateUploadUrl(ID, "a.png", "image/png").success()).isTrue();
+        assertThat(feedbackImages(signer).createUploadUrls(ID,
+                List.of(new UploadUrlRequest("b.png", "image/png")), "127.0.0.1").get(0).success()).isTrue();
+        service.delete(ID);
+        when(storage.listObjectsV2(any(ListObjectsV2Request.class))).thenReturn(ListObjectsV2Response.builder().build());
+        worker.cleanup();
+
+        assertThat(pending().nextAttemptAt()).isEqualTo(latestExpiry.plus(1, ChronoUnit.HOURS));
+
+        // 첫 정리 때 보이지 않던 PUT이 완료된 뒤 최종 정리 시각으로 진행한다.
+        String key = "student-profiles/" + ID + "/late.png";
+        when(storage.listObjectsV2(any(ListObjectsV2Request.class))).thenReturn(
+                ListObjectsV2Response.builder().contents(S3Object.builder().key(key).build()).build(),
+                ListObjectsV2Response.builder().build());
+        mongo.updateFirst(query(where("_id").is(ID)), new Update().set("nextAttemptAt", Instant.EPOCH)
+                .set("finalSweep", Instant.EPOCH), StudentDeletionCleanup.class);
+        worker.cleanup();
+        verify(storage).deleteObject(DeleteObjectRequest.builder().bucket("bucket").key(key).build());
+        assertThat(pending()).isNull();
+    }
+
+    private void withdrawAndFinishCleanup() {
+        mongo.remove(query(where("studentId").is(ID)), StudentFcmToken.class);
+        service.delete(ID);
+        mongo.updateFirst(query(where("_id").is(ID)), new Update().set("nextAttemptAt", Instant.EPOCH)
+                .set("finalSweep", Instant.EPOCH), StudentDeletionCleanup.class);
+        when(storage.listObjectsV2(any(ListObjectsV2Request.class))).thenReturn(ListObjectsV2Response.builder().build());
+        worker.cleanup();
+        assertThat(pending()).isNull();
+    }
+
+    private PresignedPutObjectRequest signedUntil(Instant expiration) throws Exception {
+        var signed = mock(PresignedPutObjectRequest.class);
+        when(signed.url()).thenReturn(new URL("https://r2.example.com/upload"));
+        when(signed.expiration()).thenReturn(expiration);
+        return signed;
+    }
+
+    private StudentProfileImageService profileImages(S3Presigner signer) {
+        return new StudentProfileImageService(storage, signer,
+                new AwsProperties(null, new AwsProperties.S3("bucket", null, "https://cdn.example.com")),
+                new ServerProperties(null, null, null, new ServerProperties.FileUrl(200, 10)),
+                mock(StudentUserRepository.class), new StudentImageUploadGuard(mongo));
+    }
+
+    private FeedbackImageService feedbackImages(S3Presigner signer) {
+        return new FeedbackImageService(storage, signer,
+                new AwsProperties(null, new AwsProperties.S3("bucket", null, "https://cdn.example.com")),
+                new ServerProperties(null, null, null, new ServerProperties.FileUrl(200, 10)),
+                mock(StringRedisTemplate.class), new StudentImageUploadGuard(mongo));
     }
 
     private StudentDeletionCleanup pending() {

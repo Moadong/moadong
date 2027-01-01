@@ -3,6 +3,7 @@ package moadong.user.service;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashSet;
@@ -27,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudentAccountDeletionService {
+    // URL 만료 직전에 시작된 PUT이 완료될 수 있도록 마지막 정리까지 한 시간 더 기다린다.
+    private static final Duration IN_FLIGHT_UPLOAD_GRACE = Duration.ofHours(1);
+
     private final MongoTemplate mongoTemplate;
     private final ServerProperties serverProperties;
 
@@ -35,7 +39,8 @@ public class StudentAccountDeletionService {
     public void delete(String accountId) {
         var account = query(where("_id").is(accountId).and("status").is(UserStatus.ACTIVE)
                 .and("provider").ne(null).and("socialId").ne(null));
-        if (mongoTemplate.remove(account, StudentUser.class).getDeletedCount() != 1) {
+        StudentUser deleted = mongoTemplate.findAndRemove(account, StudentUser.class);
+        if (deleted == null) {
             throw new RestApiException(ErrorCode.STUDENT_USER_NOT_FOUND);
         }
 
@@ -57,8 +62,12 @@ public class StudentAccountDeletionService {
         }
 
         Instant now = Instant.now();
-        // 탈퇴 전에 발급받은 업로드 URL로 뒤늦게 올라오는 파일도 만료 후 다시 정리한다.
-        Instant finalSweep = now.plus(serverProperties.fileUrl().expirationTime(), ChronoUnit.MINUTES);
+        // 만료 시각 기록 전에 이미 발급된 URL도 기존 유효기간만큼 보호한다.
+        Instant expiresAt = now.plus(serverProperties.fileUrl().expirationTime(), ChronoUnit.MINUTES);
+        if (deleted.getImageUploadExpiresAt() != null && deleted.getImageUploadExpiresAt().isAfter(expiresAt)) {
+            expiresAt = deleted.getImageUploadExpiresAt();
+        }
+        Instant finalSweep = expiresAt.plus(IN_FLIGHT_UPLOAD_GRACE);
         mongoTemplate.insert(new StudentDeletionCleanup(accountId, clubs.isEmpty() ? null : device.getToken(),
                 clubs, finalSweep, now));
     }

@@ -14,6 +14,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -41,6 +42,8 @@ public class StudentUser {
     private String nickname;
 
     private String profileImageUrl;
+
+    private Instant imageUploadExpiresAt;
 
     @Builder.Default
     @NotNull

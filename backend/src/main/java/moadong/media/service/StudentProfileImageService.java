@@ -45,6 +45,7 @@ public class StudentProfileImageService {
     private final AwsProperties awsProperties;
     private final ServerProperties serverProperties;
     private final StudentUserRepository studentUserRepository;
+    private final StudentImageUploadGuard uploadGuard;
 
     private String normalizedViewEndpoint;
 
@@ -79,6 +80,7 @@ public class StudentProfileImageService {
                 .build();
 
         PresignedPutObjectRequest presignedRequest = s3Presigner.presignPutObject(presignRequest);
+        uploadGuard.recordExpiration(studentId, presignedRequest.expiration());
         String finalUrl = normalizedViewEndpoint + "/" + key;
 
         Map<String, String> requiredHeaders = new HashMap<>();

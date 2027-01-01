@@ -6,6 +6,7 @@ import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.media.dto.PresignedUploadResponse;
 import moadong.media.dto.UploadUrlRequest;
+import moadong.media.service.StudentImageUploadGuard;
 import moadong.util.annotations.UnitTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,9 @@ class FeedbackImageServiceTest {
     @Mock
     private StringRedisTemplate stringRedisTemplate;
 
+    @Mock
+    private StudentImageUploadGuard uploadGuard;
+
     private FeedbackImageService feedbackImageService;
 
     @BeforeEach
@@ -68,7 +72,7 @@ class FeedbackImageServiceTest {
                 new ServerProperties.FileUrl(200, 10));
 
         feedbackImageService = new FeedbackImageService(
-                s3Client, s3Presigner, awsProperties, serverProperties, stringRedisTemplate);
+                s3Client, s3Presigner, awsProperties, serverProperties, stringRedisTemplate, uploadGuard);
         ReflectionTestUtils.invokeMethod(feedbackImageService, "init");
     }
 
