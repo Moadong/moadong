@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import moadong.fcm.entity.StudentFcmToken;
+import moadong.global.util.JwtProvider.StudentBearer;
 import moadong.fcm.repository.StudentFcmTokenRepository;
 import moadong.fcm.repository.FcmTokenRepository;
 import moadong.fcm.util.FcmTopicResolver;
@@ -51,9 +52,12 @@ class StudentFcmMigrationTest {
     String phone = "phone-" + anonymous;
     String account;
 
+    private StudentBearer session;
+
     @BeforeEach
     void setUp() {
         account = users.save(StudentUser.builder().provider(SocialProvider.APPLE).socialId(anonymous).build()).getId();
+        session = new StudentBearer(account, null);
         service.rotateFcmToken(anonymous, phone);
         StudentFcmToken previous = devices.findByStudentId(anonymous).orElseThrow();
         previous.updateClubIds(List.of("A", "B"));
@@ -81,19 +85,19 @@ class StudentFcmMigrationTest {
         Instant later = Instant.now().plusSeconds(300);
         var job = mongo.insert(new StudentDeletionCleanup(anonymous, token, Set.of("B"), later, later));
         try {
-            assertThatThrownBy(() -> service.registerAccountDevice(account, token, null))
+            assertThatThrownBy(() -> service.registerAccountDevice(session, token, null))
                     .isInstanceOfSatisfying(RestApiException.class,
                             e -> assertThat(e.getErrorCode().getCode()).isEqualTo("901-8"));
             assertThatThrownBy(() -> service.rotateFcmToken(anonymous, token)).isInstanceOf(RestApiException.class);
             assertThatThrownBy(() -> legacy.saveFcmToken(token)).isInstanceOf(RestApiException.class);
             verifyNoInteractions(topics, firebase);
             assertThat(devices.findByToken(token)).isEmpty();
-            service.registerAccountDevice(account, "fresh-" + phone, null);
+            service.registerAccountDevice(session, "fresh-" + phone, null);
             assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C");
         } finally {
             mongo.remove(job);
         }
-        service.registerAccountDevice(account, token, null);
+        service.registerAccountDevice(session, token, null);
         assertThat(devices.findByToken(token).orElseThrow().getClubIds()).containsExactly("B", "C");
     }
 
@@ -143,8 +147,8 @@ class StudentFcmMigrationTest {
 
     @Test
     void mergeOnlyOnceAndKeepClubsAfterLogout() {
-        service.registerAccountDevice(account, phone, anonymous);
-        service.registerAccountDevice(account, phone, anonymous);
+        service.registerAccountDevice(session, phone, anonymous);
+        service.registerAccountDevice(session, phone, anonymous);
         assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C", "A");
         assertThat(users.findByStudentId(anonymous).orElseThrow().getCurrentFcmToken()).isNull();
         service.disconnectDevice(account, "stale");
@@ -152,13 +156,13 @@ class StudentFcmMigrationTest {
         service.disconnectDevice(account, phone);
         assertThat(devices.findByToken(phone)).isEmpty();
         assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C", "A");
-        service.registerAccountDevice(account, "new-" + phone, null);
+        service.registerAccountDevice(session, "new-" + phone, null);
         assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C", "A");
     }
 
     @Test
     void invalidatedDeviceKeepsAccountSelection() {
-        service.registerAccountDevice(account, phone, anonymous);
+        service.registerAccountDevice(session, phone, anonymous);
         tx.deleteUnregisteredStudentFcmToken(phone);
         assertThat(devices.findByToken(phone)).isEmpty();
         assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C", "A");
@@ -166,7 +170,7 @@ class StudentFcmMigrationTest {
 
     @Test
     void changedDeviceDoesNotClaimByUuid() {
-        var result = service.registerAccountDevice(account, "rotated-" + phone, anonymous);
+        var result = service.registerAccountDevice(session, "rotated-" + phone, anonymous);
         assertThat(result.previousDeviceMatched()).isFalse();
         assertThat(service.getSubscribedClubs(anonymous).clubIds()).containsExactly("A", "B");
         assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C");
@@ -174,10 +178,10 @@ class StudentFcmMigrationTest {
 
     @Test
     void rejectUnverifiedClaimAndKeepBothOnFailure() {
-        assertThatThrownBy(() -> service.registerAccountDevice(account, phone, UUID.randomUUID().toString()))
+        assertThatThrownBy(() -> service.registerAccountDevice(session, phone, UUID.randomUUID().toString()))
                 .isInstanceOf(RestApiException.class);
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            service.registerAccountDevice(account, phone, anonymous);
+            service.registerAccountDevice(session, phone, anonymous);
             tx.setRollbackOnly();
         });
         verifyNoInteractions(worker, topics);

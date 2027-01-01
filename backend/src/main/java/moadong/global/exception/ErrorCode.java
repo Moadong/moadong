@@ -148,6 +148,8 @@ public enum ErrorCode {
     HIDDEN_EVENT_INVALID_SOURCE(HttpStatus.BAD_REQUEST, "971-2", "숨김 처리할 수 없는 이벤트 소스입니다."),
 
     // 980xx: 소셜 로그인 오류
+    APPLE_NOTIFICATION_INVALID(HttpStatus.UNAUTHORIZED, "980-5", "유효하지 않은 Apple 계정 알림입니다."),
+    APPLE_KEYS_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "980-6", "Apple 공개키를 조회하지 못했습니다."),
     SOCIAL_OAUTH_TOKEN_FAILED(HttpStatus.BAD_REQUEST, "980-1", "소셜 로그인 토큰 교환에 실패했습니다."),
     SOCIAL_OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "980-2", "소셜 로그인 사용자 정보 조회에 실패했습니다."),
     STUDENT_ACCOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "980-4", "가입한 소셜 계정으로 다시 인증해 주세요."),

@@ -39,6 +39,10 @@ public class StudentUser {
 
     private String socialId;
 
+    // Apple이 서명한 인증·연결 해제 시각을 밀리초로 통일한다. 기존 계정은 두 값이 모두 없다.
+    private Long appleAuthenticatedAt;
+    private Long appleRevokedAt;
+
     private String nickname;
 
     private String profileImageUrl;
@@ -69,6 +73,16 @@ public class StudentUser {
 
     @Builder.Default
     private List<String> disconnectedClubIds = new ArrayList<>();
+
+    // 재로그인 뒤 이전 해제 알림이 처음 도착해도 그 시점에 존재하던 세션만 끝낸다.
+    public void revokeAppleSessions(long eventTime) {
+        appleRevokedAt = eventTime;
+        if (appleAuthenticatedAt != null && appleAuthenticatedAt <= eventTime) appleAuthenticatedAt = null;
+        if (refreshTokens != null) {
+            refreshTokens.removeIf(token -> token.getAppleAuthenticatedAt() == null
+                    || token.getAppleAuthenticatedAt() <= eventTime);
+        }
+    }
 
     public void disconnectDevice(List<String> clubs) {
         disconnectedClubIds = new ArrayList<>(clubs);
