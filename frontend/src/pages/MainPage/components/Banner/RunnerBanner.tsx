@@ -41,10 +41,10 @@ const RunnerBanner = ({ onImageLoad }: RunnerBannerProps) => {
     leaderboard?.length === 0 && !isFetching && !isPaused && !isError;
   const winnersData =
     hasRanking || confirmedEmpty
-      ? leaderboard
-          .filter((entry) => entry.rank <= 3)
+      ? (leaderboard
+          ?.filter((entry) => entry.rank <= 3)
           .sort((a, b) => a.rank - b.rank)
-          .map(({ nickname, score }) => ({ nickname, score }))
+          .map(({ nickname, score }) => ({ nickname, score })) ?? null)
       : null;
 
   const champion = winnersData?.[0] ?? null;
