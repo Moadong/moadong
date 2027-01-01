@@ -53,6 +53,8 @@ public enum ErrorCode {
 
     // 701xx: 토큰 관련 오류
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "701-1", "유효하지 않은 토큰입니다."),
+    REFRESH_STATE_CHANGED(HttpStatus.CONFLICT, "701-3", "로그인 상태가 변경됐어요. 계정을 다시 확인해주세요."),
+    REFRESH_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "701-4", "로그인 상태를 확인할 수 없습니다. 잠시 후 다시 시도해주세요."),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "701-2", "토큰이 만료되었습니다."),
 
     // 702xx: 비밀번호 정책

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.mock;
 import static org.mockito.BDDMockito.verify;
 import static org.mockito.BDDMockito.when;
+import static org.mockito.Mockito.never;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -71,7 +72,7 @@ public class UserLoginTest {
         UserLoginRequest request = new UserLoginRequest("testUser", "password");
         String mockClubId = "clubId";
         Club mockClub = mock(Club.class);
-        User mockUser = new User();
+        User mockUser = User.builder().id("admin-id").userId("testUser").password("hash").build();
         CustomUserDetails userDetails = new CustomUserDetails(mockUser);
         long refreshTokenExpiredTime = 1123L;
 
@@ -82,8 +83,9 @@ public class UserLoginTest {
         when(mockClub.getId()).thenReturn(mockClubId);
         when(userRepository.findUserByUserId(any())).thenReturn(Optional.of(mockUser));
         when(jwtProvider.generateAccessToken(any())).thenReturn("accessToken123");
-        when(jwtProvider.generateRefreshToken(any()))
-                .thenReturn(new RefreshToken("refreshToken123", Date.from(Instant.now().plusSeconds(refreshTokenExpiredTime))));
+        RefreshToken session = new RefreshToken("refreshToken123", Date.from(Instant.now().plusSeconds(refreshTokenExpiredTime)));
+        when(jwtProvider.generateRefreshToken("testUser")).thenReturn(session);
+        when(userRepository.appendSession("admin-id", "hash", session)).thenReturn(1L);
         when(cookieMaker.makeRefreshTokenCookie(any())).thenReturn(ResponseCookie.from("refreshToken", "refreshToken123").build());
 
 
@@ -93,7 +95,8 @@ public class UserLoginTest {
         assertEquals("accessToken123", result.accessToken());
         assertEquals(mockClubId, result.clubId());
 
-        verify(userRepository).save(any(User.class));
+        verify(userRepository).appendSession("admin-id", "hash", session);
+        verify(userRepository, never()).save(any(User.class));
         assertTrue(realHttpServletResponse.getHeader("Set-Cookie").contains("refreshToken=refreshToken123"));
     }
 
@@ -116,14 +119,24 @@ public class UserLoginTest {
     @Test
     void 로그아웃_시에_저장된_리프레시_토큰을_제거한다() {
         String refreshToken = "refreshToken123";
-        User user = new User();
-        user.addRefreshToken(new RefreshToken(refreshToken, Date.from(Instant.now().plusSeconds(3600))));
-        when(userRepository.findUserByRefreshTokens_Token(refreshToken)).thenReturn(Optional.of(user));
+        User owner = User.builder().id("admin-id").userId("testUser").build();
+        when(jwtProvider.extractAdminRefreshSubject(refreshToken)).thenReturn("testUser");
+        when(userRepository.findSessionOwner("testUser", refreshToken)).thenReturn(Optional.of(owner));
+        when(userRepository.revokeSession("admin-id", refreshToken)).thenReturn(1L);
 
         userCommandService.logoutUser(refreshToken);
 
-        assertTrue(user.getRefreshTokens().isEmpty());
-        verify(userRepository).save(user);
+        verify(userRepository).revokeSession("admin-id", refreshToken);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void 최초_조회에서_세션이_없으면_로그아웃을_시도하지_않는다() {
+        when(jwtProvider.extractAdminRefreshSubject("missing")).thenReturn("testUser");
+        when(userRepository.findSessionOwner("testUser", "missing")).thenReturn(Optional.empty());
+        RestApiException error = assertThrows(RestApiException.class, () -> userCommandService.logoutUser("missing"));
+        assertEquals(ErrorCode.TOKEN_INVALID, error.getErrorCode());
+        verify(userRepository, never()).revokeSession(any(), any());
     }
 
     @Test
