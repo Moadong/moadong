@@ -213,7 +213,7 @@ it('갱신 대기 중 검증된 다른 탭의 토큰을 재사용한다', async 
   const rev = sessionRevision();
   let enter!: () => void;
   const lock = jest.fn(
-    (_name: string, run: () => Promise<unknown>) =>
+    (_name: string, _options: LockOptions, run: () => Promise<unknown>) =>
       new Promise((resolve) => {
         enter = () => resolve(run());
       }),
@@ -352,17 +352,19 @@ it.each(['rotation', 'switch', 'logout'] as const)(
   async (mode) => {
     const rev = sessionRevision();
     let propagated!: Promise<void>;
-    const lock = jest.fn((_name: string, run: () => Promise<unknown>) => {
-      // 잠금을 얻었지만 아직 이 탭의 저장소에는 이전 토큰이 보인다.
-      propagated = new Promise<void>((resolve) => {
-        setTimeout(() => {
-          if (mode === 'rotation') change(next);
-          else change(mode === 'switch' ? jwt('B', 1) : null, false);
-          resolve();
-        }, 0);
-      });
-      return run();
-    });
+    const lock = jest.fn(
+      (_name: string, _options: LockOptions, run: () => Promise<unknown>) => {
+        // 잠금을 얻었지만 아직 이 탭의 저장소에는 이전 토큰이 보인다.
+        propagated = new Promise<void>((resolve) => {
+          setTimeout(() => {
+            if (mode === 'rotation') change(next);
+            else change(mode === 'switch' ? jwt('B', 1) : null, false);
+            resolve();
+          }, 0);
+        });
+        return run();
+      },
+    );
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
       value: { request: lock },

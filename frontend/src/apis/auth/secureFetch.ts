@@ -1,6 +1,12 @@
-import { refreshAccessToken } from '@/apis/auth/refreshAccessToken';
-import { fetchWithTimeout } from '@/apis/utils/fetchWithTimeout';
-import { NetworkError } from '@/errors';
+import {
+  refreshAccessToken,
+  RefreshConflict,
+  RefreshRejected,
+} from '@/apis/auth/refreshAccessToken';
+import {
+  DEFAULT_TIMEOUT_MS,
+  fetchWithTimeout,
+} from '@/apis/utils/fetchWithTimeout';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
 import {
   AdminSessionChanged,
@@ -15,7 +21,8 @@ import {
   startSession,
   verifiedOwner,
 } from './adminSession';
-import { withRefreshLock } from './refreshLock';
+import { observeRefresh, refreshSnapshot } from './refreshHandoff';
+import { withAdminAuthLock, type AssertHeld } from './refreshLock';
 import { verifyToken } from './verifyToken';
 
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -25,23 +32,36 @@ let pending: { revision: number; promise: Promise<number> } | undefined;
 async function refreshCurrent(
   revision: number,
   previous: string | null,
+  handoff: ReturnType<typeof observeRefresh>,
+  assertHeld: AssertHeld,
   expectedClubId?: string,
 ) {
   // 다른 탭에서 이미 검증된 갱신이 끝났다면 늦은 성공·실패로 덮어쓰지 않는다.
   const replaced = async () =>
     (await currentSessionToken(revision)) !== previous;
-  if (await replaced()) return revision;
+  if (await handoff.reuse(revision, previous)) return revision;
+  if (!assertSessionAndCheckStartingToken(revision, previous)) return revision;
   let fresh: string;
   try {
+    assertHeld(DEFAULT_TIMEOUT_MS);
+    handoff.announce();
     fresh = await refreshAccessToken();
   } catch (error) {
     if (await replaced()) return revision;
-    if (error instanceof NetworkError || error instanceof AuthCheckUnavailable)
+    if (!(error instanceof RefreshRejected || error instanceof RefreshConflict))
       throw error;
+    // 701-3은 갱신 성공을 보장하지 않는다. 401도 이전 쿠키가 먼저 교체된 경우일 수 있다.
+    if (
+      (error instanceof RefreshConflict || error.status === 401) &&
+      (await handoff.reuse(revision, previous, true))
+    )
+      return revision;
+    if (error instanceof RefreshConflict) throw error;
     if (!assertSessionAndCheckStartingToken(revision, previous))
       return revision;
+    assertHeld();
     startSession(null);
-    throw new Error('REFRESH_FAILED: ' + (error as Error).message);
+    throw error;
   }
   if (await replaced()) return revision;
   // 공개 상세에서 소유자 확인과 일반 요청의 401이 겹쳐도 다른 계정의 토큰을 먼저 설치하지 않는다.
@@ -52,6 +72,7 @@ async function refreshCurrent(
     // 소유자가 불명확한 갱신은 새 세션이다. 이전 토큰으로 시작한 계정 조회 결과를 버린다.
     if (!assertSessionAndCheckStartingToken(revision, previous))
       return revision;
+    assertHeld();
     startSession(fresh);
     return sessionRevision();
   }
@@ -65,8 +86,46 @@ async function refreshCurrent(
   if (await replaced()) return revision;
   if (!assertSessionAndCheckStartingToken(revision, previous)) return revision;
   if (!valid) throw new AdminSessionChanged();
+  assertHeld();
   confirmOwner(revision, owner);
-  rotateToken(revision, fresh);
+  const marker = rotateToken(revision, fresh);
+  await handoff.publish(marker, previous === fresh);
+  return revision;
+}
+
+// 호출 시점에는 잠금을 보유하지 않아야 한다. 비밀번호 PUT과 일반 요청이 같은 갱신을 공유한다.
+export async function refreshAfter401(
+  revision: number,
+  accessToken: string | null,
+  snapshot: ReturnType<typeof refreshSnapshot>,
+  expectedClubId?: string,
+) {
+  // 한 세션의 동시 401은 갱신을 공유한다. 늦게 온 401은 이미 갱신된 토큰을 사용한다.
+  const current = await currentSessionToken(revision);
+
+  if (current === accessToken) {
+    if (pending?.revision !== revision) {
+      const handoff = observeRefresh(snapshot);
+      pending = {
+        revision,
+        promise: withAdminAuthLock(
+          (assertHeld) =>
+            refreshCurrent(
+              revision,
+              accessToken,
+              handoff,
+              assertHeld,
+              expectedClubId,
+            ),
+          'refresh',
+        ).finally(() => {
+          handoff.close();
+          if (pending?.revision === revision) pending = undefined;
+        }),
+      };
+    }
+    return pending.promise;
+  }
   return revision;
 }
 
@@ -100,6 +159,7 @@ export const secureFetch = async (
   const { expectedClubId, expectedRevision, ...init } = options;
   const revision = expectedRevision ?? sessionRevision();
   const accessToken = await currentSessionToken(revision);
+  const snapshot = refreshSnapshot();
   const send = (token: string | null, active = revision) => {
     assertSession(active);
     const headers = new Headers(init.headers);
@@ -137,24 +197,14 @@ export const secureFetch = async (
     }
   }
 
-  // 한 세션의 동시 401은 갱신을 공유한다. 늦게 온 401은 이미 갱신된 토큰을 사용한다.
-  const current = await currentSessionToken(revision);
-  let active = revision;
-  if (current === accessToken) {
-    if (pending?.revision !== revision) {
-      pending = {
-        revision,
-        promise: withRefreshLock(() =>
-          refreshCurrent(revision, accessToken, expectedClubId),
-        ).finally(() => {
-          if (pending?.revision === revision) pending = undefined;
-        }),
-      };
-    }
-    const refreshed = await pending.promise;
-
-    if (!expectedClubId && expectedRevision === undefined) active = refreshed;
-  }
+  const refreshed = await refreshAfter401(
+    revision,
+    accessToken,
+    snapshot,
+    expectedClubId,
+  );
+  const active =
+    !expectedClubId && expectedRevision === undefined ? refreshed : revision;
   const next = await currentSessionToken(active);
   if (expectedClubId && !verifiedOwner()) {
     if (!next || !(await verifyToken(next, expectedClubId)))

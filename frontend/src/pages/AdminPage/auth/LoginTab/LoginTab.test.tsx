@@ -2,7 +2,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { login } from '@/apis/auth';
-import { startSession } from '@/apis/auth/adminSession';
+import { sessionRevision, startSession } from '@/apis/auth/adminSession';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { useAdminClubStore } from '@/store/useAdminClubStore';
 import { theme } from '@/styles/theme';
@@ -28,18 +28,14 @@ it.each(['성공', '실패'])(
   '#2715 이전 로그인 %s 응답이 새 계정의 정보와 안내를 덮어쓰지 않는다',
   async (outcome) => {
     jest.spyOn(window, 'alert').mockImplementation(() => {});
+    const previous = sessionRevision();
     let finish!: () => void;
     jest.mocked(login).mockImplementationOnce(
       () =>
         new Promise((resolve, reject) => {
           finish = () => {
             if (outcome === '실패') reject(new Error('이전 로그인 오류'));
-            else
-              resolve({
-                accessToken: 'previous',
-                clubId: 'previous-club',
-                allowedPersonalInformation: true,
-              });
+            else resolve(previous);
           };
         }),
     );

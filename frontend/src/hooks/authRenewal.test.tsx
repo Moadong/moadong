@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import fetchMock from 'jest-fetch-mock';
 import { startSession } from '@/apis/auth/adminSession';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -60,11 +60,24 @@ describe.each(['갱신', '소유자 확인'])('#2715 %s 중 일시적인 오류'
 it.each([401, 403])(
   '#2715 갱신이 %i로 거절되면 기존 인증을 해제한다',
   async (status) => {
-    fetchMock.mockResponseOnce('{}', { status });
-    const { result } = renderHook(() => useAuth());
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.isAuthenticated).toBe(false);
-    expect(useAdminClubStore.getState().clubId).toBeNull();
-    expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBeNull();
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockResponseOnce('{}', { status });
+      const { result } = renderHook(() => useAuth());
+      // Web Locks와 IndexedDB가 없는 환경에서 임대와 저장소 전파 대기 후 요청한다.
+      await act(async () => jest.advanceTimersByTimeAsync(350));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      if (status === 401) {
+        expect(result.current.isLoading).toBe(true);
+        expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('expired');
+        await act(async () => jest.advanceTimersByTimeAsync(800));
+      }
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.isAuthenticated).toBe(false);
+      expect(useAdminClubStore.getState().clubId).toBeNull();
+      expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   },
 );

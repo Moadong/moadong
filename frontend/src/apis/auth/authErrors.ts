@@ -9,3 +9,10 @@ export class AdminSessionChanged extends Error {
     super('계정이 변경됐어요. 편집하던 계정으로 다시 로그인해 주세요.');
   }
 }
+
+export class LoginStateError extends AuthCheckUnavailable {
+  constructor(readonly revision: number) {
+    super();
+    this.message = '로그인 정보를 저장하지 못했어요. 다시 로그인해 주세요.';
+  }
+}
