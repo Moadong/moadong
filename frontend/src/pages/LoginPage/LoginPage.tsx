@@ -10,6 +10,7 @@ const LoginPage = () => {
   const navigate = useNavigate();
 
   const handleSocialLogin = (provider: OAuthProvider) => {
+    sessionStorage.removeItem(STORAGE_KEYS.STUDENT_APP_STATE);
     sessionStorage.setItem(STORAGE_KEYS.STUDENT_OAUTH_PROVIDER, provider);
     window.location.href = getStudentOAuthUrl(provider);
   };
@@ -40,9 +41,10 @@ const LoginPage = () => {
                 provider='google'
                 onClick={() => handleSocialLogin('google')}
               />
-              {/* Apple 로그인 미구현 - 추후 활성화
-              <SocialLoginButton provider='apple' onClick={() => {}} />
-              */}
+              <SocialLoginButton
+                provider='apple'
+                onClick={() => handleSocialLogin('apple')}
+              />
             </Styled.ButtonList>
             <Styled.AdminLoginButton onClick={handleAdminLoginClick}>
               관리자 로그인

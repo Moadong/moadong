@@ -70,6 +70,10 @@ export const colors = {
     black: '#111111',
   },
 
+  shadow: {
+    dropdown: 'rgb(0 0 0 / 10%)',
+  },
+
   // Neutral Color : 텍스트/라인/배경용 무채색
   gray: {
     50: '#FAFAFA',

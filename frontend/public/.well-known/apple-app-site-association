@@ -5,6 +5,11 @@
       {
         "appID": "2QMK9GBWN6.com.moadong.moadong",
         "paths": [
+          "NOT /login/*",
+          "NOT /callback/*",
+          "NOT /admin/*",
+          "NOT /account/delete",
+          "NOT /account/delete/",
           "/*"
         ]
       }

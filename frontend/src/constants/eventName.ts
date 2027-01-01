@@ -53,6 +53,8 @@ export const USER_EVENT = {
   APP_DOWNLOAD_BANNER_CLICKED: 'App Download Banner Clicked',
   /** 배너 좌우 이동 버튼 클릭 */
   BANNER_NAVIGATION_CLICKED: 'Banner Navigation Clicked',
+  /** 러너 게임 동적 배너 클릭 (메인 → /runner 이동) */
+  RUNNER_BANNER_CLICKED: 'Runner Banner Clicked',
 
   // 헤더·상단 바 네비게이션
   /** 뒤로가기 버튼 클릭 */

@@ -1,6 +1,12 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, useRoutes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useRoutes,
+} from 'react-router-dom';
 import * as Sentry from '@sentry/react';
+import { subscribeStudentSession } from '@/apis/auth/studentSession';
 import { ContentErrorBoundary } from '@/components/common/ErrorBoundary';
 import Spinner from '@/components/common/Spinner/Spinner';
 import AppLayout from '@/layouts/AppLayout';
@@ -16,6 +22,10 @@ const ApplicationFormPage = lazy(
 );
 const GoogleCallbackPage = lazy(
   () => import('@/pages/CallbackPage/GoogleCallbackPage'),
+);
+const AppLoginPage = lazy(() => import('@/pages/LoginPage/AppLoginPage'));
+const StudentWithdrawalPage = lazy(
+  () => import('@/pages/StudentWithdrawalPage/StudentWithdrawalPage'),
 );
 const StudentOAuthCallbackPage = lazy(
   () => import('@/pages/CallbackPage/StudentOAuthCallbackPage'),
@@ -91,6 +101,17 @@ const useSentryRoutes = Sentry.wrapUseRoutesV7(useRoutes);
 // 여기서 받지 않으면 GlobalBoundary의 전체 화면 스피너가 앱 전체를 덮었다가 내용으로 바뀌어
 // 레이아웃이 밀린다. 페이지는 원래 데이터가 오기 전 빈 화면이라 같은 모습으로 맞춘다.
 const AppRoutes = () => {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (pathname !== '/onboarding/profile' && !pathname.startsWith('/feedback'))
+      return;
+    return subscribeStudentSession((change) => {
+      if (change === 'expired') navigate('/login', { replace: true });
+      if (change === 'external') navigate('/', { replace: true });
+    });
+  }, [navigate, pathname]);
+
   const routes = useSentryRoutes([
     /* 바텀 네비게이션이 있는 일반 웹 페이지 */
     {
@@ -350,6 +371,14 @@ const AppRoutes = () => {
     {
       path: '/callback/google',
       element: <GoogleCallbackPage />,
+    },
+    {
+      path: '/login/app',
+      element: <AppLoginPage />,
+    },
+    {
+      path: '/account/delete',
+      element: <StudentWithdrawalPage />,
     },
     {
       path: '/login/callback',

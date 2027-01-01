@@ -49,7 +49,7 @@ export const getRunnerLeaderboard = async (): Promise<
   RunnerLeaderboardEntry[]
 > => {
   const response = await fetchWithTimeout(
-    `${API_BASE_URL}/api/runner/leaderboard/this-week`,
+    `${API_BASE_URL}/api/runner/leaderboard`,
   );
   const data = await handleResponse<RunnerLeaderboardEntry[]>(
     response,

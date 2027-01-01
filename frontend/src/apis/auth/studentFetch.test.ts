@@ -97,81 +97,169 @@ describe('studentFetch', () => {
   });
 
   describe('401 재시도', () => {
-    it('OAuth 토큰이 거부되면 localStorage에서 제거하고 에러를 던진다', async () => {
-      localStorage.setItem(
-        STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-        'oauth-token',
-      );
-      fetchMock.mockResolvedValueOnce(jsonResponse({}, 401));
+    const key = STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN;
+    const url = '/api/student/profile';
+    const old = tokenWithSubject('student-a');
+    const fresh = old + '-renewed';
+    const other = tokenWithSubject('student-b');
+    const unauthorized = () => jsonResponse({}, 401);
 
-      await expect(studentFetch('/api/student/feedback/sent')).rejects.toThrow(
-        'STUDENT_OAUTH_EXPIRED',
-      );
-      expect(
-        localStorage.getItem(STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN),
-      ).toBeNull();
-    });
+    it('OAuth 401은 쿠키로 갱신하고 원래 요청을 새 토큰으로 한 번만 보낸다', async () => {
+      localStorage.setItem(key, old);
+      const init = {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: '닉네임' }),
+      };
+      fetchMock
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(issued(fresh));
 
-    it('OAuth 만료 후 후속 요청은 익명 신원으로 전환하지 않고 에러를 던진다', async () => {
-      localStorage.setItem(
-        STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-        'oauth-token',
+      expect((await studentFetch(url, init)).ok).toBe(true);
+      expect(fetchMock.mock.calls[1][0]).toBe(
+        'http://localhost:3000/auth/student/oauth/refresh',
       );
-      window.__MOADONG_STUDENT_TOKEN__ = 'app-token';
-      localStorage.setItem(STORAGE_KEYS.STUDENT_ACCESS_TOKEN, 'web-token');
-      fetchMock.mockResolvedValueOnce(jsonResponse({}, 401));
-
-      await expect(studentFetch('/api/student/feedback/sent')).rejects.toThrow(
-        'STUDENT_OAUTH_EXPIRED',
+      expect(fetchMock.mock.calls[1][1]).toMatchObject({
+        method: 'POST',
+        credentials: 'include',
+      });
+      expect(authHeaderOf(fetchMock.mock.calls[1])).toBeNull();
+      expect(fetchMock.mock.calls[2][0]).toBe(url);
+      expect(fetchMock.mock.calls[2][1]).toMatchObject({
+        method: 'PATCH',
+        body: init.body,
+      });
+      expect(headersOf(fetchMock.mock.calls[2]).get('Content-Type')).toBe(
+        'application/json',
       );
+      expect(authHeaderOf(fetchMock.mock.calls[2])).toBe('Bearer ' + fresh);
+      expect(localStorage.getItem(key)).toBe(fresh);
 
-      // 후속 요청은 fetch 호출 없이 같은 에러를 던져야 한다
-      await expect(
-        studentFetch('/api/student/feedback/received'),
-      ).rejects.toThrow('STUDENT_OAUTH_EXPIRED');
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      jest.resetModules();
+      fetchMock.mockClear();
+      await (await import('./studentFetch')).studentFetch(url);
+      expect(authHeaderOf(fetchMock.mock.calls[0])).toBe('Bearer ' + fresh);
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('OAuth 만료 후 재로그인하면 새 토큰으로 정상 요청한다', async () => {
-      localStorage.setItem(
-        STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-        'oauth-token',
+    it('동시 401과 늦게 도착한 401 모두 한 번 갱신한 토큰을 쓴다', async () => {
+      localStorage.setItem(key, old);
+      let release!: (r: Response) => void;
+      const delayed = new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+      fetchMock
+        .mockReturnValueOnce(delayed)
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(issued(fresh));
+      const late = studentFetch(url);
+      await Promise.all([
+        studentFetch(url),
+        studentFetch('/api/student/feedback/sent'),
+      ]);
+      release(unauthorized());
+      await late;
+      expect(fetchMock.mock.calls.slice(4).map(authHeaderOf)).toEqual(
+        Array(3).fill('Bearer ' + fresh),
       );
-      fetchMock.mockResolvedValueOnce(jsonResponse({}, 401));
-      await expect(studentFetch('/api/student/feedback/sent')).rejects.toThrow(
-        'STUDENT_OAUTH_EXPIRED',
-      );
-
-      // 재로그인: 다른 값의 새 토큰이 저장됨
-      localStorage.setItem(
-        STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-        'new-oauth-token',
-      );
-      fetchMock.mockClear();
-
-      await studentFetch('/api/student/feedback/received');
-
-      expect(authHeaderOf(fetchMock.mock.calls[0])).toBe(
-        'Bearer new-oauth-token',
-      );
+      expect(fetchMock).toHaveBeenCalledTimes(7);
     });
 
-    it('병렬 요청이 이미 OAuth 토큰을 제거했어도 같은 토큰으로 401이 오면 에러를 던진다', async () => {
-      // 첫 번째 요청이 이미 OAuth 토큰을 만료 처리해 localStorage에서 제거했음
-      localStorage.setItem(
-        STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-        'oauth-token',
-      );
-      fetchMock.mockResolvedValueOnce(jsonResponse({}, 401));
-      await expect(studentFetch('/api/student/feedback/sent')).rejects.toThrow(
+    it.each([401, 403])(
+      '갱신이 %i로 거부되면 재로그인 전까지 앱 및 익명 토큰을 쓰지 않는다',
+      async (status) => {
+        localStorage.setItem(key, old);
+        window.__MOADONG_STUDENT_TOKEN__ = 'app-token';
+        localStorage.setItem(STORAGE_KEYS.STUDENT_ACCESS_TOKEN, 'web-token');
+        fetchMock
+          .mockResolvedValueOnce(unauthorized())
+          .mockResolvedValueOnce(jsonResponse({}, status));
+
+        await expect(studentFetch(url)).rejects.toThrow(
+          'STUDENT_OAUTH_EXPIRED',
+        );
+        expect(localStorage.getItem(key)).toBeNull();
+        await expect(studentFetch(url)).rejects.toThrow(
+          'STUDENT_OAUTH_EXPIRED',
+        );
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        localStorage.setItem(key, other);
+        await studentFetch(url);
+        expect(authHeaderOf(fetchMock.mock.calls[2])).toBe('Bearer ' + other);
+      },
+    );
+
+    it('갱신 이후에도 401이면 재귀 호출 없이 만료 처리한다', async () => {
+      localStorage.setItem(key, old);
+      fetchMock
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(issued(fresh))
+        .mockResolvedValueOnce(unauthorized());
+      await expect(studentFetch(url)).rejects.toThrow('STUDENT_OAUTH_EXPIRED');
+      expect(localStorage.getItem(key)).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it.each(['offline', '503', 'empty'])(
+      '갱신 실패(%s) 시 세션을 보존해 다음 요청에서 복구한다',
+      async (cause) => {
+        localStorage.setItem(key, old);
+        fetchMock.mockResolvedValueOnce(unauthorized());
+        if (cause === 'offline')
+          fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+        else
+          fetchMock.mockResolvedValueOnce(
+            jsonResponse({}, cause === '503' ? 503 : 200),
+          );
+        await expect(studentFetch(url)).rejects.toThrow();
+        expect(localStorage.getItem(key)).toBe(old);
+        fetchMock
+          .mockResolvedValueOnce(unauthorized())
+          .mockResolvedValueOnce(issued(fresh));
+        await studentFetch(url);
+        expect(localStorage.getItem(key)).toBe(fresh);
+      },
+    );
+
+    it('쿠키의 계정이 다르면 새 토큰을 저장하거나 변경 요청을 재전송하지 않는다', async () => {
+      localStorage.setItem(key, old);
+      fetchMock
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(issued(other));
+      await expect(studentFetch(url, { method: 'PATCH' })).rejects.toThrow(
         'STUDENT_OAUTH_EXPIRED',
       );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(localStorage.getItem(key)).toBeNull();
+    });
 
-      // 병렬로 진행 중이던 요청도 같은 OAuth 토큰으로 401을 받은 상황:
-      // expiredOauthToken 덕분에 익명으로 전환하지 않고 에러를 던진다
-      await expect(
-        studentFetch('/api/student/feedback/received'),
-      ).rejects.toThrow('STUDENT_OAUTH_EXPIRED');
+    it.each([null, other])(
+      '갱신 중 로그아웃 또는 계정 전환이 일어나면 늦은 성공을 버린다 (%#)',
+      async (next) => {
+        localStorage.setItem(key, old);
+        fetchMock
+          .mockResolvedValueOnce(unauthorized())
+          .mockImplementationOnce(async () => {
+            if (next) localStorage.setItem(key, next);
+            else localStorage.removeItem(key);
+            return issued(fresh);
+          });
+        await expect(studentFetch(url)).rejects.toThrow();
+        expect(localStorage.getItem(key)).toBe(next);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('로그아웃 후 도착한 OAuth 401을 익명 재발급으로 보내지 않는다', async () => {
+      localStorage.setItem(key, old);
+      fetchMock.mockImplementationOnce(async () => {
+        localStorage.removeItem(key);
+        return unauthorized();
+      });
+      await expect(studentFetch(url)).rejects.toThrow();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('저장된 익명 토큰이 거부되면 재발급해 다시 보낸다', async () => {
@@ -300,4 +388,40 @@ describe('studentFetch', () => {
       },
     );
   });
+});
+
+it('로그인된 앱에서 401이면 웹 쿠키와 익명 발급을 건너뛰고 같은 앱 계정으로 재시도한다', async () => {
+  const old = tokenWithSubject('account');
+  const next = old + '2';
+  const bridge = window as Window & { __MOADONG_APP_SESSION__?: boolean };
+  bridge.__MOADONG_APP_SESSION__ = true;
+  window.__MOADONG_STUDENT_TOKEN__ = old;
+  localStorage.setItem(STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN, 'stale');
+  window.ReactNativeWebView = {
+    postMessage: jest.fn((raw) => {
+      const { requestId } = JSON.parse(raw);
+      window.dispatchEvent(
+        new CustomEvent('moadong:session', {
+          detail: { requestId, token: next },
+        }),
+      );
+    }),
+  };
+  fetchMock
+    .mockResolvedValueOnce(jsonResponse({}, 401))
+    .mockResolvedValueOnce(jsonResponse({}));
+  try {
+    await studentFetch('/api/student/profile');
+    expect(fetchMock.mock.calls.map(authHeaderOf)).toEqual([
+      'Bearer ' + old,
+      'Bearer ' + next,
+    ]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/student/profile',
+      '/api/student/profile',
+    ]);
+  } finally {
+    delete bridge.__MOADONG_APP_SESSION__;
+    delete window.ReactNativeWebView;
+  }
 });

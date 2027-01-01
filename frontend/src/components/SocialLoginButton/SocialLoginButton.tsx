@@ -6,6 +6,7 @@ import * as Styled from './SocialLoginButton.styles';
 
 interface SocialLoginButtonProps {
   provider: Provider;
+  label?: string;
   onClick: () => void;
 }
 
@@ -17,8 +18,12 @@ const PROVIDER_CONFIG: Record<Provider, { icon: string; label: string }> = {
   apple: { icon: appleIcon, label: 'Apple로 로그인하기' },
 };
 
-const SocialLoginButton = ({ provider, onClick }: SocialLoginButtonProps) => {
-  const { icon, label } = PROVIDER_CONFIG[provider];
+const SocialLoginButton = ({
+  provider,
+  onClick,
+  label = PROVIDER_CONFIG[provider].label,
+}: SocialLoginButtonProps) => {
+  const { icon } = PROVIDER_CONFIG[provider];
 
   return (
     <Styled.SocialButton $provider={provider} onClick={onClick}>

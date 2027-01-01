@@ -1,7 +1,19 @@
 import { handleResponse } from '@/apis/utils/apiHelpers';
-import { fetchWithTimeout } from '@/apis/utils/fetchWithTimeout';
+import {
+  fetchJsonWithTimeout,
+  fetchWithTimeout,
+} from '@/apis/utils/fetchWithTimeout';
 import API_BASE_URL from '@/constants/api';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { inStudentApp, logoutApp, requestAppToken } from './appSession';
+import {
+  currentStudentToken,
+  expireStudentSession,
+  readStudentLogin,
+  rotateStudentToken,
+  studentSubject,
+  withStudentCookieLock,
+} from './studentSession';
 
 declare global {
   interface Window {
@@ -20,19 +32,8 @@ const UUID_V4 =
  * 같은 신원을 다시 발급받을 수 있다. 값의 진위는 어차피 서버가 판단한다.
  */
 const getTokenSubject = (token: string) => {
-  try {
-    const payload = token.split('.')[1];
-    if (!payload) return undefined;
-
-    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const { sub } = JSON.parse(
-      atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')),
-    );
-
-    return typeof sub === 'string' && UUID_V4.test(sub) ? sub : undefined;
-  } catch {
-    return undefined;
-  }
+  const sub = studentSubject(token);
+  return sub && UUID_V4.test(sub) ? sub : undefined;
 };
 
 /**
@@ -89,39 +90,46 @@ const issueStudentTokenOnce = (sub?: string) => {
  */
 let rejectedInjectedToken: string | undefined;
 
-/**
- * 서버가 거부한 OAuth 토큰.
- * OAuth 401 이후 localStorage에서 제거되더라도 이 값으로 만료된 토큰을 식별해,
- * 병렬 요청이나 후속 요청이 익명 신원으로 전환되지 않도록 막는다.
- * 사용자가 재로그인해 새 OAuth 토큰이 저장되면 자동으로 해제된다.
- */
-let expiredOauthToken: string | undefined;
+let pending: { token: string; promise: Promise<string> } | undefined;
 
-/**
- * 토큰 우선순위:
- * 1. 소셜 로그인 토큰 — 로그인한 사용자
- * 2. 앱 주입 토큰 (injectedToken) — 소셜 전환 전 앱 사용자. FCM 연결 유지를 위해 보존.
- *    앱이 injectedToken으로 FCM을 등록하므로, 소셜 필수 전환 전까지 제거하면 안 된다.
- * 3. localStorage UUID — 웹 사용자
- * 4. 신규 발급
- */
-const getStudentToken = async () => {
-  const oauthToken = localStorage.getItem(
-    STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-  );
-  if (oauthToken) {
-    // 재로그인으로 새 토큰이 저장되면 만료 상태를 해제한다
-    if (expiredOauthToken && oauthToken !== expiredOauthToken) {
-      expiredOauthToken = undefined;
-    }
-    return oauthToken;
+async function refreshStudentToken(previous: string) {
+  // 다른 탭이 잠금을 먼저 받아 갱신했을 수 있다.
+  const current = currentStudentToken(previous);
+  if (current !== previous) return current;
+
+  const { response, body } = await fetchJsonWithTimeout<{
+    data?: { accessToken?: unknown };
+  }>(`${API_BASE_URL}/auth/student/oauth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+
+  const latest = currentStudentToken(previous);
+  if (latest !== previous) return latest;
+  if (response.status === 401 || response.status === 403) {
+    expireStudentSession(previous);
   }
-
-  // OAuth가 활성 상태였다가 만료됐으면 재로그인 전까지 다른 신원으로 전환하지 않는다
-  if (expiredOauthToken !== undefined) {
-    throw new Error('STUDENT_OAUTH_EXPIRED');
+  const next = body?.data?.accessToken;
+  if (!response.ok || typeof next !== 'string' || !next.trim()) {
+    throw new Error('학생 로그인 갱신에 실패했습니다.');
   }
+  return rotateStudentToken(previous, next);
+}
 
+function refreshStudentTokenOnce(token: string) {
+  if (pending?.token !== token) {
+    const promise = withStudentCookieLock(() =>
+      refreshStudentToken(token),
+    ).finally(() => {
+      if (pending?.promise === promise) pending = undefined;
+    });
+    pending = { token, promise };
+  }
+  return pending.promise;
+}
+
+// 앱은 FCM에 연결된 주입 토큰을 우선하고, 웹은 기존 익명 신원을 유지한다.
+const getAnonymousToken = async () => {
   const injectedToken = window.__MOADONG_STUDENT_TOKEN__;
 
   return (
@@ -147,28 +155,38 @@ export const studentFetch = async (
   init?: RequestInit,
   timeoutMs?: number,
 ): Promise<Response> => {
-  const token = await getStudentToken();
+  const send = (token: string) =>
+    fetchWithTimeout(input, withAuthorization(init, token), timeoutMs);
 
-  const response = await fetchWithTimeout(
-    input,
-    withAuthorization(init, token),
-    timeoutMs,
-  );
-
-  if (response.status !== 401) return response;
-
-  // OAuth 토큰이 만료된 경우 — 제거하고 재로그인을 유도한다.
-  // studentFetch는 refresh 흐름이 없어서 만료된 채로 두면 요청마다 401이 반복된다.
-  const oauthToken = localStorage.getItem(
-    STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN,
-  );
-  // 병렬 요청이 이미 OAuth 토큰을 제거했을 수 있으므로 expiredOauthToken도 확인한다
-  if (token === oauthToken || token === expiredOauthToken) {
-    expiredOauthToken = token;
-    if (oauthToken)
-      localStorage.removeItem(STORAGE_KEYS.STUDENT_LOGIN_ACCESS_TOKEN);
-    throw new Error('STUDENT_OAUTH_EXPIRED');
+  // 응답 시점에는 로그아웃했을 수 있어 최초 요청의 신원을 기준으로 분기한다.
+  if (inStudentApp() && !window.__MOADONG_STUDENT_TOKEN__) {
+    window.__MOADONG_STUDENT_TOKEN__ = await requestAppToken(false);
   }
+  const oauthToken = readStudentLogin();
+  if (oauthToken) {
+    const response = await send(oauthToken);
+    const current = currentStudentToken(oauthToken);
+    if (response.status !== 401) return response;
+
+    const refreshed =
+      current === oauthToken
+        ? inStudentApp()
+          ? rotateStudentToken(oauthToken, await requestAppToken(true))
+          : await refreshStudentTokenOnce(oauthToken)
+        : current;
+    const token = currentStudentToken(refreshed);
+    const retry = await send(token);
+    currentStudentToken(token);
+    if (retry.status === 401) {
+      if (inStudentApp()) logoutApp();
+      expireStudentSession(token);
+    }
+    return retry;
+  }
+
+  const token = await getAnonymousToken();
+  const response = await send(token);
+  if (response.status !== 401) return response;
 
   // 주입 토큰이 거부된 경우 — 저장분은 앱과 무관한 옛 토큰이라 재시도해도 같이 실패한다.
   // 재시도 없이 새로 발급한다.
@@ -188,9 +206,5 @@ export const studentFetch = async (
       ? storedToken
       : await issueStudentTokenOnce(getTokenSubject(token));
 
-  return fetchWithTimeout(
-    input,
-    withAuthorization(init, reissuedToken),
-    timeoutMs,
-  );
+  return send(reissuedToken);
 };

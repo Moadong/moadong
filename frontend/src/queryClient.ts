@@ -8,6 +8,7 @@ import {
   subscribeRotation,
   subscribeSession,
 } from '@/apis/auth/adminSession';
+import { subscribeStudentSession } from '@/apis/auth/studentSession';
 import { queryKeys } from '@/constants/queryKeys';
 import { HttpError } from '@/errors';
 
@@ -90,4 +91,10 @@ subscribeSession(() => {
   queryClient.removeQueries({
     predicate: ({ queryKey }) => isAdminQuery(queryKey),
   });
+});
+
+// 프로필과 우체통 키에는 학생 ID가 없으므로, 계정이 바뀔 때만 비운다.
+subscribeStudentSession(() => {
+  queryClient.removeQueries({ queryKey: queryKeys.studentProfile.all });
+  queryClient.removeQueries({ queryKey: queryKeys.feedback.all });
 });

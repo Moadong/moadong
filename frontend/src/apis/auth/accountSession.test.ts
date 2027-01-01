@@ -148,7 +148,10 @@ it.each(['refresh', 'find/club'])(
   async (path) => {
     jest.useFakeTimers();
     let signal: AbortSignal | undefined;
-    const lock = jest.fn((_name: string, run: () => Promise<unknown>) => run());
+    const lock = jest.fn(
+      (_name: string, _options: LockOptions, run: () => Promise<unknown>) =>
+        run(),
+    );
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
       value: { request: lock },
@@ -170,7 +173,9 @@ it.each(['refresh', 'find/club'])(
         return reply({}, 401);
       });
       const result = secureFetch('/expired').catch((error) => error);
-      await jest.advanceTimersByTimeAsync(10020);
+      await jest.advanceTimersByTimeAsync(300);
+      expect(signal?.aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(10000);
       expect(signal?.aborted).toBe(true);
       expect(await result).toBeInstanceOf(Error);
       expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('A');
@@ -180,7 +185,7 @@ it.each(['refresh', 'find/club'])(
         .mockResolvedValueOnce(reply({ clubId: owner }))
         .mockResolvedValueOnce(reply({}));
       const retry = secureFetch('/retry');
-      await jest.advanceTimersByTimeAsync(20);
+      await jest.advanceTimersByTimeAsync(300);
       expect((await retry).status).toBe(200);
       expect(lock).toHaveBeenCalledTimes(2);
     } finally {

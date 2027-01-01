@@ -1,6 +1,6 @@
 import { NetworkError } from '@/errors';
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_TIMEOUT_MS = 10_000;
 
 /**
  * AbortController 기반 타임아웃을 붙인 fetch 래퍼.
@@ -19,15 +19,17 @@ export const fetchWithTimeout = (
 export const fetchJsonWithTimeout = <T>(
   input: RequestInfo | URL,
   init: RequestInit,
+  readErrorStatuses: readonly number[] = [],
 ) =>
   fetchAndReadWithTimeout(input, init, DEFAULT_TIMEOUT_MS, async (response) => {
-    const body: T | null = response.ok
-      ? await response.json().catch(() => null)
-      : null;
+    const body: T | null =
+      response.ok || readErrorStatuses.includes(response.status)
+        ? await response.json().catch(() => null)
+        : null;
     return { response, body };
   });
 
-async function fetchAndReadWithTimeout<T>(
+export async function fetchAndReadWithTimeout<T>(
   input: RequestInfo | URL,
   init: RequestInit,
   timeoutMs: number,
@@ -49,7 +51,11 @@ async function fetchAndReadWithTimeout<T>(
 
   try {
     const response = await fetch(input, { ...init, signal: controller.signal });
-    return await read(response);
+    const result = await read(response);
+    // 본문 파서가 중단 예외를 빈 응답으로 처리해도 시간 초과를 성공으로 반환하지 않는다.
+    if (controller.signal.aborted)
+      throw new DOMException('timeout', 'AbortError');
+    return result;
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       // 호출부의 의도된 취소는 타임아웃이 아니므로 원본 에러를 그대로 전파한다.

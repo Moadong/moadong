@@ -61,3 +61,13 @@ it('#2715 현재 계정 로그아웃이 성공하면 토큰과 관리자 정보�
   expect(useAdminClubStore.getState().clubId).toBeNull();
   expect(window.alert).not.toHaveBeenCalled();
 });
+
+it('이전 화면에서 로그아웃을 눌러도 전환된 계정의 쿠키를 보내지 않는다', async () => {
+  const { result } = renderHook(useLogout, { wrapper: MemoryRouter });
+  startSession('next', 'next-club');
+  await act(async () => {
+    await result.current.handleLogout();
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('next');
+});

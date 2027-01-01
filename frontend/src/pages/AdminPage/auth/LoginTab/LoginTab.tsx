@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login } from '@/apis/auth';
-import { sessionRevision, startSession } from '@/apis/auth/adminSession';
+import { isCurrentLoginRetry, sessionRevision } from '@/apis/auth/adminSession';
+import { LoginRetryRequired, LoginStateError } from '@/apis/auth/authErrors';
 import moadong_name_logo from '@/assets/images/logos/moadong_name_logo.svg';
 import Button from '@/components/common/Button/Button';
 import Header from '@/components/common/Header/Header';
 import InputField from '@/components/common/InputField/InputField';
 import { ADMIN_EVENT, PAGE_VIEW } from '@/constants/eventName';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
 import useAuth from '@/hooks/useAuth';
-import { useAdminClubId } from '@/store/useAdminClubStore';
 import * as Styled from './LoginTab.styles';
 
 const LoginTab = () => {
@@ -24,7 +23,6 @@ const LoginTab = () => {
   const navigate = useNavigate();
 
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const { setClubId } = useAdminClubId();
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
@@ -32,26 +30,24 @@ const LoginTab = () => {
     }
   }, [authLoading, isAuthenticated, navigate]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (form: HTMLFormElement) => {
     if (loading) return;
     setLoading(true);
     const revision = sessionRevision();
     try {
-      const loginData = await login(userId, password);
-      if (revision !== sessionRevision()) return;
-      if (!loginData) {
-        throw new Error('로그인 응답이 없습니다.');
-      }
-      startSession(loginData.accessToken, loginData.clubId);
-      localStorage.setItem(
-        STORAGE_KEYS.HAS_CONSENTED_PERSONAL_INFO,
-        JSON.stringify(loginData.allowedPersonalInformation),
-      );
-      setClubId(loginData.clubId);
+      const completed = await login(userId, password);
+      if (completed !== sessionRevision()) return;
       alert('로그인 성공! 관리자 페이지로 이동합니다.');
       navigate('/admin');
     } catch (error: unknown) {
-      if (revision !== sessionRevision()) return;
+      if (error instanceof LoginRetryRequired) {
+        if (form.isConnected && isCurrentLoginRetry(error))
+          alert(error.message);
+        return;
+      }
+      const failed =
+        error instanceof LoginStateError ? error.revision : revision;
+      if (failed !== sessionRevision()) return;
       console.error('로그인 실패:', error);
       let errorMessage =
         '로그인에 실패했습니다. 아이디 또는 비밀번호를 확인해주세요.';
@@ -77,7 +73,7 @@ const LoginTab = () => {
           <Styled.LoginForm
             onSubmit={(e) => {
               e.preventDefault();
-              handleLogin();
+              handleLogin(e.currentTarget);
             }}
           >
             <Styled.InputFieldsContainer>
