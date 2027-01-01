@@ -41,7 +41,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, StudentUserRepository students) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, StudentUserRepository studentUserRepository) throws Exception {
         http
             .cors(httpSecurityCorsConfigurer -> {})
             .csrf(csrf -> csrf.disable())
@@ -50,7 +50,7 @@ public class SecurityConfig {
                 .anyRequest().permitAll()
             );
 
-        http.addFilterBefore(new StudentJwtAuthenticationFilter(jwtProvider, students), UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(new StudentJwtAuthenticationFilter(jwtProvider, studentUserRepository), UsernamePasswordAuthenticationFilter.class);
         http.addFilterBefore(new JwtAuthenticationFilter(jwtProvider, userDetailsService), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

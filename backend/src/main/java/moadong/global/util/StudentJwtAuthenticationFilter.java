@@ -19,12 +19,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 public class StudentJwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final StudentUserRepository students;
+    private final StudentUserRepository studentUserRepository;
     private final JwtProvider jwtProvider;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public StudentJwtAuthenticationFilter(JwtProvider jwtProvider, StudentUserRepository students) {
-        this.students = students;
+    public StudentJwtAuthenticationFilter(JwtProvider jwtProvider, StudentUserRepository studentUserRepository) {
+        this.studentUserRepository = studentUserRepository;
         this.jwtProvider = jwtProvider;
     }
 
@@ -53,7 +53,7 @@ public class StudentJwtAuthenticationFilter extends OncePerRequestFilter {
             String studentId = jwtProvider.extractStudentBearerSubject(token);
             // 익명 설치는 UUID이고 계정 문서가 없다. 탈퇴한 소셜 계정은 JWT가 만료되기 전에도 차단한다.
             if (!studentId.matches(RegexConstants.UUID_V4)
-                    && !students.existsByIdAndStatusAndProviderNotNull(studentId, UserStatus.ACTIVE)) {
+                    && !studentUserRepository.existsByIdAndStatusAndProviderNotNull(studentId, UserStatus.ACTIVE)) {
                 throw new RestApiException(ErrorCode.TOKEN_INVALID);
             }
             var auth = new UsernamePasswordAuthenticationToken(studentId, null, List.of());
