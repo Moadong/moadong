@@ -12,13 +12,14 @@ const runner = fileURLToPath(
 );
 const cases = `
   import { test } from 'node:test';
-  for (let i = 1; i <= 37; i++) test('case ' + i, () => {});
+  for (let i = 1; i <= 50; i++) test('case ' + i, () => {});
 `;
 
 for (const [name, last, pass = false] of [
-  ['38건 통과', "test('last', () => {});", true],
+  ['51건 통과', "test('last', () => {});", true],
+  ['52건 통과', "test('extra', () => {}); test('last', () => {});", true],
   ['검사 미등록', null],
-  ['37건만 실행', ''],
+  ['50건만 실행', ''],
   ['실패', "test('last', () => { throw Error('failed'); });"],
   ['건너뜀', "test.skip('last', () => {});"],
   ['미구현', "test.todo('last');"],
