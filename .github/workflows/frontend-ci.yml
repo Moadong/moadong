@@ -98,10 +98,10 @@ jobs:
           if ! git diff --quiet "$base" HEAD -- \
             .github/workflows/frontend-ci.yml 'frontend/package*.json' frontend/config \
             'frontend/scripts/service-*.mjs' frontend/scripts/{chrome-report,local-pretendard}.mjs \
-            frontend/src/components/common/{SearchBox,SearchField,Modal,ConfirmModal,Button,BottomSheet,ResponsiveSheet} \
+            frontend/src/components/common/{Header,SearchBox,SearchField,Modal,ConfirmModal,Button,BottomSheet,ResponsiveSheet} \
             frontend/src/pages/AdminPage/tabs/{ApplicantsTab,CalendarSyncTab} \
             frontend/src/pages/{MainPage,FeedbackPage} frontend/src/styles \
-            frontend/src/hooks/{useApplicant,useFocusTrap,useTopmostEscape,Queries/useApplicants}'*' \
+            frontend/src/hooks/{useApplicant,useDevice,useFocusTrap,useTopmostEscape,Queries/applicantStatus,Queries/useApplicants}'*' \
             frontend/src/store/useSearchStore.ts frontend/src/utils/filterAndSortApplicants.ts; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
