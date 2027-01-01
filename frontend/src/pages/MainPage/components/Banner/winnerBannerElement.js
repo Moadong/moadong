@@ -220,7 +220,13 @@
         dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const r = c.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) return;
+      if (
+        r.bottom < 0 ||
+        r.top > innerHeight ||
+        r.right < 0 ||
+        r.left > innerWidth
+      )
+        return;
       if (e > 1200 && !popped) {
         popped = 1;
         popper(W * (mob ? 0.06 : 0.2), 1);
