@@ -66,6 +66,13 @@ describe('useTopmostEscape', () => {
     expect(closeOuter).not.toHaveBeenCalled();
 
     rerender(<Nested inner={false} />);
+    fireEvent.keyDown(document, {
+      key: 'Escape',
+      code: 'Escape',
+      repeat: true,
+    });
+    expect(closeOuter).not.toHaveBeenCalled();
+    fireEvent.keyUp(document, { key: 'Escape', code: 'Escape' });
     pressEscape();
     expect(closeOuter).toHaveBeenCalledTimes(1);
     expect(closeInner).toHaveBeenCalledTimes(1);
