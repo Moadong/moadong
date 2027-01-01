@@ -3,26 +3,37 @@ package moadong.fcm.service;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.google.api.core.ApiFutures;
+import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.messaging.TopicManagementResponse;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import moadong.fcm.entity.StudentFcmToken;
 import moadong.fcm.repository.StudentFcmTokenRepository;
-import moadong.global.exception.ErrorCode;
+import moadong.fcm.repository.FcmTokenRepository;
+import moadong.fcm.util.FcmTopicResolver;
 import moadong.global.exception.RestApiException;
 import moadong.user.entity.StudentDeletionCleanup;
 import moadong.user.entity.StudentUser;
 import moadong.user.entity.enums.SocialProvider;
 import moadong.user.repository.StudentUserRepository;
+import moadong.user.service.StudentDeletionCleanupScheduler;
 import moadong.util.annotations.IntegrationTest;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
 @IntegrationTest
 class StudentFcmMigrationTest {
+    @Autowired FcmTokenRepository legacyDevices;
+    @Autowired FcmTopicResolver resolver;
+    @Autowired FirebaseMessaging firebase;
+    @MockBean StudentDeletionCleanupScheduler scheduler;
     @Autowired StudentFcmTokenService service;
     @Autowired FcmTxService tx;
     @Autowired FcmService legacy;
@@ -63,10 +74,10 @@ class StudentFcmMigrationTest {
         try {
             assertThatThrownBy(() -> service.registerAccountDevice(account, token, null))
                     .isInstanceOfSatisfying(RestApiException.class,
-                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FCMTOKEN_CONFLICT));
+                            e -> assertThat(e.getErrorCode().getCode()).isEqualTo("901-8"));
             assertThatThrownBy(() -> service.rotateFcmToken(anonymous, token)).isInstanceOf(RestApiException.class);
             assertThatThrownBy(() -> legacy.saveFcmToken(token)).isInstanceOf(RestApiException.class);
-            verifyNoInteractions(topics);
+            verifyNoInteractions(topics, firebase);
             assertThat(devices.findByToken(token)).isEmpty();
             service.registerAccountDevice(account, "fresh-" + phone, null);
             assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C");
@@ -75,6 +86,50 @@ class StudentFcmMigrationTest {
         }
         service.registerAccountDevice(account, token, null);
         assertThat(devices.findByToken(token).orElseThrow().getClubIds()).containsExactly("B", "C");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void 구버전_두_경로는_대기중인_해지를_완료한_후_같은_토큰을_등록한다(boolean legacyApi) {
+        String token = "reused-" + legacyApi + phone;
+        var job = mongo.insert(new StudentDeletionCleanup(anonymous, token, Set.of("old"),
+                Instant.now().plusSeconds(300), Instant.EPOCH));
+        when(firebase.unsubscribeFromTopicAsync(List.of(token), resolver.resolveTopic("old")))
+                .thenReturn(ApiFutures.immediateFuture(mock(TopicManagementResponse.class)));
+        try {
+            if (legacyApi) {
+                legacy.saveFcmToken(token);
+                assertThat(legacyDevices.findFcmTokenByToken(token).orElseThrow().getClubIds()).isEmpty();
+            } else {
+                service.rotateFcmToken(anonymous, token);
+                assertThat(devices.findByToken(token).orElseThrow().getClubIds()).containsExactly("A", "B");
+            }
+            verify(firebase).unsubscribeFromTopicAsync(List.of(token), resolver.resolveTopic("old"));
+            var pending = mongo.findById(anonymous, StudentDeletionCleanup.class);
+            assertThat(pending.token()).isNull();
+            assertThat(pending.finalSweep()).isNotNull();
+        } finally {
+            mongo.remove(job);
+            legacyDevices.deleteFcmTokenByToken(token);
+        }
+    }
+
+    @Test
+    void 구버전_요청에서_해지에_실패하면_기기와_재시도_정보를_보존한다() {
+        String token = "failed-" + phone;
+        var job = mongo.insert(new StudentDeletionCleanup(anonymous, token, Set.of("old"),
+                Instant.now().plusSeconds(300), Instant.EPOCH));
+        when(firebase.unsubscribeFromTopicAsync(List.of(token), resolver.resolveTopic("old")))
+                .thenReturn(ApiFutures.immediateFailedFuture(new IllegalStateException()));
+        try {
+            assertThatThrownBy(() -> service.rotateFcmToken(anonymous, token))
+                    .isInstanceOfSatisfying(RestApiException.class,
+                            e -> assertThat(e.getErrorCode().getCode()).isEqualTo("901-8"));
+            assertThat(devices.findByStudentId(anonymous).orElseThrow().getToken()).isEqualTo(phone);
+            assertThat(mongo.findById(anonymous, StudentDeletionCleanup.class).token()).isEqualTo(token);
+        } finally {
+            mongo.remove(job);
+        }
     }
 
     @Test

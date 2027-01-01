@@ -44,7 +44,7 @@ public class StudentFcmTokenService {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
 
-        registrationGuard.checkAvailable(newFcmToken);
+        registrationGuard.prepareLegacyRegistration(newFcmToken);
         // 기존 익명 앱이 로그인 계정에 연결된 기기를 가져가지 못하게 한다.
         studentFcmTokenRepository.findByToken(newFcmToken)
                 .filter(device -> !studentId.equals(device.getStudentId()))

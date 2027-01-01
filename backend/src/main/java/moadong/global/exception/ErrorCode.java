@@ -76,6 +76,7 @@ public enum ErrorCode {
     APPLICANT_NOT_FOUND(HttpStatus.NOT_FOUND, "900-2", "지원서가 존재하지 않습니다."),
     
     // 901xx: FCM 관련 오류
+    FCMTOKEN_CLEANUP_PENDING(HttpStatus.CONFLICT, "901-8", "이전 계정의 알림을 정리하고 있습니다. 잠시 후 다시 시도해 주세요."),
     FCMTOKEN_CONFLICT(HttpStatus.CONFLICT, "901-3", "다른 사용자에게 연결된 기기입니다."),
     FCMTOKEN_NOT_FOUND(HttpStatus.NOT_FOUND, "901-1", "존재하지 않는 토큰입니다."),
     FCMTOKEN_SUBSCRIBE_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "901-2", "동아리 구독중에 오류가 발생 하였습니다."),

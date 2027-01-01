@@ -24,7 +24,7 @@ public class FcmService {
 
     @Transactional
     public void saveFcmToken(String token) {
-        registrationGuard.checkAvailable(token);
+        registrationGuard.prepareLegacyRegistration(token);
         FcmToken existToken = fcmTokenRepository.findFcmTokenByToken(token).orElse(null);
 
         if (existToken == null) {

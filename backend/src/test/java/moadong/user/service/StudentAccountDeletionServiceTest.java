@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 import moadong.fcm.entity.FcmToken;
 import moadong.fcm.entity.StudentFcmToken;
+import moadong.fcm.service.StudentTopicCleanup;
 import moadong.fcm.util.FcmTopicResolver;
 import moadong.feedback.entity.Feedback;
 import moadong.feedback.entity.Letter;
@@ -88,7 +89,8 @@ class StudentAccountDeletionServiceTest {
     void prepare() {
         var topics = new FcmTopicResolver();
         ReflectionTestUtils.setField(topics, "activeProfile", "test");
-        worker = new StudentDeletionCleanupScheduler(mongo, firebase, topics, new FcmProperties(5), storage,
+        var cleanup = new StudentTopicCleanup(mongo, firebase, topics, new FcmProperties(5));
+        worker = new StudentDeletionCleanupScheduler(mongo, cleanup, storage,
                 new AwsProperties(null, new AwsProperties.S3("bucket", null, null)));
         mongo.getDb().drop();
         mongo.insert(StudentUser.builder().id(ID).provider(SocialProvider.APPLE).socialId("subject").build());

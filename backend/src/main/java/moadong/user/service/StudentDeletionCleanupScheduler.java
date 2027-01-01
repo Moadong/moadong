@@ -3,21 +3,12 @@ package moadong.user.service;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
-import com.google.api.core.ApiFutures;
-import com.google.firebase.messaging.FirebaseMessaging;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import moadong.fcm.entity.FcmToken;
-import moadong.fcm.entity.StudentFcmToken;
-import moadong.fcm.util.FcmTopicResolver;
+import moadong.fcm.service.StudentTopicCleanup;
 import moadong.global.config.properties.AwsProperties;
-import moadong.global.config.properties.FcmProperties;
 import moadong.user.entity.StudentDeletionCleanup;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -33,9 +24,7 @@ import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 @RequiredArgsConstructor
 public class StudentDeletionCleanupScheduler {
     private final MongoTemplate mongoTemplate;
-    private final FirebaseMessaging firebaseMessaging;
-    private final FcmTopicResolver fcmTopicResolver;
-    private final FcmProperties fcmProperties;
+    private final StudentTopicCleanup studentTopicCleanup;
     private final S3Client s3Client;
     private final AwsProperties awsProperties;
 
@@ -51,7 +40,7 @@ public class StudentDeletionCleanupScheduler {
             if (job == null) return;
 
             var claimed = query(where("_id").is(job.accountId()).and("nextAttemptAt").is(retryAt));
-            boolean unsubscribed = unsubscribe(job);
+            boolean unsubscribed = studentTopicCleanup.unsubscribe(job);
             if (unsubscribed && job.token() != null) {
                 mongoTemplate.updateFirst(claimed,
                         new Update().unset("token").unset("clubIds"), StudentDeletionCleanup.class);
@@ -66,29 +55,6 @@ public class StudentDeletionCleanupScheduler {
             } else {
                 log.warn("Student withdrawal cleanup incomplete. Will retry.");
             }
-        }
-    }
-
-    private boolean unsubscribe(StudentDeletionCleanup job) {
-        if (job.token() == null) return true;
-        // 같은 기기에서 다시 로그인한 사용자가 구독 중인 토픽은 유지한다.
-        var token = query(where("token").is(job.token()));
-        var clubs = new HashSet<>(job.clubIds());
-        mongoTemplate.find(token, StudentFcmToken.class).forEach(current -> clubs.removeAll(current.getClubIds()));
-        mongoTemplate.find(token, FcmToken.class).forEach(current -> clubs.removeAll(current.getClubIds()));
-        try {
-            var requests = clubs.stream()
-                    .map(club -> firebaseMessaging.unsubscribeFromTopicAsync(List.of(job.token()), fcmTopicResolver.resolveTopic(club)))
-                    .toList();
-            var responses = ApiFutures.allAsList(requests).get(fcmProperties.timeoutSeconds(), TimeUnit.SECONDS);
-            return responses.stream().allMatch(response -> response.getFailureCount() == 0
-                    || response.getErrors().stream().anyMatch(error ->
-                            "registration-token-not-registered".equals(error.getReason())));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        } catch (ExecutionException | TimeoutException | RuntimeException e) {
-            return false;
         }
     }
 
