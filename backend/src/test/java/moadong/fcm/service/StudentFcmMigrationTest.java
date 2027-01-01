@@ -27,6 +27,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @IntegrationTest
 class StudentFcmMigrationTest {
@@ -41,6 +45,8 @@ class StudentFcmMigrationTest {
     @Autowired StudentFcmTokenRepository devices;
     @Autowired StudentUserRepository users;
     @MockBean StudentFcmSubscriptionService topics;
+    @MockBean FcmAsyncService worker;
+    @Autowired PlatformTransactionManager transactions;
     String anonymous = UUID.randomUUID().toString();
     String phone = "phone-" + anonymous;
     String account;
@@ -64,6 +70,9 @@ class StudentFcmMigrationTest {
             users.findByStudentId(id).ifPresent(users::delete);
         }
         users.deleteById(account);
+        mongo.remove(Query.query(
+                Criteria.where("token").in(phone, "old-" + phone, "fresh-" + phone)),
+                StudentDeletionCleanup.class);
     }
 
     @Test
@@ -167,9 +176,11 @@ class StudentFcmMigrationTest {
     void rejectUnverifiedClaimAndKeepBothOnFailure() {
         assertThatThrownBy(() -> service.registerAccountDevice(account, phone, UUID.randomUUID().toString()))
                 .isInstanceOf(RestApiException.class);
-        doThrow(new IllegalStateException()).when(topics).transferSubscriptions(anyString(), anyString(), anyString(), anyList());
-        assertThatThrownBy(() -> service.registerAccountDevice(account, phone, anonymous))
-                .isInstanceOf(IllegalStateException.class);
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            service.registerAccountDevice(account, phone, anonymous);
+            tx.setRollbackOnly();
+        });
+        verifyNoInteractions(worker, topics);
         assertThat(service.getSubscribedClubs(anonymous).clubIds()).containsExactly("A", "B");
         assertThat(service.getSubscribedClubs(account).clubIds()).containsExactly("B", "C");
     }

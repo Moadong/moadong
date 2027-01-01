@@ -12,7 +12,10 @@ import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
 import moadong.user.entity.StudentUser;
 import moadong.user.repository.StudentUserRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -37,6 +40,14 @@ public class StudentFcmTokenService {
     private final ClubRepository clubRepository;
     private final StudentAccountActivity studentAccountActivity;
     private final FcmTokenRegistrationGuard registrationGuard;
+    private final ApplicationEventPublisher events;
+
+    private record SubscriptionRequested(String deviceId) {}
+
+    @TransactionalEventListener
+    public void syncRegisteredDevice(SubscriptionRequested event) {
+        fcmAsyncService.syncStudentSubscriptions(event.deviceId());
+    }
 
     @Transactional
     public StudentFcmTokenRotateResponse rotateFcmToken(String studentId, String newFcmToken) {
@@ -72,6 +83,7 @@ public class StudentFcmTokenService {
         return new StudentFcmTokenRotateResponse(saved.getToken(), replaced, saved.getTimestamp(), false);
     }
 
+    @Retryable(interceptor = "mongoWriteConflictRetry")
     @Transactional
     public StudentFcmTokenRotateResponse registerAccountDevice(String accountId, String phone, String previousSubject) {
         registrationGuard.checkAvailable(phone);
@@ -90,7 +102,11 @@ public class StudentFcmTokenService {
         // 답장 푸시는 studentId로 기기를 찾으므로 소셜 프로필과 별도로 기존 매핑을 유지한다.
         StudentUser binding = upsertStudentUser(accountId);
         Set<String> clubs = new LinkedHashSet<>(current == null ? binding.getDisconnectedClubIds() : current.getClubIds());
-        if (incoming != null) {
+        var legacy = registrationGuard.takeLegacyClubs(phone);
+        if (incoming == null) {
+            // 학생 기기 이력이 있으면 최신 선택을 우선해 이미 해지한 구독을 되살리지 않는다.
+            clubs.addAll(legacy);
+        } else {
             clubs.addAll(incoming.getClubIds());
             studentUserRepository.findByStudentId(previousSubject)
                     .filter(old -> phone.equals(old.getCurrentFcmToken()))
@@ -100,31 +116,32 @@ public class StudentFcmTokenService {
                     });
         }
 
-        List<String> merged = new ArrayList<>(clubs);
+        // 구독 반영 대상과 기기 소유자를 함께 저장한다. 롤백된 등록은 FCM을 호출하지 않는다.
+        Set<String> pending = new LinkedHashSet<>(clubs);
+        pending.addAll(legacy);
+        if (incoming != null) pending.addAll(incoming.getPendingClubIds());
         StudentFcmToken target;
         if (current != null) {
-            studentFcmSubscriptionService.transferSubscriptions(accountId, current.getToken(), phone, merged);
+            registrationGuard.enqueueDisconnect(current);
             if (incoming != null) studentFcmTokenRepository.delete(incoming);
             current.replaceToken(phone);
             target = current;
         } else {
-            studentFcmSubscriptionService.restore(accountId, phone, merged);
             target = incoming == null ? StudentFcmToken.builder().token(phone).build() : incoming;
             target.updateStudentId(accountId);
             target.updateTimestamp();
         }
-        if (incoming != null) {
-            List<String> removed = incoming.getPendingClubIds().stream().filter(id -> !clubs.contains(id)).toList();
-            studentFcmSubscriptionService.disconnect(accountId, phone, removed);
-        }
-        target.updateClubIds(merged);
-        studentFcmTokenRepository.save(target);
+        target.updateClubIds(new ArrayList<>(clubs));
+        target.requestFullSync(pending, Instant.now().plus(FcmAsyncService.SUBSCRIPTION_RETRY_WINDOW));
+        var saved = studentFcmTokenRepository.save(target);
+        if (!pending.isEmpty()) events.publishEvent(new SubscriptionRequested(saved.getId()));
         binding.clearDisconnectedClubs();
         binding.updateCurrentFcmToken(phone);
         studentUserRepository.save(binding);
         return new StudentFcmTokenRotateResponse(phone, current != null, target.getTimestamp(), incoming != null);
     }
 
+    @Retryable(interceptor = "mongoWriteConflictRetry")
     @Transactional
     public void disconnectDevice(String accountId, String phone) {
         studentAccountActivity.touch(accountId);
@@ -134,9 +151,7 @@ public class StudentFcmTokenService {
                     StudentUser binding = upsertStudentUser(accountId);
                     binding.disconnectDevice(device.getClubIds());
                     studentUserRepository.save(binding);
-                    Set<String> topics = new HashSet<>(device.getClubIds());
-                    topics.addAll(device.getPendingClubIds());
-                    studentFcmSubscriptionService.disconnect(accountId, phone, List.copyOf(topics));
+                    registrationGuard.enqueueDisconnect(device);
                     studentFcmTokenRepository.delete(device);
                 });
     }
@@ -185,12 +200,13 @@ public class StudentFcmTokenService {
             return;
         }
 
-        studentFcmTokenRepository.requestSubscriptionSync(
-                studentFcmToken.getId(),
+        boolean saved = studentFcmTokenRepository.requestSubscriptionSync(
+                studentFcmToken,
                 List.copyOf(newClubIdSet),
                 changedClubIds,
                 Instant.now().plus(FcmAsyncService.SUBSCRIPTION_RETRY_WINDOW)
         );
+        if (!saved) throw new RestApiException(ErrorCode.FCMTOKEN_CONFLICT);
         fcmAsyncService.syncStudentSubscriptions(studentFcmToken.getId());
     }
 

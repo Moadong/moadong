@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Document("student_fcm_token")
 @AllArgsConstructor
@@ -57,6 +58,15 @@ public class StudentFcmToken {
         // 새 토큰은 현재 구독 목록 전체를 다시 구독하므로 이전 토큰의 반영 대기는 필요 없다.
         this.pendingClubIds.clear();
         this.subscriptionRetryUntil = null;
+    }
+
+    public void requestFullSync(Set<String> topics, Instant until) {
+        pendingClubIds = new ArrayList<>(topics);
+        // MongoDB는 밀리초 단위로 저장한다. 인수 직전의 작업과 같은 시각이라도 구분한다.
+        if (subscriptionRetryUntil != null && subscriptionRetryUntil.toEpochMilli() == until.toEpochMilli()) {
+            until = until.plusMillis(1);
+        }
+        subscriptionRetryUntil = topics.isEmpty() ? null : until;
     }
 
     public void updateClubIds(List<String> clubIds) {

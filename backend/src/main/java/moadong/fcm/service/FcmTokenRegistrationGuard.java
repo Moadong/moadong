@@ -4,6 +4,11 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import moadong.fcm.entity.FcmToken;
+import moadong.fcm.entity.StudentFcmToken;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import moadong.global.exception.ErrorCode;
 import moadong.global.exception.RestApiException;
@@ -19,6 +24,26 @@ import org.springframework.transaction.annotation.Transactional;
 public class FcmTokenRegistrationGuard {
     private final MongoTemplate mongoTemplate;
     private final StudentTopicCleanup studentTopicCleanup;
+
+    private final ApplicationEventPublisher events;
+
+    public Set<String> takeLegacyClubs(String token) {
+        var clubs = new LinkedHashSet<String>();
+        mongoTemplate.findAllAndRemove(query(where("token").is(token)), FcmToken.class)
+                .forEach(old -> clubs.addAll(old.getClubIds()));
+        return clubs;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enqueueDisconnect(StudentFcmToken device) {
+        var clubs = takeLegacyClubs(device.getToken());
+        clubs.addAll(device.getClubIds());
+        clubs.addAll(device.getPendingClubIds());
+        if (!clubs.isEmpty()) {
+            // 기기 삭제와 함께 커밋하고, 즉시 실행이 실패해도 스케줄러가 같은 작업을 재시도한다.
+            events.publishEvent(mongoTemplate.insert(StudentDeletionCleanup.topicsOnly(device.getToken(), clubs)));
+        }
+    }
 
     // 기기 삭제와 동시에 생긴 정리 작업이 해지를 마칠 때까지 같은 토큰에 다시 구독하지 않는다.
     // 학생 로그인 앱은 충돌 응답을 받으면 새 토큰으로 등록한다.
@@ -42,5 +67,6 @@ public class FcmTokenRegistrationGuard {
         if (result.getMatchedCount() == 0 || !studentTopicCleanup.unsubscribe(job)) {
             throw new RestApiException(ErrorCode.FCMTOKEN_CLEANUP_PENDING);
         }
+        if (job.topicsOnly()) mongoTemplate.remove(job);
     }
 }

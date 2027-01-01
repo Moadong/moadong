@@ -101,7 +101,8 @@ class StudentAccountDeletionServiceTest {
     void prepare() {
         var topics = new FcmTopicResolver();
         ReflectionTestUtils.setField(topics, "activeProfile", "test");
-        var cleanup = new StudentTopicCleanup(mongo, firebase, topics, new FcmProperties(5));
+        var cleanup = new StudentTopicCleanup(mongo, firebase, topics, new FcmProperties(5),
+                new MongoConfig().lockProvider(client));
         worker = new StudentDeletionCleanupScheduler(mongo, cleanup, storage,
                 new AwsProperties(null, new AwsProperties.S3("bucket", null, null)));
         mongo.getDb().drop();
@@ -311,6 +312,24 @@ class StudentAccountDeletionServiceTest {
                 new AwsProperties(null, new AwsProperties.S3("bucket", null, "https://cdn.example.com")),
                 new ServerProperties(null, null, null, new ServerProperties.FileUrl(200, 10)),
                 mock(StringRedisTemplate.class), new StudentImageUploadGuard(mongo));
+    }
+
+    @Test
+    void 기기만_해제한_경우_실패한_해지를_재시도하고_계정_이미지는_건드리지_않는다() {
+        var task = mongo.insert(StudentDeletionCleanup.topicsOnly("other-phone", Set.of("A")));
+        when(firebase.unsubscribeFromTopicAsync(eq(List.of("other-phone")), any()))
+                .thenReturn(ApiFutures.immediateFailedFuture(new IllegalStateException("offline")))
+                .thenReturn(ApiFutures.immediateFuture(mock(TopicManagementResponse.class)));
+
+        worker.cleanupDetachedDevice(task);
+        assertThat(mongo.findById(task.accountId(), StudentDeletionCleanup.class).token()).isEqualTo("other-phone");
+        mongo.updateFirst(query(where("_id").is(task.accountId())), new Update().set("nextAttemptAt", Instant.EPOCH),
+                StudentDeletionCleanup.class);
+        worker.cleanup();
+
+        assertThat(mongo.findById(task.accountId(), StudentDeletionCleanup.class)).isNull();
+        verify(firebase, times(2)).unsubscribeFromTopicAsync(eq(List.of("other-phone")), any());
+        verifyNoInteractions(storage);
     }
 
     private StudentDeletionCleanup pending() {
