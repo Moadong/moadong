@@ -61,6 +61,16 @@ public class JwtProvider {
         return new RefreshToken(refreshToken,expiresAt);
     }
 
+    // 기존 만료형 쿠키에는 type이 없다. 두 형식 모두 사용자 문서의 등록 여부까지 확인해야 한다.
+    public String extractAdminRefreshSubject(String token) {
+        Claims claims = getClaims(token);
+        if (claims.getExpiration() == null || claims.getSubject() == null || claims.getSubject().isBlank()
+                || (claims.containsKey(TYPE) && !REFRESH.equals(claims.get(TYPE)))) {
+            throw new RestApiException(ErrorCode.TOKEN_INVALID);
+        }
+        return claims.getSubject();
+    }
+
     public String extractAdminBearerSubject(String token) {
         return requireBearerSubject(getClaims(token), false);
     }

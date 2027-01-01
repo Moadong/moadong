@@ -2,9 +2,8 @@ package moadong.user.service;
 
 import com.mongodb.MongoWriteException;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.Date;
-
 import jakarta.transaction.Transactional;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import moadong.club.entity.Club;
 import moadong.club.repository.ClubRepository;
@@ -28,6 +27,7 @@ import moadong.user.payload.response.TempPasswordResponse;
 import moadong.user.repository.UserRepository;
 import moadong.user.util.CookieMaker;
 import org.bson.types.ObjectId;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -101,11 +101,12 @@ public class UserCommandService {
             String accessToken = jwtProvider.generateAccessToken(userDetails.getUsername());
             RefreshToken refreshToken = jwtProvider.generateRefreshToken(userDetails.getUsername());
 
+            if (userRepository.appendSession(userDetails.getId(), userDetails.getPassword(), refreshToken) != 1) {
+                throw new RestApiException(ErrorCode.USER_INVALID_LOGIN);
+            }
             ResponseCookie cookie = cookieMaker.makeRefreshTokenCookie(refreshToken.getToken());
             response.addHeader("Set-Cookie", cookie.toString());
 
-            user.addRefreshToken(refreshToken);
-            userRepository.save(user);
             return new LoginResponse(accessToken, club.getId(), user.getAllowedPersonalInformation());
         } catch (MongoWriteException e) {
             throw new RestApiException(ErrorCode.USER_ALREADY_EXIST);
@@ -118,51 +119,43 @@ public class UserCommandService {
     }
 
     public void logoutUser(String refreshToken) {
+        try {
+            User owner = requireSessionOwner(refreshToken);
+            // 갱신이 먼저 끝나도 다른 기기의 세션이나 새 쿠키를 임의로 지우지 않는다.
+            if (userRepository.revokeSession(owner.getId(), refreshToken) != 1) {
+                throw new RestApiException(ErrorCode.REFRESH_STATE_CHANGED);
+            }
+        } catch (DataAccessException e) {
+            throw new RestApiException(ErrorCode.REFRESH_UNAVAILABLE);
+        }
+    }
+
+    private User requireSessionOwner(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new RestApiException(ErrorCode.TOKEN_INVALID);
         }
-
-        User user = userRepository.findUserByRefreshTokens_Token(refreshToken)
-            .orElseThrow(() -> new RestApiException(ErrorCode.USER_NOT_EXIST));
-
-        user.removeRefreshToken(refreshToken);
-        userRepository.save(user);
+        String userId = jwtProvider.extractAdminRefreshSubject(refreshToken);
+        // 최초 조회에서 일치하지 않으면 경합과 폐기를 구분할 근거가 없다.
+        return userRepository.findSessionOwner(userId, refreshToken)
+                .orElseThrow(() -> new RestApiException(ErrorCode.TOKEN_INVALID));
     }
 
-    public RefreshResponse refreshAccessToken(String refreshToken,
-        HttpServletResponse response) {
-        if (refreshToken == null || refreshToken.isBlank() ||
-            !jwtProvider.validateToken(refreshToken, jwtProvider.extractUsername(refreshToken))) {
-            throw new RestApiException(ErrorCode.TOKEN_INVALID);
-        }
-        String userId = jwtProvider.extractUsername(refreshToken);
-        User user = userRepository.findUserByUserId(userId)
-            .orElseThrow(() -> new RestApiException(ErrorCode.USER_NOT_EXIST));
-
-        boolean hasToken = false;
-        if (user.getRefreshTokens() != null) {
-            for (RefreshToken t : user.getRefreshTokens()) {
-                if (t.getToken().equals(refreshToken)) {
-                    hasToken = true;
-                    break;
-                }
+    public RefreshResponse refreshAccessToken(String refreshToken, HttpServletResponse response) {
+        try {
+            User user = requireSessionOwner(refreshToken);
+            String userId = user.getUserId();
+            String accessToken = jwtProvider.generateAccessToken(userId);
+            RefreshToken next = jwtProvider.generateRefreshToken(userId);
+            // 조회 이후 갱신·로그아웃·비밀번호 변경 중 무엇이 먼저 끝났는지 단정하지 않는다.
+            if (userRepository.rotateSession(user.getId(), refreshToken, next) != 1) {
+                throw new RestApiException(ErrorCode.REFRESH_STATE_CHANGED);
             }
+            response.addHeader("Set-Cookie", cookieMaker.makeRefreshTokenCookie(next.getToken()).toString());
+            return new RefreshResponse(accessToken);
+        } catch (DataAccessException e) {
+            // DB 쓰기 결과를 알 수 없을 때 쿠키를 덮어쓰거나 갱신을 다시 실행하지 않는다.
+            throw new RestApiException(ErrorCode.REFRESH_UNAVAILABLE);
         }
-        if (!hasToken) {
-            throw new RestApiException(ErrorCode.TOKEN_INVALID);
-        }
-        if (jwtProvider.isTokenExpired(refreshToken)) {
-            throw new RestApiException(ErrorCode.TOKEN_INVALID);
-        }
-        String accessToken = jwtProvider.generateAccessToken(userId);
-        String newRefreshToken = jwtProvider.generateRefreshToken(userId).getToken();
-
-        user.replaceRefreshToken(refreshToken, new RefreshToken(newRefreshToken, new Date()));
-        userRepository.save(user);
-
-        ResponseCookie cookie = cookieMaker.makeRefreshTokenCookie(newRefreshToken);
-        response.addHeader("Set-Cookie", cookie.toString());
-        return new RefreshResponse(accessToken);
     }
 
     public void update(String userId,
@@ -180,13 +173,8 @@ public class UserCommandService {
             throw new RestApiException(ErrorCode.PASSWORD_SAME_AS_OLD);
         }
 
-        user.updateUserProfile(userUpdateRequest.encryptPassword(passwordEncoder));
-
-        user.removeAllRefreshTokens();
         RefreshToken newRefreshToken = jwtProvider.generateRefreshToken(user.getUsername());
-        user.addRefreshToken(newRefreshToken);
-
-        userRepository.save(user);
+        changePassword(user, userUpdateRequest.password(), List.of(newRefreshToken));
 
         ResponseCookie cookie = cookieMaker.makeRefreshTokenCookie(newRefreshToken.getToken());
         response.addHeader("Set-Cookie", cookie.toString());
@@ -200,13 +188,15 @@ public class UserCommandService {
         TempPasswordResponse tempPwdResponse = new TempPasswordResponse(
                 securePasswordGenerator.generate(8));
 
-        //암호화
-        user.resetPassword(passwordEncoder.encode(tempPwdResponse.tempPassword()));
-
-        user.removeAllRefreshTokens();
-        userRepository.save(user);
-
+        changePassword(user, tempPwdResponse.tempPassword(), List.of());
         return tempPwdResponse;
+    }
+
+    private void changePassword(User user, String password, List<RefreshToken> sessions) {
+        if (userRepository.changePasswordAndSessions(user.getId(), user.getPassword(),
+                passwordEncoder.encode(password), sessions) != 1) {
+            throw new RestApiException(ErrorCode.CONCURRENCY_CONFLICT);
+        }
     }
 
     public String findClubIdByUserId(String userID) {
@@ -219,8 +209,7 @@ public class UserCommandService {
     public void allowPersonalInformation(String userId) {
         User user = userRepository.findUserByUserId(userId)
             .orElseThrow(() -> new RestApiException(ErrorCode.USER_NOT_EXIST));
-        user.allowPersonalInformation();
-        userRepository.save(user);
+        userRepository.markPersonalInformationAllowed(user.getId());
     }
 
     private User createUser(UserRegisterRequest request, String userId, String clubId) {
