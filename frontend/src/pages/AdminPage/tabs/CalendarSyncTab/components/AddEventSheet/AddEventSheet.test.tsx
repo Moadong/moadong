@@ -1,11 +1,16 @@
 import '@testing-library/jest-dom';
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import AddEventSheet from './AddEventSheet';
+
+const mockCreateEvent = jest.fn();
+
+jest.mock('@/hooks/Mixpanel/useMixpanelTrack', () => () => jest.fn());
 
 // apis 체인이 import.meta.env를 써서 ts-jest에서 파싱되지 않아 훅만 대체한다
 jest.mock('@/hooks/Queries/useCustomCalendarEvents', () => ({
   useCreateCustomCalendarEvent: () => ({
-    mutate: jest.fn(),
+    mutate: mockCreateEvent,
     isPending: false,
   }),
 }));
@@ -20,6 +25,7 @@ jest.mock('../CalendarLinkPanel/CalendarLinkPanel', () => ({
 window.scrollTo = jest.fn();
 
 beforeEach(() => {
+  mockCreateEvent.mockClear();
   const root = document.createElement('div');
   root.id = 'modal-root';
   document.body.appendChild(root);
@@ -32,6 +38,30 @@ afterEach(() => {
 const renderSheet = (onClose = jest.fn()) => {
   render(<AddEventSheet isOpen onClose={onClose} initialDate='2026-03-10' />);
   return onClose;
+};
+
+const openWeeklyDropdown = () => {
+  // CalendarBoard처럼 취소 시 시트를 제거해 초안 유실까지 검증한다.
+  const Calendar = () => {
+    const [open, setOpen] = useState(true);
+    return open ? (
+      <AddEventSheet
+        isOpen
+        onClose={() => setOpen(false)}
+        initialDate='2027-03-08'
+      />
+    ) : null;
+  };
+  render(<Calendar />);
+  fireEvent.change(screen.getByPlaceholderText('제목'), {
+    target: { value: '운영진 회의' },
+  });
+  fireEvent.click(screen.getByRole('tab', { name: '반복' }));
+  fireEvent.click(screen.getByRole('button', { name: '월' }));
+  const trigger = screen.getByRole('button', { name: /매주/ });
+  trigger.focus();
+  fireEvent.click(trigger);
+  return trigger;
 };
 
 describe('AddEventSheet 반복 탭', () => {
@@ -89,6 +119,54 @@ describe('AddEventSheet 반복 탭', () => {
 
     expect(screen.queryByText('16')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each(['버튼', '옵션'])(
+    '반복 유형 %s에서 첫 ESC는 목록만 닫고 다음 ESC는 일정 시트를 닫는다',
+    (focusTarget) => {
+      const trigger = openWeeklyDropdown();
+      const option = screen.getByRole('option', { name: '매월' });
+      const target = focusTarget === '옵션' ? option : trigger;
+      target.focus();
+
+      fireEvent.keyDown(target, { key: 'Escape' });
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(screen.getByPlaceholderText('제목')).toHaveValue('운영진 회의');
+      expect(mockCreateEvent).not.toHaveBeenCalled();
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(trigger).toHaveTextContent('매주');
+      expect(screen.getByRole('button', { name: '월' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(
+        screen.getByRole('button', { name: /2027년 3월 8일/ }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: /종료 기간 없음/ }),
+      ).toBeVisible();
+
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(screen.queryByPlaceholderText('제목')).not.toBeInTheDocument();
+    },
+  );
+
+  it('반복 목록을 ESC로 닫고 저장하면 입력한 주간 일정만 한 번 요청한다', () => {
+    const trigger = openWeeklyDropdown();
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(mockCreateEvent).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장하기' }));
+
+    expect(mockCreateEvent).toHaveBeenCalledTimes(1);
+    expect(mockCreateEvent.mock.calls[0][0]).toMatchObject({
+      title: '운영진 회의',
+      eventType: 'RECURRING',
+      start: '2027-03-08',
+      recurrence: { frequency: 'WEEKLY', weekdays: [1] },
+    });
   });
 
   it('종료 날짜 시트에서 시작일과 그 이전은 고를 수 없다', () => {

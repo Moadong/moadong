@@ -42,6 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -84,6 +85,38 @@ jobs:
       - name: Test admin session refresh across Chrome tabs
         timeout-minutes: 5
         run: npm run test:admin-refresh-handoff
+
+      # PR은 병합 커밋의 첫 부모와 비교한다. 여러 커밋을 한 번에 푸시해
+      # 이전 SHA가 얕은 checkout에 없으면 변경 누락을 피하기 위해 실행한다.
+      - name: Check service regression paths
+        id: service-paths
+        working-directory: .
+        env:
+          PUSH_BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          base=${PUSH_BEFORE:-HEAD^}
+          if ! git diff --quiet "$base" HEAD -- \
+            .github/workflows/frontend-ci.yml 'frontend/package*.json' frontend/config \
+            'frontend/scripts/service-*.mjs' frontend/scripts/{chrome-report,local-pretendard}.mjs \
+            frontend/src/components/common/{Header,SearchBox,SearchField,Modal,ConfirmModal,Button,BottomSheet,ResponsiveSheet} \
+            frontend/src/pages/AdminPage/tabs/{ApplicantsTab,CalendarSyncTab} \
+            frontend/src/pages/{MainPage,FeedbackPage} frontend/src/styles \
+            frontend/src/hooks/{useApplicant,useDevice,useFocusTrap,useTopmostEscape,Queries/applicantStatus,Queries/useApplicants}'*' \
+            frontend/src/store/useSearchStore.ts frontend/src/utils/filterAndSortApplicants.ts; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pilot service regressions in Google Chrome
+        if: steps.service-paths.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          npm run test:service-regression || {
+            echo "::warning::서비스 회귀 시범 검사 실패. 위 TAP 결과를 확인하세요."
+            exit 1
+          }
 
       - name: Tracking audit (미사용 USER_EVENT 검사)
         run: npm run audit:tracking

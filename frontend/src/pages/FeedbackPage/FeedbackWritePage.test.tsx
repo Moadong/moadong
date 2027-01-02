@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import type { FeedbackImageUploadResult } from '@/apis/feedback';
 import { theme } from '@/styles/theme';
@@ -75,6 +76,23 @@ const fillForm = () => {
   });
   attach(container, [a, b]);
 };
+
+it('작성 포기 확인창에서 첫 Enter는 취소하고 본문과 첨부를 유지한다', async () => {
+  const user = userEvent.setup();
+  fillForm();
+  const back = screen.getByRole('button', { name: '뒤로가기' });
+  await user.click(back);
+  expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(back).toHaveFocus();
+  expect(screen.getByLabelText('피드백 내용')).toHaveValue(CONTENT);
+  expect(
+    screen.getByRole('button', { name: '첨부한 사진 2 삭제' }),
+  ).toBeInTheDocument();
+  expect(mockUpload).not.toHaveBeenCalled();
+  expect(mockCreate).not.toHaveBeenCalled();
+});
 
 describe('FeedbackWritePage 사진 업로드', () => {
   it('한 장이라도 실패하면 편지를 보내지 않고 그 칸에만 재전송을 띄운다', async () => {

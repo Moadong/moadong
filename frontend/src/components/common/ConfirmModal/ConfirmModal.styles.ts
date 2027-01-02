@@ -1,6 +1,8 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import { colors } from '@/styles/theme/colors';
+import { semanticColors } from '@/styles/theme/semanticColors';
 import { setTypography, typography } from '@/styles/theme/typography';
+import type { ConfirmModalAction } from './ConfirmModal';
 
 export const Dialog = styled.div`
   display: flex;
@@ -9,7 +11,7 @@ export const Dialog = styled.div`
   width: 280px;
   border: 1px solid ${colors.gray[200]};
   border-radius: 14px;
-  background: ${colors.base.white};
+  background: ${semanticColors.bg.default};
   overflow: hidden;
 `;
 
@@ -37,15 +39,42 @@ export const Description = styled.p`
   white-space: pre-line;
 `;
 
-export const Footer = styled.div`
+export const Footer = styled.div<{ $hasDanger: boolean }>`
   display: flex;
   align-items: center;
   width: 100%;
   border-top: 1px solid ${colors.gray[200]};
+
+  ${({ $hasDanger }) =>
+    $hasDanger &&
+    css`
+      /* 둥근 모서리에 두 버튼의 바깥 초점선이 잘리지 않도록 한다. */
+      padding: 6px 8px 8px;
+      gap: 8px;
+
+      button {
+        min-height: 44px;
+        background: ${semanticColors.bg.default};
+      }
+
+      button:focus-visible {
+        outline: 2px solid ${semanticColors.stroke.focus};
+        outline-offset: 2px;
+        @media (forced-colors: active) {
+          outline-color: Highlight;
+        }
+      }
+    `}
 `;
 
+const actionColors = {
+  primary: colors.primary[800],
+  secondary: colors.gray[700],
+  danger: semanticColors.fg.critical,
+};
+
 export const FooterButton = styled.button<{
-  $variant: 'primary' | 'secondary';
+  $variant: ConfirmModalAction['variant'];
 }>`
   flex: 1;
   padding: 12px 10px;
@@ -54,11 +83,10 @@ export const FooterButton = styled.button<{
   cursor: pointer;
   letter-spacing: -0.28px;
   ${({ $variant }) =>
-    $variant === 'primary'
-      ? setTypography(typography.button.button1)
-      : setTypography(typography.paragraph.p5)};
-  color: ${({ $variant }) =>
-    $variant === 'primary' ? colors.primary[800] : colors.gray[700]};
+    $variant === 'secondary'
+      ? setTypography(typography.paragraph.p5)
+      : setTypography(typography.button.button1)};
+  color: ${({ $variant }) => actionColors[$variant]};
 
   & + & {
     border-left: 1px solid ${colors.gray[200]};
