@@ -180,3 +180,99 @@ export const AdminChevron = styled.span`
   flex-shrink: 0;
   color: ${theme.colors.base.white};
 `;
+
+export const TitleRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+`;
+
+export const HomeLink = styled(Link)`
+  ${setTypography(typography.paragraph.p5)};
+  color: ${theme.colors.gray[800]};
+`;
+
+export const ProfileRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  min-height: 60px;
+  ${setTypography(typography.paragraph.p5)};
+  color: ${theme.colors.gray[800]};
+`;
+
+export const Avatar = styled.img`
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+`;
+
+export const Nickname = styled.strong`
+  ${setTypography(typography.etc.bold18)};
+  color: ${theme.colors.base.black};
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+
+const profileAction = css`
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid ${theme.colors.gray[300]};
+  background: ${theme.colors.base.white};
+  color: ${theme.colors.gray[900]};
+  ${setTypography(typography.button.button1)};
+  text-decoration: none;
+  cursor: pointer;
+  &:active {
+    background: ${theme.colors.gray[100]};
+  }
+`;
+
+export const EditLink = styled(Link)`
+  ${profileAction}
+`;
+
+export const Retry = styled.button`
+  ${profileAction}
+`;
+
+export const AccountActions = styled.nav`
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 12px;
+
+  button,
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    background: none;
+    border: none;
+    color: ${theme.colors.gray[750]};
+    ${setTypography(typography.paragraph.p5)};
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  button {
+    position: relative;
+  }
+  button::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    height: 12px;
+    width: 1px;
+    background: ${theme.colors.gray[400]};
+  }
+`;

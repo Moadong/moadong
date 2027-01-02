@@ -56,10 +56,16 @@ export const TableFooter = styled.div`
 
 export const ApplicantListHeader = styled.div`
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
   gap: 8px;
+`;
+
+export const SearchSlot = styled.div`
+  flex: 1 1 180px;
+  min-width: 0;
 `;
 
 export const FilterContainer = styled.div`

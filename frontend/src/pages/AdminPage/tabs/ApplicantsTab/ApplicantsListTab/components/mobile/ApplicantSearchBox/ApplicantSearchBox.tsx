@@ -1,4 +1,4 @@
-import * as Styled from './ApplicantSearchBox.styles';
+import SearchField from '@/components/common/SearchField/SearchField';
 
 interface ApplicantSearchBoxProps {
   value: string;
@@ -7,15 +7,15 @@ interface ApplicantSearchBoxProps {
 
 const ApplicantSearchBox = ({ value, onChange }: ApplicantSearchBoxProps) => {
   return (
-    <Styled.Wrapper>
-      <Styled.Input
-        type='text'
-        placeholder='지원자 이름을 검색해주세요'
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <Styled.SearchIcon />
-    </Styled.Wrapper>
+    <SearchField
+      appearance='card'
+      iconMode='decorative'
+      value={value}
+      onChange={onChange}
+      onClear={() => onChange('')}
+      placeholder='지원자 이름을 검색해주세요'
+      ariaLabel='지원자 검색창'
+    />
   );
 };
 
