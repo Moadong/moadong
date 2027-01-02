@@ -22,9 +22,9 @@ import useExportApplicantsCSV from '@/pages/AdminPage/tabs/ApplicantsTab/hooks/u
 import { Applicant, ApplicationStatus } from '@/types/applicants';
 import { getApplicantName } from '@/utils/getApplicantName';
 import mapStatusToGroup from '@/utils/mapStatusToGroup';
-import ApplicantEmptyState from './ApplicantEmptyState';
 import * as Styled from './ApplicantsTab.styles';
 import ApplicantsTabMobile from './ApplicantsTabMobile';
+import ApplicantEmptyState from './components/ApplicantEmptyState/ApplicantEmptyState';
 import { useApplicantListParams } from './hooks/useApplicantListParams';
 
 const sortOptions = [

@@ -24,9 +24,12 @@ import StatusFilterPills from '@/pages/AdminPage/tabs/ApplicantsTab/ApplicantsLi
 import StatusSummaryCard from '@/pages/AdminPage/tabs/ApplicantsTab/ApplicantsListTab/components/mobile/StatusSummaryCard/StatusSummaryCard';
 import useExportApplicantsCSV from '@/pages/AdminPage/tabs/ApplicantsTab/hooks/useExportApplicantsCSV';
 import { ApplicationStatus } from '@/types/applicants';
-import ApplicantEmptyState from './ApplicantEmptyState';
-import { EmptyLabel, EmptyState } from './ApplicantEmptyState.styles';
 import * as Styled from './ApplicantsTabMobile.styles';
+import ApplicantEmptyState from './components/ApplicantEmptyState/ApplicantEmptyState';
+import {
+  EmptyLabel,
+  EmptyState,
+} from './components/ApplicantEmptyState/ApplicantEmptyState.styles';
 import { useApplicantListParams } from './hooks/useApplicantListParams';
 
 type OpenDropdown = 'form' | 'sort' | 'status' | null;
