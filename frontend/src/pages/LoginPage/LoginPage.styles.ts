@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { HEADER_HEIGHT } from '@/components/common/Header/Header.styles';
 import { media } from '@/styles/mediaQuery';
@@ -170,20 +171,31 @@ export const ButtonList = styled.div`
   }
 `;
 
+export const LoginLinks = styled.div`
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 20px;
+  margin-top: 6px;
+`;
+
+export const PrivacyLink = styled(Link)`
+  ${setTypography(typography.etc.medium12)}
+  color: ${colors.gray[800]};
+  padding: 14px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+`;
+
 export const AdminLoginButton = styled.button`
   ${setTypography(typography.etc.medium12)}
   color: ${colors.base.black};
   background: none;
   border: none;
-  padding: 0;
+  padding: 14px 0;
   cursor: pointer;
-  margin-top: 20px;
 
   &:hover {
     opacity: 0.7;
-  }
-
-  ${media.tablet} {
-    flex-shrink: 0;
   }
 `;

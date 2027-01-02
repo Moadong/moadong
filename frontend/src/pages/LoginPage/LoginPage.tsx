@@ -46,9 +46,14 @@ const LoginPage = () => {
                 onClick={() => handleSocialLogin('apple')}
               />
             </Styled.ButtonList>
-            <Styled.AdminLoginButton onClick={handleAdminLoginClick}>
-              관리자 로그인
-            </Styled.AdminLoginButton>
+            <Styled.LoginLinks>
+              <Styled.PrivacyLink to='/privacy-policy'>
+                개인정보 처리방침
+              </Styled.PrivacyLink>
+              <Styled.AdminLoginButton onClick={handleAdminLoginClick}>
+                관리자 로그인
+              </Styled.AdminLoginButton>
+            </Styled.LoginLinks>
           </Styled.LoginBox>
         </Styled.Page>
       </Styled.Wrapper>
