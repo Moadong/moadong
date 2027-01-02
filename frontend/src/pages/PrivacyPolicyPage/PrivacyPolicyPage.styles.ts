@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import styled, { css } from 'styled-components';
 import { HEADER_HEIGHT } from '@/components/common/Header/Header.styles';
 import { media } from '@/styles/mediaQuery';
@@ -75,6 +76,16 @@ export const ListItem = styled.li`
   ${({ theme }) => setTypography(theme.typography.paragraph.p6)};
   color: ${({ theme }) => theme.colors.gray[800]};
   margin-bottom: 6px;
+`;
+
+export const WithdrawalLink = styled(Link)`
+  ${({ theme }) => setTypography(theme.typography.paragraph.p6)};
+  color: ${({ theme }) => theme.colors.gray[900]};
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 `;
 
 export const Dates = styled.div`
