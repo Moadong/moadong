@@ -72,6 +72,10 @@ export const USER_EVENT = {
   /** 헤더 앱 다운로드 버튼 클릭. action: qr(PC에서 설치 QR 열기)·open(폰·태블릿에서 스토어 열기) */
   APP_DOWNLOAD_HEADER_CLICKED: 'App Download Header Clicked',
 
+  // 푸터
+  /** 푸터 모아동 인스타그램 링크 클릭 (page: 현재 경로) */
+  FOOTER_INSTAGRAM_CLICKED: 'Footer Instagram Clicked',
+
   // 동아리 목록
   /** 동아리 카드 클릭 */
   CLUB_CARD_CLICKED: 'Club Card Clicked',
