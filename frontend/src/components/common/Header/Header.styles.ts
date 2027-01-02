@@ -128,50 +128,13 @@ export const LogoButton = styled.button`
   }
 `;
 
-export const AccountArea = styled.div`
-  position: relative;
-  flex-shrink: 0;
-`;
-
-export const AuthButton = styled(NavLink)`
+export const MenuLink = styled(NavLink)`
+  display: inline-flex;
+  align-items: center;
   min-height: 40px;
   padding: 0 4px;
+  text-decoration: none;
   ${setTypography(typography.button.button1)}
-`;
-
-export const AccountActions = styled.div`
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  width: 140px;
-  padding: 6px;
-  background: ${colors.base.white};
-  border: 1px solid ${colors.gray[300]};
-  border-radius: 14px;
-  box-shadow: 0 4px 18px ${colors.shadow.dropdown};
-
-  button,
-  a {
-    display: flex;
-    align-items: center;
-    padding: 0 14px;
-    width: 100%;
-    min-height: 44px;
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    text-decoration: none;
-    color: ${colors.gray[900]};
-    ${setTypography(typography.paragraph.p5)}
-    &:hover, &:focus-visible {
-      background: ${colors.gray[100]};
-    }
-  }
-
-  a {
-    color: ${colors.red[700]};
-  }
 `;
 
 export const AppDownloadButton = styled.button`
