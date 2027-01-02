@@ -1,5 +1,5 @@
 import React from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -104,7 +104,7 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
       isLaptop: false,
     });
     mockedUseUpdateStudentProfile.mockReturnValue({
-      mutateAsync: jest.fn(),
+      mutate: jest.fn(),
       isPending: false,
     });
     mockedUseUploadProfileImage.mockReturnValue({
@@ -116,6 +116,60 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
       isPending: false,
     });
     setupNormalProfile();
+  });
+
+  it('편집은 환영 화면 없이 기존 닉네임을 보여주고 저장 후 메뉴로 돌아간다', async () => {
+    const save = jest.fn((_, options) => options.onSuccess());
+    mockedUseUpdateStudentProfile.mockReturnValue({
+      mutate: save,
+      isPending: false,
+    });
+    mockedUseDevice.mockReturnValue({ isMobile: true });
+    render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter initialEntries={['/menu/profile']}>
+          <Routes>
+            <Route path='/menu/profile' element={<ProfileSetupPage edit />} />
+            <Route path='/menu' element={<div>메뉴로 복귀</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect(screen.queryByText(/환영합니다/)).not.toBeInTheDocument();
+    const input = screen.getByRole('textbox', { name: '닉네임' });
+    expect(input).toHaveValue('테스트');
+    await userEvent.clear(input);
+    await userEvent.type(input, '  새별  ');
+    await userEvent.click(screen.getByRole('button', { name: '저장하기' }));
+    expect(save).toHaveBeenCalledWith('새별', expect.any(Object));
+    expect(await screen.findByText('메뉴로 복귀')).toBeInTheDocument();
+  });
+
+  it('편집을 마치면 사진 미리보기 주소를 해제한다', async () => {
+    const create = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    URL.createObjectURL = jest.fn(() => 'blob:profile');
+    URL.revokeObjectURL = jest.fn();
+    try {
+      const { container, unmount } = render(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <ProfileSetupPage edit />
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+      const image = new File(['photo'], 'profile.png', { type: 'image/png' });
+      await userEvent.upload(
+        container.querySelector('input[type=file]')!,
+        image,
+      );
+      expect(URL.createObjectURL).toHaveBeenCalledWith(image);
+      unmount();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:profile');
+    } finally {
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+    }
   });
 
   it('이미지가 없을 때 초기화 버튼이 비활성화된다', () => {
@@ -235,7 +289,7 @@ describe('ProfileSetupPage — 에러 상태', () => {
       isLaptop: false,
     });
     mockedUseUpdateStudentProfile.mockReturnValue({
-      mutateAsync: jest.fn(),
+      mutate: jest.fn(),
       isPending: false,
     });
     mockedUseUploadProfileImage.mockReturnValue({

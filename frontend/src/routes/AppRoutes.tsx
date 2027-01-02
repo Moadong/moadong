@@ -9,6 +9,7 @@ import * as Sentry from '@sentry/react';
 import { subscribeStudentSession } from '@/apis/auth/studentSession';
 import { ContentErrorBoundary } from '@/components/common/ErrorBoundary';
 import Spinner from '@/components/common/Spinner/Spinner';
+import useStudentAccount from '@/hooks/useStudentAccount';
 import AppLayout from '@/layouts/AppLayout';
 import PrivateRoute from '@/pages/AdminPage/auth/PrivateRoute/PrivateRoute';
 import MainPage from '@/pages/MainPage/MainPage';
@@ -94,6 +95,15 @@ const LetterDetailPage = lazy(
   () => import('@/pages/FeedbackPage/LetterDetailPage'),
 );
 
+function MenuProfileEditor() {
+  const hasAccount = useStudentAccount();
+  return hasAccount ? (
+    <ProfileSetupPage edit />
+  ) : (
+    <Navigate to='/menu' replace />
+  );
+}
+
 // Sentry init 이후에 평가되어야 감싸진다 (src/instrument.ts 참고).
 const useSentryRoutes = Sentry.wrapUseRoutesV7(useRoutes);
 
@@ -104,7 +114,12 @@ const AppRoutes = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
-    if (pathname !== '/onboarding/profile' && !pathname.startsWith('/feedback'))
+    if (
+      pathname !== '/onboarding/profile' &&
+      pathname !== '/menu/profile' &&
+      pathname !== '/menu' &&
+      !pathname.startsWith('/feedback')
+    )
       return;
     return subscribeStudentSession((change) => {
       if (change === 'expired') navigate('/login', { replace: true });
@@ -387,6 +402,14 @@ const AppRoutes = () => {
     {
       path: '/login',
       element: <LoginPage />,
+    },
+    {
+      path: '/menu/profile',
+      element: (
+        <ContentErrorBoundary>
+          <MenuProfileEditor />
+        </ContentErrorBoundary>
+      ),
     },
     {
       path: '/onboarding/profile',

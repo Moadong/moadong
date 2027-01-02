@@ -1,13 +1,50 @@
-import { useNavigate } from 'react-router-dom';
-import { inStudentApp, logoutApp } from '@/apis/auth/appSession';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { inStudentApp } from '@/apis/auth/appSession';
+import { logoutStudentOAuth } from '@/apis/studentAuth';
 import ChevronIcon from '@/assets/images/icons/menu/chevron.svg?react';
+import defaultProfileImage from '@/assets/images/logos/default_profile_image.svg';
 import mailboxIllustration from '@/assets/images/menu/mailbox_illustration.png';
+import Toast from '@/components/common/Toast/Toast';
 import { PAGE_VIEW, USER_EVENT } from '@/constants/eventName';
 import useHeaderNavigation from '@/hooks/Header/useHeaderNavigation';
 import useMixpanelTrack from '@/hooks/Mixpanel/useMixpanelTrack';
 import useTrackPageView from '@/hooks/Mixpanel/useTrackPageView';
+import { useStudentProfile } from '@/hooks/Queries/useStudentProfile';
+import useDevice from '@/hooks/useDevice';
+import useStudentAccount from '@/hooks/useStudentAccount';
 import getAppVersion from '@/utils/getAppVersion';
+import isInAppWebView from '@/utils/isInAppWebView';
 import * as Styled from './MenuPage.styles';
+
+function MenuProfile() {
+  const { data, isError, refetch } = useStudentProfile();
+  if (isError) {
+    return (
+      <Styled.ProfileRow>
+        <span role='status'>프로필을 불러오지 못했어요.</span>
+        <Styled.Retry type='button' onClick={() => refetch()}>
+          다시 시도
+        </Styled.Retry>
+      </Styled.ProfileRow>
+    );
+  }
+  if (!data)
+    return (
+      <Styled.ProfileRow role='status'>
+        프로필을 불러오는 중이에요.
+      </Styled.ProfileRow>
+    );
+  return (
+    <Styled.ProfileRow>
+      <Styled.Avatar src={data.profileImageUrl || defaultProfileImage} alt='' />
+      <Styled.Nickname>{data.nickname}</Styled.Nickname>
+      <Styled.EditLink to='/menu/profile' state={{ fromMenu: true }}>
+        프로필 편집
+      </Styled.EditLink>
+    </Styled.ProfileRow>
+  );
+}
 
 const MenuPage = () => {
   useTrackPageView(PAGE_VIEW.MENU_PAGE);
@@ -15,6 +52,20 @@ const MenuPage = () => {
   const trackEvent = useMixpanelTrack();
   const navigate = useNavigate();
   const appVersion = getAppVersion();
+  const hasAccount = useStudentAccount();
+  const { isMobile } = useDevice();
+  const [logoutMessage, setLogoutMessage] = useState('');
+
+  const handleLogoutClick = async () => {
+    try {
+      await logoutStudentOAuth();
+      if (!inStudentApp()) setLogoutMessage('로그아웃되었습니다.');
+    } catch {
+      setLogoutMessage(
+        '이 브라우저에서 로그아웃했어요. 서버 로그아웃은 확인하지 못했어요.',
+      );
+    }
+  };
 
   const handleFeedbackClick = () => {
     trackEvent(USER_EVENT.FEEDBACK_ENTRY_CLICKED, { source: 'menu' });
@@ -23,7 +74,13 @@ const MenuPage = () => {
 
   return (
     <Styled.Container>
-      <Styled.Title>메뉴</Styled.Title>
+      <Styled.TitleRow>
+        <Styled.Title>메뉴</Styled.Title>
+        {!isMobile && !isInAppWebView() && (
+          <Styled.HomeLink to='/'>홈으로</Styled.HomeLink>
+        )}
+      </Styled.TitleRow>
+      {hasAccount && <MenuProfile />}
 
       <Styled.CardGrid>
         <Styled.MailboxCard type='button' onClick={handleFeedbackClick}>
@@ -83,11 +140,6 @@ const MenuPage = () => {
           </>
         )}
 
-        {inStudentApp() && (
-          <Styled.AdminButton type='button' onClick={logoutApp}>
-            로그아웃
-          </Styled.AdminButton>
-        )}
         <Styled.AdminButton
           type='button'
           onClick={() => navigate('/admin/login')}
@@ -97,7 +149,20 @@ const MenuPage = () => {
             <ChevronIcon width={22} height={22} aria-hidden />
           </Styled.AdminChevron>
         </Styled.AdminButton>
+        {hasAccount && (
+          <Styled.AccountActions aria-label='계정 관리'>
+            <button type='button' onClick={handleLogoutClick}>
+              로그아웃
+            </button>
+            <Link to='/account/delete'>회원 탈퇴</Link>
+          </Styled.AccountActions>
+        )}
       </Styled.InfoSection>
+      <Toast
+        isOpen={!!logoutMessage}
+        onClose={() => setLogoutMessage('')}
+        message={logoutMessage}
+      />
     </Styled.Container>
   );
 };

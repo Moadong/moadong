@@ -98,20 +98,14 @@ it('다른 탭에서 학생이 로그아웃하면 헤더에 즉시 반영한다'
   const key = 'studentLoginAccessToken';
   localStorage.setItem(key, 'student');
   renderHeader();
-  const trigger = screen.getByRole('button', { name: '내 계정' });
-  expect(screen.queryByText('로그아웃')).not.toBeInTheDocument();
-  fireEvent.click(trigger);
-  expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '회원 탈퇴' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: '메뉴' })).toHaveAttribute(
     'href',
-    '/account/delete',
+    '/menu',
   );
-  fireEvent.keyDown(trigger, { key: 'Escape' });
-  expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(trigger);
+  expect(screen.queryByText('내 계정')).not.toBeInTheDocument();
   localStorage.removeItem(key);
   fireEvent(window, new StorageEvent('storage', { key, oldValue: 'student' }));
-  expect(screen.queryByText('로그아웃')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: '메뉴' })).not.toBeInTheDocument();
 });
 
 it('로그인하지 않아도 푸터에서 탈퇴 안내로 이동할 수 있다', () => {
@@ -126,20 +120,26 @@ it('로그인하지 않아도 푸터에서 탈퇴 안내로 이동할 수 있다
   );
 });
 
-it('로그인 필수 앱에서는 토큰 주입을 기다리지 않고 내 계정을 연다', () => {
-  const ua = jest
-    .spyOn(navigator, 'userAgent', 'get')
-    .mockReturnValue('MoadongApp MoadongSession/1 MoadongWithdrawal/1');
-  window.ReactNativeWebView = { postMessage: jest.fn() };
-  try {
-    renderHeader({ width: 390, canShowQr: false });
-    fireEvent.click(screen.getByRole('button', { name: '내 계정' }));
-    expect(screen.getByRole('link', { name: '회원 탈퇴' })).toHaveAttribute(
-      'href',
-      '/account/delete',
-    );
-  } finally {
-    delete window.ReactNativeWebView;
-    ua.mockRestore();
-  }
-});
+it.each([
+  [390, 'Mobile Safari'],
+  [390, 'MoadongApp/1.8.0 MoadongSession/1 MoadongWithdrawal/1'],
+  [1024, 'MoadongApp/1.8.0 MoadongSession/1 MoadongWithdrawal/1'],
+] as const)(
+  '하단 메뉴가 있으면 헤더에 계정 버튼을 두지 않는다 (%i, %s)',
+  (width, agent) => {
+    const ua = jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
+    localStorage.setItem('studentLoginAccessToken', 'student');
+    window.ReactNativeWebView = { postMessage: jest.fn() };
+    try {
+      renderHeader({ width, canShowQr: false });
+      expect(screen.queryByText('내 계정')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: '메뉴' }),
+      ).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('studentLoginAccessToken');
+      delete window.ReactNativeWebView;
+      ua.mockRestore();
+    }
+  },
+);

@@ -1,5 +1,5 @@
-import { ChangeEvent, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { inStudentApp } from '@/apis/auth/appSession';
 import LogoEditIcon from '@/assets/images/icons/logo_edit_icon.svg?react';
 import RefreshIcon from '@/assets/images/icons/refresh_icon.svg?react';
@@ -26,14 +26,20 @@ import * as Styled from './ProfileSetupPage.styles';
 
 const MAX_NICKNAME_LENGTH = 20;
 
-const ProfileSetupPage = () => {
+const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
+  const { state } = useLocation();
   const navigate = useNavigate();
   const finishSetup = () => {
+    if (edit) {
+      if (state?.fromMenu) navigate(-1);
+      else navigate('/menu', { replace: true });
+      return;
+    }
     if (inStudentApp() && requestNavigateBack()) return;
     navigate('/', { replace: true });
   };
   const { isMobile, isTablet } = useDevice();
-  const isMobileOrTablet = isMobile || isTablet;
+  const isMobileOrTablet = isMobile || isTablet || inStudentApp();
 
   const [localNickname, setLocalNickname] = useState<string | undefined>(
     undefined,
@@ -46,15 +52,12 @@ const ProfileSetupPage = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const replaceLocalImageUrl = (next: string | null) => {
-    setLocalImageUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return next;
-    });
-  };
+  useEffect(() => {
+    if (localImageUrl) return () => URL.revokeObjectURL(localImageUrl);
+  }, [localImageUrl]);
 
   const { data: profile, isLoading, isError, refetch } = useStudentProfile();
-  const { mutateAsync: updateProfile, isPending: isSaving } =
+  const { mutate: updateProfile, isPending: isSaving } =
     useUpdateStudentProfile();
   const { mutateAsync: uploadImage, isPending: isUploading } =
     useUploadProfileImage();
@@ -80,11 +83,11 @@ const ProfileSetupPage = () => {
       return;
     }
     const previewUrl = URL.createObjectURL(file);
-    replaceLocalImageUrl(previewUrl);
+    setLocalImageUrl(previewUrl);
     try {
       await uploadImage(file);
     } catch {
-      replaceLocalImageUrl(null);
+      setLocalImageUrl(null);
       setErrorToast('이미지 업로드에 실패했어요. 다시 시도해 주세요.');
     }
   };
@@ -92,7 +95,7 @@ const ProfileSetupPage = () => {
   const handleDeleteImage = async () => {
     try {
       await deleteImage();
-      replaceLocalImageUrl(null);
+      setLocalImageUrl(null);
     } catch {
       setErrorToast('이미지 삭제에 실패했어요. 다시 시도해 주세요.');
     }
@@ -107,19 +110,21 @@ const ProfileSetupPage = () => {
     setSuggestions(Array.from({ length: 3 }, generateNickname));
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     const trimmed = nickname.trim();
     if (!trimmed) return;
-    try {
-      await updateProfile(trimmed);
-      finishSetup();
-    } catch {
-      setErrorToast('저장에 실패했어요. 다시 시도해 주세요.');
-    }
+    // 저장 중 화면을 떠나면 완료 콜백이 다시 뒤로 이동하지 않도록 한다.
+    updateProfile(trimmed, {
+      onSuccess: finishSetup,
+      onError: () => setErrorToast('저장에 실패했어요. 다시 시도해 주세요.'),
+    });
   };
 
   const topBar = isMobileOrTablet ? (
-    <WebviewTopBar title='프로필 설정' onBack={() => finishSetup()} />
+    <WebviewTopBar
+      title={edit ? '프로필 편집' : '프로필 설정'}
+      onBack={() => finishSetup()}
+    />
   ) : (
     <Header />
   );
@@ -164,6 +169,26 @@ const ProfileSetupPage = () => {
     </Styled.NicknameInputWrapper>
   );
 
+  const greeting = (
+    <>
+      <Styled.PageTitleHighlight>모아동</Styled.PageTitleHighlight>에 오신 걸
+      환영합니다!
+    </>
+  );
+  const photoCaption = edit
+    ? '사진은 변경 즉시 반영돼요'
+    : '사진은 나중에 올려도 괜찮아요';
+  const hint = (
+    <Styled.HintSection>
+      <Styled.HintText>
+        랜덤 버튼을 누르면 새 닉네임을 받을 수 있어요
+      </Styled.HintText>
+      {!edit && (
+        <Styled.HintText>닉네임은 나중에 언제든 바꿀 수 있어요</Styled.HintText>
+      )}
+    </Styled.HintSection>
+  );
+
   const suggestionPills = (
     <Styled.SuggestionSection>
       <Styled.SuggestionTitle>이런 닉네임은 어때요?</Styled.SuggestionTitle>
@@ -187,17 +212,16 @@ const ProfileSetupPage = () => {
         <>
           {topBar}
           <Styled.MobileContainer>
-            <Styled.DescriptionSection>
-              <Styled.PageTitle>
-                <Styled.PageTitleHighlight>모아동</Styled.PageTitleHighlight>에
-                오신 걸 환영합니다!
-              </Styled.PageTitle>
-              <Styled.PageSubtitleGroup>
-                <Styled.PageSubtitle>
-                  프로필 사진과 닉네임을 설정해보세요!
-                </Styled.PageSubtitle>
-              </Styled.PageSubtitleGroup>
-            </Styled.DescriptionSection>
+            {!edit && (
+              <Styled.DescriptionSection>
+                <Styled.PageTitle>{greeting}</Styled.PageTitle>
+                <Styled.PageSubtitleGroup>
+                  <Styled.PageSubtitle>
+                    프로필 사진과 닉네임을 설정해보세요!
+                  </Styled.PageSubtitle>
+                </Styled.PageSubtitleGroup>
+              </Styled.DescriptionSection>
+            )}
 
             <Styled.ProfileSection>
               <input
@@ -220,8 +244,17 @@ const ProfileSetupPage = () => {
                   <LogoEditIcon aria-hidden='true' />
                 </Styled.ProfileImageEditIcon>
               </Styled.ProfileImageButton>
+              {edit && profile?.profileImageUrl && (
+                <Styled.ResetPhoto
+                  type='button'
+                  onClick={handleDeleteImage}
+                  disabled={isImageMutating}
+                >
+                  기본 이미지로 변경
+                </Styled.ResetPhoto>
+              )}
               <Styled.ProfileImageCaption>
-                사진은 나중에 올려도 괜찮아요
+                {photoCaption}
               </Styled.ProfileImageCaption>
             </Styled.ProfileSection>
 
@@ -233,20 +266,13 @@ const ProfileSetupPage = () => {
                 </Styled.NicknameCharCount>
               </Styled.NicknameLabelRow>
               {nicknameInputBlock}
-              <Styled.HintSection>
-                <Styled.HintText>
-                  랜덤 버튼을 누르면 새 닉네임을 받을 수 있어요
-                </Styled.HintText>
-                <Styled.HintText>
-                  닉네임은 나중에 언제든 바꿀 수 있어요
-                </Styled.HintText>
-              </Styled.HintSection>
+              {hint}
               {suggestionPills}
             </Styled.NicknameSection>
           </Styled.MobileContainer>
           <FixedBottomButtonArea
             onClick={handleSave}
-            disabled={!nickname.trim() || isSaving}
+            disabled={!nickname.trim() || isSaving || isImageMutating}
           >
             저장하기
           </FixedBottomButtonArea>
@@ -259,18 +285,17 @@ const ProfileSetupPage = () => {
               <Styled.DesktopCardHeader>
                 <Styled.DesktopHeaderLeft>
                   <Styled.DesktopCardTitle>
-                    <Styled.PageTitleHighlight>
-                      모아동
-                    </Styled.PageTitleHighlight>
-                    에 오신 걸 환영합니다!
+                    {edit ? '프로필 편집' : greeting}
                   </Styled.DesktopCardTitle>
-                  <Styled.DesktopCardSubtitle>
-                    프로필 사진과 닉네임을 설정해보세요!
-                  </Styled.DesktopCardSubtitle>
+                  {!edit && (
+                    <Styled.DesktopCardSubtitle>
+                      프로필 사진과 닉네임을 설정해보세요!
+                    </Styled.DesktopCardSubtitle>
+                  )}
                 </Styled.DesktopHeaderLeft>
                 <Styled.DesktopSaveButton
                   onClick={handleSave}
-                  disabled={!nickname.trim() || isSaving}
+                  disabled={!nickname.trim() || isSaving || isImageMutating}
                   animated
                 >
                   저장하기
@@ -308,7 +333,9 @@ const ProfileSetupPage = () => {
                       </OutlinePillButton>
                     </Styled.DesktopProfileButtons>
                     <Styled.DesktopProfileCaption>
-                      사진은 나중에 올려도 괜찮아요. (JPG, PNG)
+                      {edit
+                        ? photoCaption
+                        : '사진은 나중에 올려도 괜찮아요. (JPG, PNG)'}
                     </Styled.DesktopProfileCaption>
                   </Styled.DesktopProfileRight>
                 </Styled.DesktopProfileRow>
@@ -319,14 +346,7 @@ const ProfileSetupPage = () => {
                 <Styled.DesktopNicknameSectionBody>
                   {nicknameInputBlock}
                   <Styled.DesktopHintCharRow>
-                    <Styled.HintSection>
-                      <Styled.HintText>
-                        랜덤 버튼을 누르면 새 닉네임을 받을 수 있어요
-                      </Styled.HintText>
-                      <Styled.HintText>
-                        닉네임은 나중에 언제든 바꿀 수 있어요
-                      </Styled.HintText>
-                    </Styled.HintSection>
+                    {hint}
                     <Styled.NicknameCharCount>
                       {nickname.length}/{MAX_NICKNAME_LENGTH}
                     </Styled.NicknameCharCount>
