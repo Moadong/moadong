@@ -108,16 +108,19 @@ it('다른 탭에서 학생이 로그아웃하면 헤더에 즉시 반영한다'
   expect(screen.queryByRole('link', { name: '메뉴' })).not.toBeInTheDocument();
 });
 
-it('로그인하지 않아도 푸터에서 탈퇴 안내로 이동할 수 있다', () => {
+it('푸터에 개인정보 처리방침과 서비스명을 표시하고 탈퇴 링크는 두지 않는다', () => {
   render(
     <MemoryRouter>
       <Footer />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('link', { name: /회원 탈퇴/ })).toHaveAttribute(
-    'href',
-    '/account/delete',
-  );
+  expect(
+    screen.getByRole('link', { name: '개인정보 처리방침' }),
+  ).toHaveAttribute('href', '/privacy-policy');
+  expect(
+    screen.queryByRole('link', { name: '회원 탈퇴' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText(/Copyright © moadong\./)).toBeInTheDocument();
 });
 
 it.each([
