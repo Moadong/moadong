@@ -1,14 +1,8 @@
-import { useGetCardList } from '@/hooks/Queries/useClub';
-import { Club, RecruitmentStatus } from '@/types/club';
+import useRecommendedClubs from '@/hooks/Queries/useRecommendedClubs';
+import { Club } from '@/types/club';
 import * as Styled from './RecommendedClubs.styles';
 
 const MAX_CLUBS = 3;
-
-/** 모집중·상시모집을 앞에 세운다. 나머지는 서버 순서 유지 */
-const RECRUITING: RecruitmentStatus[] = ['OPEN', 'ALWAYS'];
-const recruitingFirst = (a: Club, b: Club) =>
-  Number(RECRUITING.includes(b.recruitmentStatus)) -
-  Number(RECRUITING.includes(a.recruitmentStatus));
 
 interface RecommendedClubsProps {
   /** CategoryButtonList와 같은 한글 분과 라벨 */
@@ -28,21 +22,13 @@ const RecommendedClubs = ({
   accent,
   onClubClick,
 }: RecommendedClubsProps) => {
-  const { data, isPending, isError } = useGetCardList({
-    keyword: '',
-    recruitmentStatus: 'all',
-    category,
-    division: 'all',
-  });
-
+  const { clubs, isPending, isError } = useRecommendedClubs(category);
   if (isPending) return <Styled.Notice>동아리를 찾는 중이에요</Styled.Notice>;
-  if (isError || !data?.clubs.length) return null;
-
-  const clubs = [...data.clubs].sort(recruitingFirst).slice(0, MAX_CLUBS);
+  if (isError || !clubs.length) return null;
 
   return (
     <Styled.TagList>
-      {clubs.map((club) => (
+      {clubs.slice(0, MAX_CLUBS).map((club) => (
         <Styled.Tag
           key={club.id}
           to={`/clubDetail/@${encodeURIComponent(club.name)}`}

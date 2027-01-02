@@ -218,6 +218,7 @@ Bad : 2026-daedong Day Changed, Peace Quiz Completed
 
 - `festival` 값은 `{행사}_{연도}` snake_case로 쓴다.
 - 행사 페이지의 `page_name`에도 연도를 넣지 않는다(`busking_timetable`). 행사가 끝난 뒤 이벤트는 Lexicon에서 Hide한다.
+- 상시 기능이 같은 이벤트를 쓰면 `festival`을 붙이지 않고 기능을 가르는 속성을 따로 둔다(동아리 유형 테스트: `Quiz Completed` + `{ quiz: 'club_type' }`). 이 경우 행사가 끝나도 이벤트를 Hide하지 않는다.
 
 **이유**: 행사가 돌아올 때마다 이벤트가 새로 생기면 해마다 비교할 수 없고, 끝난 행사 이벤트가 목록에 계속 쌓인다.
 

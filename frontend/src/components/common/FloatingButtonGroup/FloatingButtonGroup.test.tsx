@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom';
 import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FloatingButtonGroup } from './FloatingButtonGroup';
@@ -47,6 +48,17 @@ describe('FloatingButtonGroup', () => {
       expect(screen.queryByLabelText('현재 페이지 공유하기')).toBeNull();
     },
   );
+
+  it('동아리 유형 테스트에서는 공유 버튼을 숨긴다', () => {
+    render(
+      <MemoryRouter initialEntries={['/club-type']}>
+        <FloatingButtonGroup />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByLabelText('현재 페이지 공유하기')).toBeNull();
+    expect(screen.getByLabelText('위로 이동하기')).toBeInTheDocument();
+  });
 
   it('동아리 상세에서 공유하면 동아리 링크를 넘기고 공유 방식(method)을 함께 보낸다', async () => {
     mockClubDetail = { id: 'club-1', name: '모아동' };

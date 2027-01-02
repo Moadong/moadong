@@ -51,13 +51,18 @@ const StyledBox = styled.div<{ $backgroundColor: string }>`
 
 interface ClubStateBoxProps {
   state: string;
+  className?: string;
 }
 
-const ClubStateBox = ({ state }: ClubStateBoxProps) => {
+const ClubStateBox = ({ state, className }: ClubStateBoxProps) => {
   const text = STATE_TEXT[state] || '알 수 없음';
   const backgroundColor = STATUS_COLORS[text] || '#f5f5f5';
 
-  return <StyledBox $backgroundColor={backgroundColor}>{text}</StyledBox>;
+  return (
+    <StyledBox className={className} $backgroundColor={backgroundColor}>
+      {text}
+    </StyledBox>
+  );
 };
 
 export default ClubStateBox;

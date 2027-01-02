@@ -1,6 +1,13 @@
 /// <reference types="node" />
 
 import {
+  CLUB_TYPE_ORDER,
+  CLUB_TYPE_QUESTIONS,
+  CLUB_TYPE_TITLE,
+  CLUB_TYPES,
+  type ClubTypeId,
+} from './src/pages/ClubTypePage/data/clubTypeData';
+import {
   CLUB_FAQ,
   STUDENT_FAQ,
   type IntroduceFaqItem,
@@ -375,6 +382,61 @@ function buildIntroduceHtml(): string {
 </html>`;
 }
 
+/** public/og의 카드 이미지. 동물 그림이나 캐릭터 이름을 바꾸면 이미지도 다시 만든다 */
+const CLUB_TYPE_OG_IMAGES: Record<ClubTypeId, string> = {
+  운동: 'sport',
+  공연: 'performance',
+  학술: 'study',
+  봉사: 'volunteer',
+  취미교양: 'hobby',
+};
+
+/**
+ * 동아리 유형 테스트: 친구 링크(`?friend=공연`)는 그 유형의 이름과 그림을, 나머지는 테스트 소개를 내려준다.
+ * 문구는 화면과 같은 clubTypeData.ts를 읽는다.
+ */
+function buildClubTypeHtml(friend: string | null): string {
+  const id = CLUB_TYPE_ORDER.find((typeId) => typeId === friend);
+  const image = `${SITE_URL}/og/club-type-${id ? CLUB_TYPE_OG_IMAGES[id] : 'start'}.jpg`;
+  const start = `${SITE_URL}/club-type`;
+  // og:url이 시작 주소면 스크랩 봇이 그쪽을 대표로 읽어 친구 캐릭터가 빠질 수 있다
+  const canonical = id ? `${start}?friend=${encodeURIComponent(id)}` : start;
+  const title = escapeHtml(
+    id
+      ? `친구의 동아리 캐릭터는 ${CLUB_TYPES[id].name}`
+      : `${CLUB_TYPE_TITLE} - 모아동`,
+  );
+  const description = escapeHtml(
+    id
+      ? // 카카오톡 카드는 설명을 두 줄에서 자른다. 권유가 잘리지 않게 짧게 둔다
+        `나는 어떤 캐릭터일까요? ${CLUB_TYPE_QUESTIONS.length}가지 질문으로 알아보세요.`
+      : `${CLUB_TYPE_QUESTIONS.length}가지 질문으로 내 캐릭터를 찾고, 어울리는 부경대학교 동아리를 만나 보세요.`,
+  );
+
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>${title}</title>
+  <meta name="description" content="${description}" />
+  <link rel="canonical" href="${canonical}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:image" content="${image}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="${canonical}" />
+  <meta property="og:site_name" content="모아동" />
+</head>
+<body>
+  <h1>${title}</h1>
+  <p>${description}</p>
+  <p><a href="${start}">${CLUB_TYPE_TITLE}</a></p>
+</body>
+</html>`;
+}
+
 function htmlResponse(html: string): Response {
   return new Response(html, {
     headers: {
@@ -419,10 +481,12 @@ export default async function middleware(request: Request) {
   const ua = request.headers.get('user-agent') ?? '';
   if (!CRAWLER_PATTERN.test(ua)) return;
 
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
 
   if (pathname === '/') return renderHome();
   if (pathname === '/introduce') return htmlResponse(buildIntroduceHtml());
+  if (pathname === '/club-type')
+    return htmlResponse(buildClubTypeHtml(searchParams.get('friend')));
 
   // /club/:clubId, /clubDetail/:clubId, /club/@:clubName, /clubDetail/@:clubName 매칭
   const match = pathname.match(/^\/club(?:Detail)?\/([a-f0-9]{24}|@[^/]+)$/i);
@@ -469,5 +533,11 @@ export default async function middleware(request: Request) {
 }
 
 export const config = {
-  matcher: ['/', '/introduce', '/club/:path*', '/clubDetail/:path*'],
+  matcher: [
+    '/',
+    '/introduce',
+    '/club-type',
+    '/club/:path*',
+    '/clubDetail/:path*',
+  ],
 };

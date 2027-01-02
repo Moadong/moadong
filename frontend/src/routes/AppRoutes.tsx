@@ -37,6 +37,7 @@ const LegacyClubDetailPage = lazy(
   () => import('@/pages/ClubDetailPage/LegacyClubDetailPage'),
 );
 const ClubMapPage = lazy(() => import('@/pages/ClubMapPage/ClubMapPage'));
+const ClubTypePage = lazy(() => import('@/pages/ClubTypePage/ClubTypePage'));
 const ClubUnionPage = lazy(() => import('@/pages/ClubUnionPage/ClubUnionPage'));
 const ErrorTestPage = lazy(() => import('@/pages/ErrorTestPage/ErrorTestPage'));
 const FeedbackCompletePage = lazy(
@@ -315,6 +316,14 @@ const AppRoutes = () => {
       element: (
         <ContentErrorBoundary>
           <PeaceResultPage />
+        </ContentErrorBoundary>
+      ),
+    },
+    {
+      path: '/club-type',
+      element: (
+        <ContentErrorBoundary>
+          <ClubTypePage />
         </ContentErrorBoundary>
       ),
     },

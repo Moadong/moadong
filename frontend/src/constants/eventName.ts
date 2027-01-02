@@ -164,8 +164,9 @@ export const USER_EVENT = {
   /** 런너 점수 저장을 BE가 런 토큰 검증으로 거절 (error_code: 990-3 토큰 무효·1시간 초과, 990-4 시간 대비 점수 초과) */
   RUNNER_SCORE_REJECTED: 'Runner Score Rejected',
 
-  // 퀴즈 (festival로 행사 구분. 평화축제는 2026-10 행사 종료 후 제거 대상)
-  /** 퀴즈 시작 */
+  // 퀴즈. 평화축제 부스는 festival: un_peace_2026, 상시 동아리 유형 테스트는 quiz: club_type으로 가른다.
+  // 상시 기능이 같이 쓰므로 평화축제가 끝나도 이 이벤트들은 Lexicon에서 숨기지 않는다
+  /** 퀴즈 시작. club_type은 source로 intro, retry, friend를 구분한다 */
   QUIZ_STARTED: 'Quiz Started',
   /** 퀴즈 완료 (type으로 결과 유형) */
   QUIZ_COMPLETED: 'Quiz Completed',
@@ -173,10 +174,21 @@ export const USER_EVENT = {
   RECOMMENDED_CLUB_CLICKED: 'Recommended Club Clicked',
   /** 퀴즈 다시하기 버튼 클릭 */
   QUIZ_RETRY_BUTTON_CLICKED: 'Quiz Retry Button Clicked',
+  /** 추천 목록 펼치기. action은 more 또는 all, visible_count는 펼친 뒤 개수 */
+  QUIZ_RECOMMENDATIONS_EXPANDED: 'Quiz Recommendations Expanded',
+  QUIZ_IMAGE_SAVE_BUTTON_CLICKED: 'Quiz Image Save Button Clicked',
+  /** 브라우저에 다운로드를 요청한 시점. 기기에 저장됐는지는 알 수 없다 */
+  QUIZ_IMAGE_DOWNLOAD_REQUESTED: 'Quiz Image Download Requested',
+  QUIZ_IMAGE_GENERATION_FAILED: 'Quiz Image Generation Failed',
   /** 퀴즈 결과 공유 버튼 클릭 */
   QUIZ_SHARE_BUTTON_CLICKED: 'Quiz Share Button Clicked',
   /** 퀴즈 결과의 "부경대 학생이라면?" 영역 펼침 */
   QUIZ_STUDENT_SECTION_OPENED: 'Quiz Student Section Opened',
+  /**
+   * 동아리 유형 테스트 문항 응답. question_number·option_number는 1부터, question_text·option_label은 화면 문구,
+   * option_types는 그 보기가 점수를 준 유형, is_changed는 돌아와서 답을 바꾼 경우
+   */
+  QUIZ_QUESTION_ANSWERED: 'Quiz Question Answered',
 
   // A/B 실험
   /**
@@ -401,6 +413,8 @@ export const PAGE_VIEW = {
   PEACE_QUIZ_PAGE: 'peace_quiz',
   /** 평화축제 퀴즈 결과 */
   PEACE_RESULT_PAGE: 'peace_result',
+  /** 동아리 유형 테스트 (시작·문항·결과가 한 라우트) */
+  CLUB_TYPE_PAGE: 'club_type',
 
   // 모아동 우체통
   /** 우체통 목록 */
