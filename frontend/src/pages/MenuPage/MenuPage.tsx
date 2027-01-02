@@ -54,6 +54,7 @@ const MenuPage = () => {
   const appVersion = getAppVersion();
   const hasAccount = useStudentAccount();
   const { isMobile } = useDevice();
+  const showBottomNav = isMobile || isInAppWebView();
   const [logoutMessage, setLogoutMessage] = useState('');
 
   const handleLogoutClick = async () => {
@@ -76,9 +77,7 @@ const MenuPage = () => {
     <Styled.Container>
       <Styled.TitleRow>
         <Styled.Title>메뉴</Styled.Title>
-        {!isMobile && !isInAppWebView() && (
-          <Styled.HomeLink to='/'>홈으로</Styled.HomeLink>
-        )}
+        {!showBottomNav && <Styled.HomeLink to='/'>홈으로</Styled.HomeLink>}
       </Styled.TitleRow>
       {hasAccount && <MenuProfile />}
 
@@ -162,6 +161,9 @@ const MenuPage = () => {
         isOpen={!!logoutMessage}
         onClose={() => setLogoutMessage('')}
         message={logoutMessage}
+        bottomOffset={
+          showBottomNav ? 'calc(96px + env(safe-area-inset-bottom))' : undefined
+        }
       />
     </Styled.Container>
   );
