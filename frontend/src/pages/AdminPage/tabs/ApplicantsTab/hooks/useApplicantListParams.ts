@@ -7,7 +7,8 @@ export const useApplicantListParams = () => {
     key: 'q' | 'filter' | 'sort',
     value: string | null,
   ) => {
-    // 필터 선택 직후 검색하면 라우터 렌더보다 주소 변경이 앞설 수 있다.
+    // 다음 렌더 전에 필터와 검색어를 연달아 바꾸면 이전 searchParams가
+    // 앞선 변경을 덮어쓸 수 있어 현재 주소를 기준으로 합친다.
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
