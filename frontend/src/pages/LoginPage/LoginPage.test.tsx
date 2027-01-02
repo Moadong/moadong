@@ -16,6 +16,21 @@ jest.mock('@/components/common/Header/Header', () => () => null);
 jest.mock('@/components/common/Footer/Footer', () => () => null);
 jest.mock('@/components/common/WebviewTopBar/WebviewTopBar', () => () => null);
 
+it('관리자 로그인 링크가 /admin/login을 가리킨다', () => {
+  render(
+    <ThemeProvider theme={theme}>
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>
+    </ThemeProvider>,
+  );
+
+  expect(screen.getByRole('link', { name: '관리자 로그인' })).toHaveAttribute(
+    'href',
+    '/admin/login',
+  );
+});
+
 it('로그인 전에도 개인정보 처리방침에서 학생 계정과 탈퇴 범위를 확인할 수 있다', () => {
   render(
     <ThemeProvider theme={theme}>

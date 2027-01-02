@@ -187,13 +187,12 @@ export const PrivacyLink = styled(Link)`
   text-underline-offset: 3px;
 `;
 
-export const AdminLoginButton = styled.button`
+export const AdminLoginLink = styled(Link)`
   ${setTypography(typography.etc.medium12)}
   color: ${colors.base.black};
-  background: none;
-  border: none;
   padding: 14px 0;
-  cursor: pointer;
+  letter-spacing: normal;
+  text-decoration: none;
 
   &:hover {
     opacity: 0.7;
