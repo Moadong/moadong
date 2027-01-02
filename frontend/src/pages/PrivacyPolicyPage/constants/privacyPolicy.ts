@@ -14,7 +14,7 @@ export const PRIVACY_POLICY_INTRO =
 export const STUDENT_PRIVACY_REVISION = {
   title: '학생 계정과 서비스 이용 기록에 관한 개정안',
   announcementDate: '2027년 01월 03일',
-  effectiveDate: '2027년 01월 09일',
+  effectiveDate: '2027년 01월 10일',
   blocks: [
     { type: 'subtitle', text: '로그인과 프로필' },
     {

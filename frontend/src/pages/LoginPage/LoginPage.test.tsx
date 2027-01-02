@@ -47,7 +47,7 @@ it('로그인 전에도 개인정보 처리방침에서 학생 계정과 탈퇴 
   expect(getStudentOAuthUrl).not.toHaveBeenCalled();
   const policy = within(screen.getByRole('main'));
   expect(policy.getByText(/공고 예정일.*2027년 01월 03일/)).toBeVisible();
-  expect(policy.getByText(/시행 예정일.*2027년 01월 09일/)).toBeVisible();
+  expect(policy.getByText(/시행 예정일.*2027년 01월 10일/)).toBeVisible();
   expect(policy.getByText(/카카오.*Google.*Apple/)).toBeVisible();
   expect(policy.getByText('현행 개인정보 처리방침')).toBeVisible();
   expect(policy.getByText(/시행일자.*2026년 08월 21일/)).toBeVisible();
