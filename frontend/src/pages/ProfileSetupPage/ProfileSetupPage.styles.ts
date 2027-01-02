@@ -75,7 +75,7 @@ export const ProfileImageBox = styled.div`
   border-radius: 24px;
   border: 0.5px solid ${colors.gray[500]};
   box-shadow: 0 0 0 4px ${colors.base.white};
-  background: #ededed;
+  background: ${colors.gray[300]};
   overflow: hidden;
 
   img {
@@ -292,7 +292,7 @@ export const DesktopProfileImage = styled.img`
   height: 100px;
   border-radius: 20px;
   border: 0.5px solid ${colors.gray[500]};
-  background: #ededed;
+  background: ${colors.gray[300]};
   object-fit: cover;
   flex-shrink: 0;
 `;
@@ -325,4 +325,14 @@ export const DesktopHintCharRow = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+`;
+
+export const ResetPhoto = styled.button`
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: ${colors.gray[800]};
+  ${setTypography(typography.paragraph.p5)};
+  cursor: pointer;
 `;

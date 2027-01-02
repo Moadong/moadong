@@ -1,67 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { createApplicantSSE } from '@/apis/clubSSE';
-import {
-  ApplicantsInfo,
-  ApplicantStatusEvent,
-  ApplicationStatus,
-} from '@/types/applicants';
+import { applyApplicantStatus } from '@/hooks/Queries/applicantStatus';
+import { ApplicantStatusEvent } from '@/types/applicants';
 
 export const useApplicantSSE = (applicationFormId: string | undefined) => {
-  const [applicantsData, setApplicantsData] = useState<ApplicantsInfo | null>(
-    null,
-  );
-  const eventSourceRef = useRef<EventSource | null>(null);
-  const reconnectTimeoutRef = useRef<number | null>(null);
-
-  const handleApplicantStatusChange = useCallback(
-    (event: ApplicantStatusEvent) => {
-      setApplicantsData((prevData) => {
-        if (!prevData) return null;
-
-        const updatedApplicants = prevData.applicants.map((applicant) =>
-          applicant.id === event.applicantId
-            ? { ...applicant, status: event.status, memo: event.memo }
-            : applicant,
-        );
-
-        return {
-          ...prevData,
-          applicants: updatedApplicants,
-          reviewRequired: updatedApplicants.filter(
-            (a) => a.status === ApplicationStatus.SUBMITTED,
-          ).length,
-          scheduledInterview: updatedApplicants.filter(
-            (a) => a.status === ApplicationStatus.INTERVIEW_SCHEDULED,
-          ).length,
-          accepted: updatedApplicants.filter(
-            (a) => a.status === ApplicationStatus.ACCEPTED,
-          ).length,
-          declined: updatedApplicants.filter(
-            (a) => a.status === ApplicationStatus.DECLINED,
-          ).length,
-        };
-      });
-    },
-    [],
-  );
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!applicationFormId) return;
 
-    setApplicantsData(null);
+    let active = true;
+    let eventSource: ReturnType<typeof createApplicantSSE> = null;
+    let reconnectTimeout: number | undefined;
+
+    const handleApplicantStatusChange = (event: ApplicantStatusEvent) => {
+      if (!active || event.applicationFormId !== applicationFormId) return;
+
+      applyApplicantStatus(queryClient, event);
+    };
 
     const sseConnect = () => {
-      eventSourceRef.current?.close();
-
-      eventSourceRef.current = createApplicantSSE(applicationFormId, {
+      eventSource?.close();
+      eventSource = createApplicantSSE(applicationFormId, {
         onStatusChange: handleApplicantStatusChange,
         onError: (error) => {
+          if (!active || reconnectTimeout !== undefined) return;
           console.error('SSE connection error:', error);
-
-          if (reconnectTimeoutRef.current) return;
-
-          reconnectTimeoutRef.current = window.setTimeout(() => {
-            reconnectTimeoutRef.current = null;
+          reconnectTimeout = window.setTimeout(() => {
+            reconnectTimeout = undefined;
             sseConnect();
           }, 2000);
         },
@@ -71,14 +38,9 @@ export const useApplicantSSE = (applicationFormId: string | undefined) => {
     sseConnect();
 
     return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-        reconnectTimeoutRef.current = null;
-      }
-      eventSourceRef.current?.close();
-      eventSourceRef.current = null;
+      active = false;
+      window.clearTimeout(reconnectTimeout);
+      eventSource?.close();
     };
-  }, [applicationFormId, handleApplicantStatusChange]);
-
-  return { applicantsData, setApplicantsData };
+  }, [applicationFormId, queryClient]);
 };

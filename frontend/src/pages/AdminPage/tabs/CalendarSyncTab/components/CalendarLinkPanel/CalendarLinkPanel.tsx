@@ -66,6 +66,15 @@ const CalendarLinkPanel = () => {
     HiddenCalendarEvent['source'] | null
   >(null);
 
+  const isGoogleDisconnect = disconnectTarget === 'GOOGLE';
+
+  const cancelDisconnect = () => {
+    trackEvent(ADMIN_EVENT.CALENDAR_UNLINK_CANCELED, {
+      provider: disconnectTarget,
+    });
+    setDisconnectTarget(null);
+  };
+
   const confirmDisconnect = () => {
     trackEvent(ADMIN_EVENT.CALENDAR_UNLINK_BUTTON_CLICKED, {
       provider: disconnectTarget,
@@ -182,26 +191,17 @@ const CalendarLinkPanel = () => {
 
       <ConfirmModal
         isOpen={disconnectTarget !== null}
+        initialFocus={isGoogleDisconnect ? 'secondary' : undefined}
         title='연동을 해제할까요?'
         description='가져온 일정은 캘린더에서 사라집니다.'
-        onClose={() => {
-          trackEvent(ADMIN_EVENT.CALENDAR_UNLINK_CANCELED, {
-            provider: disconnectTarget,
-          });
-          setDisconnectTarget(null);
-        }}
+        onClose={cancelDisconnect}
         actions={[
+          { label: '취소', variant: 'secondary', onClick: cancelDisconnect },
           {
-            label: '취소',
-            variant: 'secondary',
-            onClick: () => {
-              trackEvent(ADMIN_EVENT.CALENDAR_UNLINK_CANCELED, {
-                provider: disconnectTarget,
-              });
-              setDisconnectTarget(null);
-            },
+            label: isGoogleDisconnect ? '연동 해제' : '확인',
+            variant: isGoogleDisconnect ? 'danger' : 'primary',
+            onClick: confirmDisconnect,
           },
-          { label: '확인', variant: 'primary', onClick: confirmDisconnect },
         ]}
       />
     </CalendarLinkSection>

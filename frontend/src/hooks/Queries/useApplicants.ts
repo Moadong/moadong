@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteApplicants, getClubApplicants } from '@/apis/applicants';
+import { deleteApplicants } from '@/apis/applicants';
 import { updateApplicantDetail } from '@/apis/application';
 import { assertSession, currentSessionToken } from '@/apis/auth/adminSession';
 import { queryKeys } from '@/constants/queryKeys';
+import { fetchApplicantsWithUpdates } from '@/hooks/Queries/applicantStatus';
 import { useAdminMutation } from '@/hooks/Queries/useAdminMutation';
 import { useAdminSession } from '@/hooks/useAdminSession';
 import { ApplicantsInfo, UpdateApplicantParams } from '@/types/applicants';
@@ -12,7 +13,8 @@ export const useGetApplicants = (applicationFormId: string | undefined) => {
     queryKey: applicationFormId
       ? queryKeys.applicants.detail(applicationFormId)
       : queryKeys.applicants.all,
-    queryFn: () => getClubApplicants(applicationFormId!),
+    queryFn: ({ client }) =>
+      fetchApplicantsWithUpdates(client, applicationFormId!),
     enabled: !!applicationFormId,
   });
 };

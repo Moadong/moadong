@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import deleteIcon from '@/assets/images/icons/applicant_delete.svg';
 import selectAllIcon from '@/assets/images/icons/applicant_select_arrow.svg';
 import selectIcon from '@/assets/images/icons/selectArrow.svg';
@@ -24,6 +24,8 @@ import { getApplicantName } from '@/utils/getApplicantName';
 import mapStatusToGroup from '@/utils/mapStatusToGroup';
 import * as Styled from './ApplicantsTab.styles';
 import ApplicantsTabMobile from './ApplicantsTabMobile';
+import ApplicantEmptyState from './components/ApplicantEmptyState/ApplicantEmptyState';
+import { useApplicantListParams } from './hooks/useApplicantListParams';
 
 const sortOptions = [
   { value: 'date', label: '제출순' },
@@ -43,8 +45,10 @@ const ApplicantsTab = () => {
 const ApplicantsTabDesktop = () => {
   const { applicationFormId } = useParams<{ applicationFormId: string }>();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const { searchParams, updateSearchParam } = useApplicantListParams();
 
+  const emptyMessageId = useId();
   const statusOptions = AVAILABLE_STATUSES.map((status) => ({
     value: status,
     label: mapStatusToGroup(status).label,
@@ -75,6 +79,7 @@ const ApplicantsTabDesktop = () => {
   const {
     applicantsData,
     filteredApplicants,
+    emptyReason,
     selectedSort,
     setSelectedSort,
     keyword,
@@ -93,40 +98,17 @@ const ApplicantsTabDesktop = () => {
 
   const handleFilterChange = (value: string) => {
     setSelectedFilter([value as ApplicantFilter]);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value === 'ALL') next.delete('filter');
-        else next.set('filter', value);
-        return next;
-      },
-      { replace: true },
-    );
+    updateSearchParam('filter', value === 'ALL' ? null : value);
   };
 
   const handleKeywordChange = (value: string) => {
     setKeyword(value);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value) next.set('q', value);
-        else next.delete('q');
-        return next;
-      },
-      { replace: true },
-    );
+    updateSearchParam('q', value);
   };
 
   const handleSortChange = (value: string) => {
     setSelectedSort(value as ApplicantSort);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('sort', value);
-        return next;
-      },
-      { replace: true },
-    );
+    updateSearchParam('sort', value);
   };
 
   const closeAllDropdowns = () => {
@@ -411,15 +393,21 @@ const ApplicantsTabDesktop = () => {
               }}
             />
           </Styled.FilterContainer>
-          <SearchField
-            value={keyword}
-            onChange={handleKeywordChange}
-            autoBlur={false}
-            placeholder='지원자 이름을 검색해주세요'
-            ariaLabel='지원자 검색창'
-          />
+          <Styled.SearchSlot>
+            <SearchField
+              inputRef={searchRef}
+              value={keyword}
+              onChange={handleKeywordChange}
+              onClear={() => handleKeywordChange('')}
+              iconMode='decorative'
+              placeholder='지원자 이름을 검색해주세요'
+              ariaLabel='지원자 검색창'
+            />
+          </Styled.SearchSlot>
         </Styled.ApplicantListHeader>
-        <Styled.ApplicantTable>
+        <Styled.ApplicantTable
+          aria-describedby={emptyReason ? emptyMessageId : undefined}
+        >
           <Styled.ApplicantTableHeaderWrapper>
             <Styled.ApplicantTableRow>
               <Styled.ApplicantTableHeader width={55}>
@@ -540,6 +528,16 @@ const ApplicantsTabDesktop = () => {
             ))}
           </tbody>
         </Styled.ApplicantTable>
+        {emptyReason && (
+          <ApplicantEmptyState
+            id={emptyMessageId}
+            reason={emptyReason}
+            onClearFilter={() => {
+              handleFilterChange('ALL');
+              searchRef.current?.focus();
+            }}
+          />
+        )}
         <Styled.TableFooter>
           <Styled.CsvButton
             onClick={handleExportCSV}

@@ -32,8 +32,8 @@ import * as Styled from './FeedbackWritePage.styles';
 
 /** 시안 11366:20088 */
 const EXIT_MODAL = {
-  title: '질문을 삭제할까요?',
-  description: '삭제된 질문은 복구할 수 없습니다.',
+  title: '작성 중인 편지를 삭제할까요?',
+  description: '작성한 내용은 복구할 수 없습니다.',
 };
 
 const SAVE_MODAL = {
@@ -316,6 +316,8 @@ const FeedbackWritePage = () => {
     );
   };
 
+  const cancelExit = () => setOpenedModal(null);
+
   /** 작성 화면까지 와서 보내지 않고 나간 경우. 퍼널에서 제일 큰 누수 지점이다 */
   const handleExitConfirm = () => {
     trackEvent(USER_EVENT.FEEDBACK_WRITE_ABANDONED, {
@@ -399,14 +401,15 @@ const FeedbackWritePage = () => {
       <ConfirmModal
         isOpen={openedModal === 'exit'}
         {...EXIT_MODAL}
-        onClose={() => setOpenedModal(null)}
+        initialFocus='secondary'
+        onClose={cancelExit}
         actions={[
           {
             label: '취소',
             variant: 'secondary',
-            onClick: () => setOpenedModal(null),
+            onClick: cancelExit,
           },
-          { label: '삭제', variant: 'primary', onClick: handleExitConfirm },
+          { label: '삭제', variant: 'danger', onClick: handleExitConfirm },
         ]}
       />
       <ConfirmModal
