@@ -39,7 +39,7 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
     navigate('/', { replace: true });
   };
   const { isMobile, isTablet } = useDevice();
-  const isMobileOrTablet = isMobile || isTablet || inStudentApp();
+  const isCompactLayout = isMobile || isTablet || (edit && inStudentApp());
 
   const [localNickname, setLocalNickname] = useState<string | undefined>(
     undefined,
@@ -120,11 +120,21 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
     });
   };
 
-  const topBar = isMobileOrTablet ? (
-    <WebviewTopBar
-      title={edit ? '프로필 편집' : '프로필 설정'}
-      onBack={() => finishSetup()}
-    />
+  const title = edit ? '프로필 편집' : '프로필 설정';
+  const photoCaption = edit
+    ? '사진은 변경 즉시 반영돼요'
+    : isCompactLayout
+      ? '사진은 나중에 올려도 괜찮아요'
+      : '사진은 나중에 올려도 괜찮아요. (JPG, PNG)';
+  const welcome = !edit && (
+    <>
+      <Styled.PageTitleHighlight>모아동</Styled.PageTitleHighlight>에 오신 걸
+      환영합니다!
+    </>
+  );
+  const subtitle = !edit && '프로필 사진과 닉네임을 설정해보세요!';
+  const topBar = isCompactLayout ? (
+    <WebviewTopBar title={title} onBack={() => finishSetup()} />
   ) : (
     <Header />
   );
@@ -169,15 +179,6 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
     </Styled.NicknameInputWrapper>
   );
 
-  const greeting = (
-    <>
-      <Styled.PageTitleHighlight>모아동</Styled.PageTitleHighlight>에 오신 걸
-      환영합니다!
-    </>
-  );
-  const photoCaption = edit
-    ? '사진은 변경 즉시 반영돼요'
-    : '사진은 나중에 올려도 괜찮아요';
   const hint = (
     <Styled.HintSection>
       <Styled.HintText>
@@ -208,17 +209,15 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
 
   return (
     <>
-      {isMobileOrTablet ? (
+      {isCompactLayout ? (
         <>
           {topBar}
           <Styled.MobileContainer>
-            {!edit && (
+            {welcome && (
               <Styled.DescriptionSection>
-                <Styled.PageTitle>{greeting}</Styled.PageTitle>
+                <Styled.PageTitle>{welcome}</Styled.PageTitle>
                 <Styled.PageSubtitleGroup>
-                  <Styled.PageSubtitle>
-                    프로필 사진과 닉네임을 설정해보세요!
-                  </Styled.PageSubtitle>
+                  <Styled.PageSubtitle>{subtitle}</Styled.PageSubtitle>
                 </Styled.PageSubtitleGroup>
               </Styled.DescriptionSection>
             )}
@@ -285,11 +284,11 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
               <Styled.DesktopCardHeader>
                 <Styled.DesktopHeaderLeft>
                   <Styled.DesktopCardTitle>
-                    {edit ? '프로필 편집' : greeting}
+                    {welcome || title}
                   </Styled.DesktopCardTitle>
-                  {!edit && (
+                  {subtitle && (
                     <Styled.DesktopCardSubtitle>
-                      프로필 사진과 닉네임을 설정해보세요!
+                      {subtitle}
                     </Styled.DesktopCardSubtitle>
                   )}
                 </Styled.DesktopHeaderLeft>
@@ -333,9 +332,7 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
                       </OutlinePillButton>
                     </Styled.DesktopProfileButtons>
                     <Styled.DesktopProfileCaption>
-                      {edit
-                        ? photoCaption
-                        : '사진은 나중에 올려도 괜찮아요. (JPG, PNG)'}
+                      {photoCaption}
                     </Styled.DesktopProfileCaption>
                   </Styled.DesktopProfileRight>
                 </Styled.DesktopProfileRow>

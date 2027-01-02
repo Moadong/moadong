@@ -118,6 +118,30 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
     setupNormalProfile();
   });
 
+  it('넓은 앱 화면에서 가입 레이아웃을 유지하고 편집에만 앱 상단바를 쓴다', () => {
+    const ua = jest
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('MoadongApp/1.8.0 MoadongSession/1');
+    try {
+      const setup = renderPage();
+      expect(screen.getByTestId('header')).toBeInTheDocument();
+      expect(screen.getByText(/환영합니다/)).toBeInTheDocument();
+      setup.unmount();
+      render(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <ProfileSetupPage edit />
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+      expect(screen.queryByTestId('header')).not.toBeInTheDocument();
+      expect(screen.getByText('프로필 편집')).toBeInTheDocument();
+      expect(screen.queryByText(/환영합니다/)).not.toBeInTheDocument();
+    } finally {
+      ua.mockRestore();
+    }
+  });
+
   it('편집은 환영 화면 없이 기존 닉네임을 보여주고 저장 후 메뉴로 돌아간다', async () => {
     const save = jest.fn((_, options) => options.onSuccess());
     mockedUseUpdateStudentProfile.mockReturnValue({
