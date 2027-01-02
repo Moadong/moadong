@@ -191,6 +191,7 @@ export const AdminLoginLink = styled(Link)`
   ${setTypography(typography.etc.medium12)}
   color: ${colors.base.black};
   padding: 14px 0;
+  /* 링크가 body의 -0.02em을 상속하므로 기존 버튼의 자간을 유지한다. */
   letter-spacing: normal;
   text-decoration: none;
 
