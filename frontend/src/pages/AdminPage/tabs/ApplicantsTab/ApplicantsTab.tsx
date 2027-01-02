@@ -393,15 +393,17 @@ const ApplicantsTabDesktop = () => {
               }}
             />
           </Styled.FilterContainer>
-          <SearchField
-            inputRef={searchRef}
-            value={keyword}
-            onChange={handleKeywordChange}
-            onClear={() => handleKeywordChange('')}
-            autoBlur={false}
-            placeholder='지원자 이름을 검색해주세요'
-            ariaLabel='지원자 검색창'
-          />
+          <Styled.SearchSlot>
+            <SearchField
+              inputRef={searchRef}
+              value={keyword}
+              onChange={handleKeywordChange}
+              onClear={() => handleKeywordChange('')}
+              iconMode='decorative'
+              placeholder='지원자 이름을 검색해주세요'
+              ariaLabel='지원자 검색창'
+            />
+          </Styled.SearchSlot>
         </Styled.ApplicantListHeader>
         <Styled.ApplicantTable
           aria-describedby={emptyReason ? emptyMessageId : undefined}

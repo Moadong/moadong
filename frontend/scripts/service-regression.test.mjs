@@ -120,12 +120,49 @@ for (const width of [375, 1280]) {
   );
 }
 
+test('S05·S06·S09 PC 지원자 검색은 제출 없이 필터링하고 키보드로 검색어만 지운다', async (t) => {
+  const path = applicants + '?sort=name&filter=SUBMITTED';
+  const { page, checkFonts } = await open(t, path, 1280);
+  const field = page.getByRole('textbox', { name: '지원자 검색창' });
+  const rows = page.locator('tbody tr');
+  await page.getByText('김가람', { exact: true }).waitFor();
+  await checkFonts();
+  const sort = await page.getByText('이름순', { exact: true }).boundingBox();
+  const input = await field.boundingBox();
+  assert(
+    input.y < sort.y + sort.height && sort.y < input.y + input.height,
+    '넓은 화면에서 정렬과 검색창이 같은 줄에 있어야 합니다.',
+  );
+  await page.evaluate(() => {
+    window.submits = 0;
+    document.addEventListener('submit', () => window.submits++, true);
+  });
+  await field.fill('김가람');
+  await page.getByText('박서준', { exact: true }).waitFor({ state: 'hidden' });
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.innerText(), /김가람/);
+  assert.equal(new URL(page.url()).searchParams.get('q'), '김가람');
+  await field.press('Enter');
+  assert.equal(await page.evaluate(() => window.submits), 0);
+  assert(await field.evaluate((n) => n === document.activeElement));
+  await page.keyboard.press('Tab');
+  const clear = button(page, '검색어 지우기');
+  assert(await clear.evaluate((n) => n === document.activeElement));
+  await page.keyboard.press('Enter');
+  await page.getByText('박서준', { exact: true }).waitFor();
+  assert.equal(await rows.count(), 4);
+  assert.equal(await field.inputValue(), '');
+  assert(await field.evaluate((n) => n === document.activeElement));
+  assert.equal(await page.evaluate(() => window.submits), 0);
+  assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, path);
+});
+
 for (const [route, label] of [
   ['/', '동아리 검색창'],
   [applicants, '지원자 검색창'],
 ]) {
   test(
-    'S08 701px ' + label + '에서 입력, 지우기, 제출이 겹치지 않는다',
+    'S08 701px ' + label + '에서 입력, 지우기, 돋보기가 겹치지 않는다',
     async (t) => {
       const { page, checkFonts } = await open(t, route, 701);
       const field = page.getByRole('textbox', { name: label });
@@ -141,11 +178,15 @@ for (const [route, label] of [
       await clear.click({ trial: true });
       const input = await field.boundingBox(),
         reset = await clear.boundingBox();
-      const icon = await field
-        .locator('xpath=ancestor::form')
-        .locator('button[type=submit]')
-        .boundingBox();
-      const box = await field.locator('xpath=ancestor::form').boundingBox();
+      const container = field.locator('..');
+      const submit = button(container, '검색');
+      const isHome = route === '/';
+      assert.equal(await submit.count(), isHome ? 1 : 0);
+      if (isHome) assert.equal(await submit.getAttribute('type'), 'submit');
+      const icon = await (
+        isHome ? submit : container.locator('svg[aria-hidden="true"]')
+      ).boundingBox();
+      const box = await container.boundingBox();
       assert(input.width > 0 && reset.width >= 32 && reset.height >= 32);
       assert(
         input.x + input.width <= reset.x + 1 &&
