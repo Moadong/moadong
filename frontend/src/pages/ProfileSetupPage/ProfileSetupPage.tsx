@@ -26,21 +26,52 @@ import * as Styled from './ProfileSetupPage.styles';
 
 const MAX_NICKNAME_LENGTH = 20;
 
-const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
+const useProfilePageMode = (edit: boolean) => {
   const { state } = useLocation();
   const navigate = useNavigate();
-  const finishSetup = () => {
-    if (edit) {
-      if (state?.fromMenu) navigate(-1);
-      else navigate('/menu', { replace: true });
-      return;
-    }
-    if (inStudentApp() && requestNavigateBack()) return;
-    navigate('/', { replace: true });
-  };
   const { isMobile, isTablet } = useDevice();
-  const isCompactLayout = isMobile || isTablet || (edit && inStudentApp());
+  const isSmallScreen = isMobile || isTablet;
 
+  if (edit) {
+    return {
+      title: '프로필 편집',
+      isCompactLayout: isSmallScreen || inStudentApp(),
+      welcome: null,
+      subtitle: null,
+      photoCaption: '사진은 변경 즉시 반영돼요',
+      nicknameHint: null,
+      showMobilePhotoReset: true,
+      onFinish: () => {
+        if (state?.fromMenu) navigate(-1);
+        else navigate('/menu', { replace: true });
+      },
+    };
+  }
+
+  return {
+    title: '프로필 설정',
+    isCompactLayout: isSmallScreen,
+    welcome: (
+      <>
+        <Styled.PageTitleHighlight>모아동</Styled.PageTitleHighlight>에 오신 걸
+        환영합니다!
+      </>
+    ),
+    subtitle: '프로필 사진과 닉네임을 설정해보세요!',
+    photoCaption: isSmallScreen
+      ? '사진은 나중에 올려도 괜찮아요'
+      : '사진은 나중에 올려도 괜찮아요. (JPG, PNG)',
+    nicknameHint: '닉네임은 나중에 언제든 바꿀 수 있어요',
+    showMobilePhotoReset: false,
+    onFinish: () => {
+      if (inStudentApp() && requestNavigateBack()) return;
+      navigate('/', { replace: true });
+    },
+  };
+};
+
+const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
+  const page = useProfilePageMode(edit);
   const [localNickname, setLocalNickname] = useState<string | undefined>(
     undefined,
   );
@@ -115,26 +146,13 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
     if (!trimmed) return;
     // 저장 중 화면을 떠나면 완료 콜백이 다시 뒤로 이동하지 않도록 한다.
     updateProfile(trimmed, {
-      onSuccess: finishSetup,
+      onSuccess: page.onFinish,
       onError: () => setErrorToast('저장에 실패했어요. 다시 시도해 주세요.'),
     });
   };
 
-  const title = edit ? '프로필 편집' : '프로필 설정';
-  const photoCaption = edit
-    ? '사진은 변경 즉시 반영돼요'
-    : isCompactLayout
-      ? '사진은 나중에 올려도 괜찮아요'
-      : '사진은 나중에 올려도 괜찮아요. (JPG, PNG)';
-  const welcome = !edit && (
-    <>
-      <Styled.PageTitleHighlight>모아동</Styled.PageTitleHighlight>에 오신 걸
-      환영합니다!
-    </>
-  );
-  const subtitle = !edit && '프로필 사진과 닉네임을 설정해보세요!';
-  const topBar = isCompactLayout ? (
-    <WebviewTopBar title={title} onBack={() => finishSetup()} />
+  const topBar = page.isCompactLayout ? (
+    <WebviewTopBar title={page.title} onBack={page.onFinish} />
   ) : (
     <Header />
   );
@@ -184,8 +202,8 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
       <Styled.HintText>
         랜덤 버튼을 누르면 새 닉네임을 받을 수 있어요
       </Styled.HintText>
-      {!edit && (
-        <Styled.HintText>닉네임은 나중에 언제든 바꿀 수 있어요</Styled.HintText>
+      {page.nicknameHint && (
+        <Styled.HintText>{page.nicknameHint}</Styled.HintText>
       )}
     </Styled.HintSection>
   );
@@ -209,15 +227,15 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
 
   return (
     <>
-      {isCompactLayout ? (
+      {page.isCompactLayout ? (
         <>
           {topBar}
           <Styled.MobileContainer>
-            {welcome && (
+            {page.welcome && (
               <Styled.DescriptionSection>
-                <Styled.PageTitle>{welcome}</Styled.PageTitle>
+                <Styled.PageTitle>{page.welcome}</Styled.PageTitle>
                 <Styled.PageSubtitleGroup>
-                  <Styled.PageSubtitle>{subtitle}</Styled.PageSubtitle>
+                  <Styled.PageSubtitle>{page.subtitle}</Styled.PageSubtitle>
                 </Styled.PageSubtitleGroup>
               </Styled.DescriptionSection>
             )}
@@ -243,7 +261,7 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
                   <LogoEditIcon aria-hidden='true' />
                 </Styled.ProfileImageEditIcon>
               </Styled.ProfileImageButton>
-              {edit && profile?.profileImageUrl && (
+              {page.showMobilePhotoReset && profile?.profileImageUrl && (
                 <Styled.ResetPhoto
                   type='button'
                   onClick={handleDeleteImage}
@@ -253,7 +271,7 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
                 </Styled.ResetPhoto>
               )}
               <Styled.ProfileImageCaption>
-                {photoCaption}
+                {page.photoCaption}
               </Styled.ProfileImageCaption>
             </Styled.ProfileSection>
 
@@ -284,11 +302,11 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
               <Styled.DesktopCardHeader>
                 <Styled.DesktopHeaderLeft>
                   <Styled.DesktopCardTitle>
-                    {welcome || title}
+                    {page.welcome ?? page.title}
                   </Styled.DesktopCardTitle>
-                  {subtitle && (
+                  {page.subtitle && (
                     <Styled.DesktopCardSubtitle>
-                      {subtitle}
+                      {page.subtitle}
                     </Styled.DesktopCardSubtitle>
                   )}
                 </Styled.DesktopHeaderLeft>
@@ -332,7 +350,7 @@ const ProfileSetupPage = ({ edit = false }: { edit?: boolean }) => {
                       </OutlinePillButton>
                     </Styled.DesktopProfileButtons>
                     <Styled.DesktopProfileCaption>
-                      {photoCaption}
+                      {page.photoCaption}
                     </Styled.DesktopProfileCaption>
                   </Styled.DesktopProfileRight>
                 </Styled.DesktopProfileRow>

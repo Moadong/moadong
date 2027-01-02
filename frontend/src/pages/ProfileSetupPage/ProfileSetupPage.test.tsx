@@ -77,11 +77,11 @@ const mockedUseUploadProfileImage = useUploadProfileImage as jest.Mock;
 const mockedUseDeleteProfileImage = useDeleteProfileImage as jest.Mock;
 const mockedUseDevice = useDevice as jest.Mock;
 
-const renderPage = () =>
+const renderPage = ({ edit = false } = {}) =>
   render(
     <ThemeProvider theme={theme}>
       <MemoryRouter>
-        <ProfileSetupPage />
+        <ProfileSetupPage edit={edit} />
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -95,7 +95,7 @@ const setupNormalProfile = () => {
   });
 };
 
-describe('ProfileSetupPage — 이미지 버튼 상태', () => {
+describe('ProfileSetupPage — 가입과 편집', () => {
   beforeEach(() => {
     mockedUseDevice.mockReturnValue({
       isMobile: false,
@@ -118,6 +118,46 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
     setupNormalProfile();
   });
 
+  it.each([
+    { isMobile: true, caption: '사진은 나중에 올려도 괜찮아요' },
+    { isMobile: false, caption: '사진은 나중에 올려도 괜찮아요. (JPG, PNG)' },
+  ])(
+    '가입과 편집의 사진·닉네임 안내를 구분한다 (모바일 $isMobile)',
+    ({ isMobile, caption }) => {
+      mockedUseDevice.mockReturnValue({ isMobile });
+      const setup = renderPage();
+      expect(screen.getByText(caption)).toBeInTheDocument();
+      expect(
+        screen.getByText('닉네임은 나중에 언제든 바꿀 수 있어요'),
+      ).toBeInTheDocument();
+      setup.unmount();
+
+      renderPage({ edit: true });
+      expect(screen.getByText('사진은 변경 즉시 반영돼요')).toBeInTheDocument();
+      expect(screen.queryByText(/닉네임은 나중에/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('모바일에서 기존 사진을 기본 이미지로 바꾸는 버튼은 편집에만 표시한다', () => {
+    mockedUseDevice.mockReturnValue({ isMobile: true });
+    mockedUseStudentProfile.mockReturnValue({
+      data: {
+        nickname: '테스트',
+        profileImageUrl: 'https://cdn.moadong.com/test.jpg',
+      },
+    });
+    const setup = renderPage();
+    expect(
+      screen.queryByRole('button', { name: '기본 이미지로 변경' }),
+    ).not.toBeInTheDocument();
+    setup.unmount();
+
+    renderPage({ edit: true });
+    expect(
+      screen.getByRole('button', { name: '기본 이미지로 변경' }),
+    ).toBeEnabled();
+  });
+
   it('넓은 앱 화면에서 가입 레이아웃을 유지하고 편집에만 앱 상단바를 쓴다', () => {
     const ua = jest
       .spyOn(navigator, 'userAgent', 'get')
@@ -127,13 +167,7 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
       expect(screen.getByTestId('header')).toBeInTheDocument();
       expect(screen.getByText(/환영합니다/)).toBeInTheDocument();
       setup.unmount();
-      render(
-        <ThemeProvider theme={theme}>
-          <MemoryRouter>
-            <ProfileSetupPage edit />
-          </MemoryRouter>
-        </ThemeProvider>,
-      );
+      renderPage({ edit: true });
       expect(screen.queryByTestId('header')).not.toBeInTheDocument();
       expect(screen.getByText('프로필 편집')).toBeInTheDocument();
       expect(screen.queryByText(/환영합니다/)).not.toBeInTheDocument();
@@ -175,13 +209,7 @@ describe('ProfileSetupPage — 이미지 버튼 상태', () => {
     URL.createObjectURL = jest.fn(() => 'blob:profile');
     URL.revokeObjectURL = jest.fn();
     try {
-      const { container, unmount } = render(
-        <ThemeProvider theme={theme}>
-          <MemoryRouter>
-            <ProfileSetupPage edit />
-          </MemoryRouter>
-        </ThemeProvider>,
-      );
+      const { container, unmount } = renderPage({ edit: true });
       const image = new File(['photo'], 'profile.png', { type: 'image/png' });
       await userEvent.upload(
         container.querySelector('input[type=file]')!,
