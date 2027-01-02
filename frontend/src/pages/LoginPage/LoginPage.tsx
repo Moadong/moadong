@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import { getStudentOAuthUrl, type OAuthProvider } from '@/apis/studentAuth';
 import moadong_name_logo from '@/assets/images/logos/moadong_name_logo.svg';
 import Header from '@/components/common/Header/Header';
@@ -7,15 +6,11 @@ import { STORAGE_KEYS } from '@/constants/storageKeys';
 import * as Styled from './LoginPage.styles';
 
 const LoginPage = () => {
-  const navigate = useNavigate();
-
   const handleSocialLogin = (provider: OAuthProvider) => {
     sessionStorage.removeItem(STORAGE_KEYS.STUDENT_APP_STATE);
     sessionStorage.setItem(STORAGE_KEYS.STUDENT_OAUTH_PROVIDER, provider);
     window.location.href = getStudentOAuthUrl(provider);
   };
-
-  const handleAdminLoginClick = () => navigate('/admin/login');
 
   return (
     <>
@@ -46,9 +41,14 @@ const LoginPage = () => {
                 onClick={() => handleSocialLogin('apple')}
               />
             </Styled.ButtonList>
-            <Styled.AdminLoginButton onClick={handleAdminLoginClick}>
-              관리자 로그인
-            </Styled.AdminLoginButton>
+            <Styled.LoginLinks>
+              <Styled.PrivacyLink to='/privacy-policy'>
+                개인정보 처리방침
+              </Styled.PrivacyLink>
+              <Styled.AdminLoginLink to='/admin/login'>
+                관리자 로그인
+              </Styled.AdminLoginLink>
+            </Styled.LoginLinks>
           </Styled.LoginBox>
         </Styled.Page>
       </Styled.Wrapper>

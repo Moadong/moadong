@@ -243,11 +243,12 @@ it.each(['flag', 'ua'])('지원 앱은 네이티브 확인창만 요청한다 (%
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('지원하지 않는 앱에서는 업데이트를 안내한다', () => {
+it('지원하지 않는 앱에서는 업데이트와 웹 개인정보 처리방침을 통한 탈퇴를 안내한다', () => {
   window.ReactNativeWebView = { postMessage: jest.fn() };
   window.__MOADONG_APP_SESSION__ = true;
   open();
   expect(screen.getByText(/업데이트/)).toBeInTheDocument();
+  expect(screen.getByText(/개인정보 처리방침.*회원 탈퇴/)).toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: /계정 확인|회원 탈퇴/ }),
   ).not.toBeInTheDocument();
